@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { requestPasswordReset } from "@/lib/customer-auth";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 export default function PasswordDimenticataPage() {
   const [email, setEmail] = useState("");
@@ -74,6 +75,7 @@ export default function PasswordDimenticataPage() {
               Accedi
             </Link>
           </p>
+          <NotaPrivacy className="text-center" perche="Usiamo l'email solo per mandarLe il link di recupero." />
         </form>
       )}
     </div>

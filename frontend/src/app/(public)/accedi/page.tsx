@@ -5,6 +5,7 @@ import { PasswordInput } from "@/components/PasswordInput";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { loginCustomer } from "@/lib/customer-auth";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 export default function AccediPage() {
   const router = useRouter();
@@ -89,6 +90,7 @@ export default function AccediPage() {
             Crealo adesso
           </Link>
         </p>
+        <NotaPrivacy className="text-center" perche="Usiamo email e password solo per farLa accedere." />
       </form>
     </article>
   );

@@ -5,6 +5,7 @@ import { PasswordInput } from "@/components/PasswordInput";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { registerCustomer } from "@/lib/customer-auth";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 export default function RegistratiPage() {
   const router = useRouter();
@@ -119,13 +120,10 @@ export default function RegistratiPage() {
             Accedi
           </Link>
         </p>
-        <p className="text-[11px] text-ink-soft text-center leading-snug">
-          Creando il profilo accetti la{" "}
-          <Link href="/privacy" className="underline">
-            privacy policy
-          </Link>
-          .
-        </p>
+        <NotaPrivacy
+          className="text-center"
+          perche="Usiamo email e nome per il Suo profilo e lo storico degli ordini; le email promozionali solo se ha spuntato la casella."
+        />
       </form>
     </article>
   );

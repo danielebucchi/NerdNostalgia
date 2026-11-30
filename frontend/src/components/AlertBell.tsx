@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { PUBLIC_API_BASE } from "@/lib/api";
 import type { Category } from "@/lib/types";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 /**
  * Campanella "Avvisami dei nuovi arrivi" nell'header: apre un dialog che
@@ -222,9 +223,7 @@ export function AlertBell({
                 >
                   {busy ? "Invio…" : "Iscrivimi"}
                 </button>
-                <p className="text-[11px] text-ink-soft">
-                  Usata solo per gli avvisi. Disiscrizione con un click.
-                </p>
+                <NotaPrivacy perche="Usiamo l'email solo per gli avvisi; disiscrizione con un clic da ogni email." />
               </form>
             )}
 

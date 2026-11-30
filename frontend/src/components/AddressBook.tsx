@@ -13,6 +13,7 @@ import {
   makeDefault,
   updateAddress,
 } from "@/lib/addresses";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 /* Rubrica indirizzi, nel profilo.
  *
@@ -356,6 +357,7 @@ export function AddressBook() {
               Annulla
             </button>
           </div>
+          <NotaPrivacy perche="Gli indirizzi salvati servono solo a compilare più in fretta il checkout; può cancellarli quando vuole." />
         </form>
       )}
     </section>

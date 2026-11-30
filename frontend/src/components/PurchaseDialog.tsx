@@ -31,6 +31,7 @@ import {
 import { useCustomer } from "@/lib/customer-auth";
 import { useSettings } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 interface Props {
   open: boolean;
@@ -866,6 +867,10 @@ export function PurchaseDialog({
             finestra sicura di {stripeEnabled ? "Stripe o PayPal" : "PayPal"}: i
             dati della carta non passano mai da questo sito.
           </p>
+          <NotaPrivacy
+            className="text-center"
+            perche="Usiamo nome, contatti e indirizzo per gestire e spedire l'ordine, e li condividiamo solo con chi paga e consegna."
+          />
         </form>
 
         <style>{`

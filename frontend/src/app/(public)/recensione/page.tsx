@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PUBLIC_API_BASE } from "@/lib/api";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 interface CanReview {
   order_id: number;
@@ -178,6 +179,7 @@ function RecensioneContent() {
         <p className="text-[11px] text-ink-soft text-center leading-snug">
           Sarà pubblicata sul sito con il Suo nome, previa verifica.
         </p>
+        <NotaPrivacy className="text-center" perche="Può chiederne la rimozione in qualsiasi momento." />
       </form>
     </article>
   );

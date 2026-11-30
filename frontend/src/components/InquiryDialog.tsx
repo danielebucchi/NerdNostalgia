@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { submitInquiry } from "@/lib/api";
+import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
 interface InquiryDialogProps {
   open: boolean;
@@ -206,9 +207,10 @@ export function InquiryDialog({
                 Annulla
               </button>
             </div>
-            <p className="text-xs text-ink-soft pt-1">
-              I Suoi dati vengono utilizzati esclusivamente per risponderLe.
-            </p>
+            <NotaPrivacy
+              className="pt-1"
+              perche="Usiamo i Suoi dati solo per risponderLe; il messaggio lo conserviamo fino a 24 mesi."
+            />
           </form>
         )}
       </div>
