@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface Props {
   images: string[];
@@ -21,6 +22,8 @@ interface Props {
 export function Lightbox({ images, startIndex = 0, alt, open, onClose }: Props) {
   const [index, setIndex] = useState(startIndex);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, open && images.length > 0);
 
   useEffect(() => {
     if (open) setIndex(startIndex);
@@ -71,8 +74,10 @@ export function Lightbox({ images, startIndex = 0, alt, open, onClose }: Props) 
 
   return (
     <div
+      ref={box}
       role="dialog"
       aria-modal="true"
+      aria-label={`Foto di ${alt}`}
       className="fixed inset-0 z-50 bg-ink/85 backdrop-blur-md flex items-center justify-center"
       onClick={onClose}
       onTouchStart={handleTouchStart}

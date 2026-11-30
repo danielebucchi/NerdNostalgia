@@ -380,6 +380,7 @@ function Filters({
             value={filters.search}
             onChange={(e) => onUpdate("search", e.target.value)}
             placeholder="Cerca…"
+            aria-label="Cerca nel catalogo"
             className="filter-input pl-10 w-full"
           />
         </div>
@@ -619,6 +620,7 @@ function Filters({
                   inputMode="decimal"
                   min="0"
                   placeholder={`Min €${priceMin}`}
+                  aria-label="Prezzo minimo in euro"
                   value={filters.minPrice}
                   onChange={(e) => onUpdate("minPrice", e.target.value)}
                   className="filter-input w-28 sm:w-32"
@@ -629,6 +631,7 @@ function Filters({
                   inputMode="decimal"
                   min="0"
                   placeholder={`Max €${priceMax}`}
+                  aria-label="Prezzo massimo in euro"
                   value={filters.maxPrice}
                   onChange={(e) => onUpdate("maxPrice", e.target.value)}
                   className="filter-input w-28 sm:w-32"

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { NUOVO, SavedAddresses } from "@/components/SavedAddresses";
 import {
@@ -93,6 +94,7 @@ export function PurchaseDialog({
   // null = non lo sappiamo ancora (config in arrivo dal backend)
   const [paypalAvailable, setPaypalAvailable] = useState<boolean | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, open);
   const { stripeEnabled, freeShippingAll } = useSettings();
   // Chi ha un profilo non deve riscrivere nome ed email a ogni acquisto:
   // e' il motivo piu' concreto per registrarsi, piu' di qualsiasi banner.

@@ -9,8 +9,9 @@ import { useState } from "react";
  * solo sbagliare a digitare e riprovare. Parte comunque nascosta — chi è
  * in treno decide da sé.
  *
- * Il pulsante è `tabIndex={-1}`: chi va avanti col tabulatore vuole
- * arrivare al bottone di invio, non inciampare nell'occhio. */
+ * Il pulsante si raggiunge col tabulatore come tutto il resto: chi usa solo
+ * la tastiera deve poter vedere la password quanto chi usa il mouse (WCAG
+ * 2.1.1). */
 
 export function PasswordInput({
   value,
@@ -45,8 +46,8 @@ export function PasswordInput({
       />
       <button
         type="button"
-        tabIndex={-1}
         onClick={() => setVisibile((v) => !v)}
+        aria-pressed={visibile}
         aria-label={visibile ? "Nascondi la password" : "Mostra la password"}
         title={visibile ? "Nascondi la password" : "Mostra la password"}
         className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-base leading-none rounded-lg text-ink-soft hover:text-ink hover:bg-ink/5 transition-colors"

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { createPortal } from "react-dom";
 import { PUBLIC_API_BASE } from "@/lib/api";
 import type { Category } from "@/lib/types";
@@ -44,6 +45,8 @@ export function AlertBell({
   const [categoryId, setCategoryId] = useState<string>("");
   const [website, setWebsite] = useState(""); // honeypot
   const [consenso, setConsenso] = useState(false); // spunta degli avvisi, mai pre-spuntata
+  const pannello = useRef<HTMLDivElement>(null);
+  useFocusTrap(pannello, open && montato);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,11 +154,15 @@ export function AlertBell({
           {/* items-start su mobile + my-*: se il contenuto supera il
               viewport si scrolla, niente form tagliata in cima */}
           <div
+            ref={pannello}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-title"
             className="card w-full max-w-md p-6 my-6 sm:my-8 max-h-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 mb-3">
-              <h3 className="display text-xl text-ink">🔔 Avvisami dei nuovi arrivi</h3>
+              <h3 id="alert-title" className="display text-xl text-ink">🔔 Avvisami dei nuovi arrivi</h3>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -202,6 +209,8 @@ export function AlertBell({
                 <input
                   type="email"
                   required
+                  aria-label="La Sua email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="la-sua@email.it"

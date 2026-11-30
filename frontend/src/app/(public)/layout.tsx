@@ -7,9 +7,12 @@ import { WhatsappFab } from "@/components/WhatsappFab";
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <a href="#contenuto" className="skip-link">Salta al contenuto</a>
       <Topbar />
       <Header />
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10">{children}</main>
+      <main id="contenuto" tabIndex={-1} className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10 focus:outline-none">
+        {children}
+      </main>
       <Footer />
       <WhatsappFab />
       <BackToTop />

@@ -98,8 +98,38 @@ h2.display {
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--pink-deep);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* Focus visibile su tutto quello che si raggiunge col tabulatore (WCAG
+ * 2.4.7): anello scuro, ben distinto dai colori pastello. Vince su
+ * outline-none e su .input, che toglievano l'outline. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* "Salta al contenuto": invisibile finche' non arriva il focus. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--ink);
+  color: white;
+  font-weight: 700;
+}
+.skip-link:focus {
+  top: 1rem;
 }
 
 .btn-primary {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { submitInquiry } from "@/lib/api";
 import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
 
@@ -37,6 +38,8 @@ export function InquiryDialog({
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pannello = useRef<HTMLDivElement>(null);
+  useFocusTrap(pannello, open);
 
   useEffect(() => {
     if (open) {
@@ -94,12 +97,16 @@ export function InquiryDialog({
       onClick={onClose}
     >
       <div
+        ref={pannello}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inquiry-title"
         className="card w-full max-w-lg p-6 sm:p-8 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <h2 className="display text-2xl text-ink">
+            <h2 id="inquiry-title" className="display text-2xl text-ink">
               {dialogTitle ?? (articleTitle ? "Richiedi informazioni" : "Contatti")}
             </h2>
             {(subtitle || articleTitle) && (
