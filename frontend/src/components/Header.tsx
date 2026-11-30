@@ -177,6 +177,10 @@ export async function Footer() {
           <Link href="/resi" className="hover:text-lilac-deep hover:underline">
             Resi e recesso
           </Link>
+          <span aria-hidden="true" className="opacity-40">·</span>
+          <Link href="/recesso" className="hover:text-lilac-deep hover:underline">
+            Recedi dal contratto
+          </Link>
           <Link href="/privacy" className="hover:text-lilac-deep hover:underline">
             Privacy
           </Link>

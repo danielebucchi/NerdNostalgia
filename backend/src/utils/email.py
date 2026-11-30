@@ -482,6 +482,7 @@ Per qualsiasi necessità può rispondere direttamente a questo messaggio.
 
 Condizioni di vendita: {_site_url()}/condizioni-di-vendita
 Diritto di recesso (14 giorni dalla consegna) e modulo: {_site_url()}/resi
+Per recedere direttamente dal sito: {_site_url()}/recesso
 
 Nota: qualora questa comunicazione fosse stata recapitata fra la posta
 indesiderata, La invitiamo a contrassegnare il mittente come attendibile,
@@ -528,7 +529,7 @@ Nerd Nostalgia
   <p style="font-size:0.9em;">
     Le <a href="{_site_url()}/condizioni-di-vendita">condizioni di vendita</a> applicate al Suo ordine e il
     <a href="{_site_url()}/resi">diritto di recesso</a> (14 giorni dalla consegna, con il modulo) sono sempre
-    consultabili sul sito.
+    consultabili sul sito. Per recedere basta la pagina <a href="{_site_url()}/recesso">Recedi dal contratto</a>.
   </p>
   <p style="background:#fff4a8; border-radius:8px; padding:10px 14px; font-size:0.9em;">
     📬 <strong>Questo messaggio e&apos; finito fra la posta indesiderata?</strong>
@@ -547,6 +548,56 @@ Nerd Nostalgia
         text_body=text_body,
         html_body=html_body,
         reply_to=cfg["to_admin"],
+    )
+
+
+def send_withdrawal_receipt(order, nome: str, articoli: str, quando) -> bool:
+    """Conferma di ricezione del recesso fatto dal sito, su supporto
+    durevole: contenuto della dichiarazione, data e ora."""
+    quando_txt = f"{quando:%d/%m/%Y alle %H:%M} (UTC)"
+    text_body = f"""Gentile {nome},
+
+abbiamo ricevuto il Suo recesso dall'ordine #{order.id}, inviato dal sito il {quando_txt}.
+
+Dichiarazione ricevuta:
+"Con la presente notifico il recesso dal contratto di vendita dei seguenti beni: {articoli}.
+Ordine n. {order.id} del {order.created_at:%d/%m/%Y}."
+
+Come proseguire:
+- rispedisca gli articoli entro 14 giorni da oggi all'indirizzo indicato nella pagina
+  {_site_url()}/resi (le spese di restituzione sono a Suo carico);
+- Le rimborseremo quanto pagato, spedizione standard compresa, entro 14 giorni da oggi, con lo
+  stesso metodo di pagamento. Possiamo attendere di ricevere gli articoli, o la prova della
+  spedizione, prima del rimborso.
+
+Per qualsiasi domanda può rispondere a questo messaggio.
+
+Nerd Nostalgia · {_site_url()}
+"""
+    html_body = f"""<html><body style="font-family:Arial,sans-serif; color:#3d2a5c; max-width:600px;">
+  <p>Gentile {_h(nome)},</p>
+  <p>abbiamo ricevuto il Suo <strong>recesso dall'ordine #{order.id}</strong>, inviato dal sito il {_h(quando_txt)}.</p>
+  <p style="background:#fbf7f4; padding:10px 14px; border-radius:8px;">
+    &laquo;Con la presente notifico il recesso dal contratto di vendita dei seguenti beni: {_h(articoli)}.
+    Ordine n. {order.id} del {order.created_at:%d/%m/%Y}.&raquo;
+  </p>
+  <ul>
+    <li>Rispedisca gli articoli entro 14 giorni da oggi all'indirizzo indicato nella pagina
+      <a href="{_site_url()}/resi">Resi e diritto di recesso</a> (spese di restituzione a Suo carico).</li>
+    <li>Le rimborseremo quanto pagato, spedizione standard compresa, entro 14 giorni da oggi, con lo
+      stesso metodo di pagamento. Possiamo attendere di ricevere gli articoli, o la prova della
+      spedizione, prima del rimborso.</li>
+  </ul>
+  <p>Per qualsiasi domanda può rispondere a questo messaggio.</p>
+  <p style="color:#666; font-size:0.9em;">Nerd Nostalgia · <a href="{_site_url()}">{_site_url()}</a></p>
+</body></html>"""
+    return send_email(
+        to=order.buyer_email,
+        critica=True,  # conferma di un atto con effetti legali
+        subject=f"Recesso ricevuto — ordine #{order.id}",
+        text_body=text_body,
+        html_body=html_body,
+        reply_to=_config()["to_admin"],
     )
 
 

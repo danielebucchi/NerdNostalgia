@@ -378,6 +378,63 @@ def public_order_status(
     }
 
 
+class WithdrawalIn(BaseModel):
+    order_id: int = Field(..., ge=1)
+    email: EmailStr
+    name: str = Field(..., min_length=2, max_length=120)
+    # Quali articoli: vuoto = tutto l'ordine.
+    articles: Optional[str] = Field(None, max_length=1000)
+    website: Optional[str] = None  # honeypot
+
+
+@router.post("/withdrawal", status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/minute;20/hour")
+def withdraw(payload: WithdrawalIn, request: Request, db: Session = Depends(get_db)):
+    """Funzione di recesso online (art. 11-bis dir. 2011/83/UE, introdotto
+    dalla dir. 2023/2673): il consumatore recede dal sito, senza scrivere
+    email, e riceve subito la conferma di ricezione con data e ora.
+
+    Si chiedono numero d'ordine ed email dell'ordine: insieme bastano a
+    riconoscerlo senza rivelare niente a chi non li conosce. Il recesso
+    resta registrato tra i messaggi (subject "Recesso ordine #N")."""
+    from models.db import Inquiry
+    from utils.email import send_inquiry_notification, send_withdrawal_receipt
+
+    adesso = datetime.now(timezone.utc).replace(tzinfo=None)
+    if payload.website:
+        return {"received_at": adesso.isoformat()}
+    order = db.query(Order).filter(Order.id == payload.order_id).first()
+    email = str(payload.email).lower().strip()
+    if (order is None or (order.buyer_email or "").lower().strip() != email
+            or order.status not in (OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED)):
+        raise HTTPException(
+            status_code=404,
+            detail="Non troviamo un ordine pagato con questo numero e questa email. "
+                   "Controlli i dati nell'email di conferma, oppure ci scriva.",
+        )
+    articoli = (payload.articles or "").strip() or "tutti gli articoli dell'ordine"
+    messaggio = (
+        f"Con la presente notifico il recesso dal contratto di vendita dei seguenti beni: {articoli}.\n"
+        f"Ordine n. {order.id} del {order.created_at:%d/%m/%Y}.\n"
+        f"Nome del consumatore: {payload.name.strip()}.\n"
+        f"Inviato dal sito il {adesso:%d/%m/%Y alle %H:%M} (UTC)."
+    )
+    recesso = Inquiry(
+        name=payload.name.strip(), email=email, phone=order.buyer_phone,
+        subject=f"Recesso ordine #{order.id}", message=messaggio,
+        ip_address=request.client.host if request.client else None,
+    )
+    db.add(recesso)
+    db.commit()
+    LOGGER.info("Recesso online per l'ordine %s", order.id)
+    send_withdrawal_receipt(order, payload.name.strip(), articoli, adesso)
+    try:
+        send_inquiry_notification(recesso)
+    except Exception:  # noqa: BLE001 — il recesso e' registrato comunque
+        LOGGER.warning("Notifica recesso ordine %s non inviata", order.id)
+    return {"received_at": adesso.isoformat(), "order_id": order.id}
+
+
 @router.post("/{order_id}/checkout")
 @limiter.limit("10/minute;60/hour")
 def create_checkout(

@@ -470,3 +470,27 @@ def test_completed_only_after_shipped(
     assert r.json()["status"] == "COMPLETED"
     assert r.json()["completed_at"] is not None
 
+
+
+def test_online_withdrawal(client, db_session, published_article, monkeypatch):
+    """Recesso dal sito: solo con numero ed email di un ordine pagato;
+    conferma di ricezione al cliente e recesso registrato tra i messaggi."""
+    from models.db import Inquiry, Order, OrderStatus
+    from utils import email as em
+    inviate = []
+    monkeypatch.setattr(em, "send_email", lambda **kw: inviate.append(kw) or True)
+
+    order_id = client.post("/api/orders/", json=_payload(published_article["id"])).json()["id"]
+    dati = {"order_id": order_id, "email": "MARIO@test.it", "name": "Mario Rossi"}
+    assert client.post("/api/orders/withdrawal", json=dati).status_code == 404     # non ancora pagato
+
+    db_session.get(Order, order_id).status = OrderStatus.PAID
+    db_session.commit()
+    assert client.post("/api/orders/withdrawal", json={**dati, "email": "altro@test.it"}).status_code == 404
+    r = client.post("/api/orders/withdrawal", json=dati)
+    assert r.status_code == 201, r.text
+
+    ricevuta = next(m for m in inviate if m["to"] == "mario@test.it")
+    assert f"ordine #{order_id}" in ricevuta["subject"] and "tutti gli articoli" in ricevuta["text_body"]
+    registrato = db_session.query(Inquiry).filter(Inquiry.subject == f"Recesso ordine #{order_id}").one()
+    assert "notifico il recesso" in registrato.message
