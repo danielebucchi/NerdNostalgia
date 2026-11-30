@@ -205,9 +205,11 @@ export default function CondizioniPage() {
 
       <Section title="11. Recensioni">
         <p>
-          Possono recensire solo i clienti con un ordine consegnato, dal link personale che riceve per email.
-          Pubblichiamo le recensioni positive e negative; le rimuoviamo solo se offensive, illecite o non
-          pertinenti all&apos;acquisto.
+          Possono recensire solo i clienti con un ordine consegnato, dal link personale che ricevono per email:
+          ogni recensione è legata a un ordine vero, e chi non ha comprato non può lasciarne. Le leggiamo prima
+          di pubblicarle e pubblichiamo quelle positive e negative; le rifiutiamo o rimuoviamo solo se offensive,
+          illecite o non pertinenti all&apos;acquisto. Non paghiamo, non offriamo sconti in cambio di recensioni e
+          non ne pubblichiamo di scritte da noi. Possiamo rispondere pubblicamente sotto una recensione.
         </p>
       </Section>
 

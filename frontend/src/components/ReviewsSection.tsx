@@ -3,6 +3,7 @@
 // stesso invece che al backend.
 import { API_BASE } from "@/lib/api";
 import { ReviewsCarousel, type Review } from "@/components/ReviewsCarousel";
+import Link from "next/link";
 
 interface Summary {
   count: number;
@@ -64,6 +65,15 @@ export async function ReviewsSection() {
 
       <ReviewsCarousel reviews={reviews} />
 
+      {/* Art. 22, c. 4-bis, Codice del Consumo: chi mostra recensioni dice se
+          e come verifica che vengano da clienti veri. */}
+      <p className="text-xs text-ink-soft mt-4 leading-relaxed">
+        <strong className="text-ink">Recensioni verificate.</strong> Le può lasciare solo chi ha comprato su questo
+        sito e ha ricevuto l&apos;ordine, dal link personale che gli inviamo per email: ogni recensione è legata a un
+        ordine consegnato. Le pubblichiamo positive e negative; togliamo solo quelle offensive, illecite o che non
+        parlano dell&apos;acquisto. Non paghiamo né premiamo le recensioni.{" "}
+        <Link href="/condizioni-di-vendita" className="underline">Condizioni</Link>
+      </p>
     </section>
   );
 }

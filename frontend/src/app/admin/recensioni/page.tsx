@@ -69,7 +69,9 @@ export default function AdminRecensioniPage() {
       <h1 className="display text-3xl text-ink mb-1">Recensioni</h1>
       <p className="text-ink-soft mb-6 text-sm">
         Niente va online da solo: quello che pubblichi qui compare sul sito con
-        il nome di chi l&apos;ha scritto.
+        il nome di chi l&apos;ha scritto. Sul sito c&apos;è scritto che pubblichiamo
+        positive e negative: rifiuta solo quelle offensive, illecite o che non
+        parlano dell&apos;acquisto.
         {daLeggere.length > 0 && (
           <strong className="text-pink-deep">
             {" "}
