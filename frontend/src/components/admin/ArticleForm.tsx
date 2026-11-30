@@ -444,14 +444,17 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         </Field>
       </Row>
 
-      <div className="border border-dashed border-ink/20 rounded-big p-4 bg-white/40 space-y-3">
-        <div>
-          <h3 className="display text-base text-ink">📊 Inventario (foglio Cate)</h3>
+      {/* Chiusa di default: per ora non si usa, ma i dati salvati restano. */}
+      <details className="group border border-dashed border-ink/20 rounded-big p-4 bg-white/40 space-y-3">
+        <summary className="cursor-pointer list-none">
+          <h3 className="display text-base text-ink inline">
+            <span className="inline-block transition-transform group-open:rotate-90">▸</span> 📊 Inventario (foglio Cate)
+          </h3>
           <p className="text-xs text-ink-soft">
             Costo acquisto, fee, spedizione → vengono usati per calcolare il
             profitto reale nella pagina <code>/admin/inventario</code> e nei totali della dashboard.
           </p>
-        </div>
+        </summary>
 
         <Row cols={3}>
           <Field label="Lotto">
@@ -592,7 +595,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
             </Field>
           </Row>
         </div>
-      </div>
+      </details>
 
       {!isEdit && (
         <div className="border border-dashed border-ink/20 rounded-big p-4 bg-white/40">
