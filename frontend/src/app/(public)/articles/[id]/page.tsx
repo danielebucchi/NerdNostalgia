@@ -226,7 +226,6 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             {formatPrice(article)}
           </div>
           <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
-          <CostaMeno prezzi={article.prices_elsewhere} />
           <BuyControls article={article} />
         </div>
 
@@ -301,30 +300,13 @@ export default async function ArticleDetailPage({ params }: PageProps) {
   );
 }
 
-const NOMI_MARKETPLACE: Record<string, string> = { ebay: "eBay", vinted: "Vinted", cardtrader: "CardTrader" };
-
-/** "Qui lo paghi meno": sul sito non ci sono le commissioni dei
- *  marketplace, e il prezzo lo riflette. Solo i canali dove costa di piu'. */
-function CostaMeno({ prezzi }: { prezzi?: Article["prices_elsewhere"] }) {
-  const voci = Object.entries(prezzi ?? {}).filter(([, v]) => v != null) as [string, number][];
-  if (!voci.length) return null;
-  const eur = (v: number) => v.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
-  return (
-    <p className="-mt-2 mb-4 text-sm text-mint-ink font-semibold">
-      💚 Qui lo paghi meno:{" "}
-      <span className="font-normal text-ink-soft">
-        {voci.map(([k, v]) => `su ${NOMI_MARKETPLACE[k] ?? k} ${eur(v)}`).join(" · ")}
-      </span>
-    </p>
-  );
-}
-
-/** Lo stesso pezzo in vendita anche su CardTrader / eBay: chi preferisce
+/** Lo stesso pezzo in vendita anche su CardTrader / eBay / Vinted: chi preferisce
  *  comprare li' (protezione acquisti, feedback) trova l'annuncio diretto. */
 function MarketplaceLinks({ links }: { links?: Article["marketplace_links"] }) {
   const voci = [
     links?.cardtrader && { url: links.cardtrader, label: "CardTrader" },
     links?.ebay && { url: links.ebay, label: "eBay" },
+    links?.vinted && { url: links.vinted, label: "Vinted" },
   ].filter(Boolean) as { url: string; label: string }[];
   if (!voci.length) return null;
   return (

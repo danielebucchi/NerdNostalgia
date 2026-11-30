@@ -135,15 +135,17 @@ def _prezzi_altrove(article: Article, carta) -> dict:
 
 
 def _marketplace_links(article: Article) -> dict:
-    """Gli annunci attivi dello stesso pezzo su CardTrader ed eBay. Per le
-    carte dello scanner le inserzioni stanno sulla carta della collezione
-    collegata all'articolo, non sull'articolo."""
+    """Gli annunci attivi dello stesso pezzo su CardTrader, eBay e Vinted.
+    Per le carte dello scanner le inserzioni CardTrader ed eBay stanno sulla
+    carta della collezione collegata all'articolo, non sull'articolo."""
     links = {}
+    if article.vinted_url and article.vinted_status == VintedStatus.LISTED:
+        links["vinted"] = article.vinted_url
     if article.cardtrader_product_id and article.cardtrader_blueprint_id:
         links["cardtrader"] = CARDTRADER_CARTA.format(article.cardtrader_blueprint_id)
     if article.ebay_url and article.ebay_status == EbayStatus.LISTED:
         links["ebay"] = article.ebay_url
-    if len(links) < 2:
+    if "cardtrader" not in links or "ebay" not in links:
         from utils.card_listing import ebay_listing_url
         carta = _carta_collegata(article)
         if carta is not None and carta.status != "SOLD":

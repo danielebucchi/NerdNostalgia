@@ -914,6 +914,15 @@ def test_site_page_links_to_the_same_card_on_cardtrader_and_ebay(client, admin_h
     links = client.get(f"/api/articles/{art_id}").json()["marketplace_links"]
     assert links["cardtrader"] == "https://www.cardtrader.com/cards/10"
     assert links["ebay"].endswith("/itm/800000000123")
+
+    from models.db import Article
+    from models.db.articles import VintedStatus
+    art = db_session.get(Article, art_id)
+    art.vinted_url, art.vinted_status = "https://www.vinted.it/items/42-goldeen", VintedStatus.LISTED
+    db_session.commit()
+    links = client.get(f"/api/articles/{art_id}").json()["marketplace_links"]
+    assert links["vinted"] == "https://www.vinted.it/items/42-goldeen"
+    assert links["ebay"].endswith("/itm/800000000123")
     assert all(a["marketplace_links"] == {} for a in client.get("/api/articles/").json()["items"])
 
 
