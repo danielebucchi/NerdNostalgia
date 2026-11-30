@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { compressImage } from "@/lib/image-compress";
+import { uploadWithRetry } from "@/lib/upload-retry";
 import { adminApi } from "@/lib/admin-api";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { Sortable } from "@/components/admin/Sortable";
@@ -182,7 +184,10 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
 
   function addPendingFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    setPendingFiles((curr) => [...curr, ...Array.from(files).map(makePending)]);
+    // Copia subito: la FileList e' "viva" e si svuota quando il campo viene
+    // azzerato; l'aggiornamento qui sotto non deve dipendere da quando gira.
+    const nuovi = Array.from(files).map(makePending);
+    setPendingFiles((curr) => [...curr, ...nuovi]);
   }
 
   function removePendingFile(id: string) {
@@ -261,11 +266,18 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
           const pending = pendingFiles[i];
           setUploadProgress(`Carico immagine ${i + 1} di ${pendingFiles.length}…`);
           const fd = new FormData();
-          fd.append("file", pending.file);
-          result = await adminApi.postForm<Article>(
-            `/api/articles/${result.id}/upload-image`,
-            fd,
-          );
+          // Le foto del telefono superano i 5 MB (e su iPhone sono HEIC).
+          fd.append("file", await compressImage(pending.file));
+          try {
+            result = await uploadWithRetry<Article>(`/api/articles/${result.id}/upload-image`, fd);
+          } catch (err) {
+            // L'articolo c'e' gia': riprovare da qui ne creerebbe un doppione.
+            const msg = err instanceof Error ? err.message : String(err);
+            throw new Error(
+              `Articolo #${result.id} creato, ma la foto ${i + 1} non è stata caricata (${msg}). ` +
+                "Aggiungila dalla scheda dell'articolo, non ricreare l'articolo.",
+            );
+          }
         }
         setPendingFiles([]);
       }
@@ -604,7 +616,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
               <h3 className="display text-base text-ink">Immagini iniziali</h3>
               <p className="text-xs text-ink-soft">
                 Verranno caricate subito dopo la creazione dell&apos;articolo.
-                JPEG / PNG / WebP / GIF · max 5 MB per file.
+                JPEG / PNG / WebP / GIF.
               </p>
             </div>
             <label className="btn btn-ghost text-sm cursor-pointer flex-shrink-0">
