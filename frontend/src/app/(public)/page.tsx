@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getCatalog, getPublicSettings, type CatalogPage } from "@/lib/api";
+import { getCatalog, getPublicSettings, listArticles, type CatalogPage } from "@/lib/api";
 import { CatalogSection } from "@/components/CatalogSection";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import { LogoImage } from "@/components/LogoImage";
@@ -19,6 +19,18 @@ export default async function HomePage() {
     catalogo = await getCatalog({ limit: 24 });
   } catch (err) {
     error = err instanceof Error ? err.message : "Errore sconosciuto";
+  }
+
+  // L'ultimo arrivo vero, non "nuovi arrivi ogni settimana": una promessa
+  // fissa non e' dimostrabile (ci sono settimane senza novita'), una data si.
+  let ultimoArrivo: string | null = null;
+  try {
+    const recente = (await listArticles({ sort: "newest", limit: 1 })).items?.[0];
+    if (recente?.published_at) {
+      ultimoArrivo = new Date(recente.published_at).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
+    }
+  } catch {
+    /* backend irraggiungibile: niente chip */
   }
 
   // Promozione "spedizione gratuita su tutto": l'annuncio in home deve dire
@@ -47,9 +59,11 @@ export default async function HomePage() {
         </div>
         <div className="grid gap-6 md:grid-cols-[1.7fr_1fr] items-center">
           <div className="text-center md:text-left">
-            <span className="chip chip-pink mb-3 inline-flex">
-              ★ nuovi arrivi ogni settimana
-            </span>
+            {ultimoArrivo && (
+              <span className="chip chip-pink mb-3 inline-flex">
+                ★ ultimo arrivo: {ultimoArrivo}
+              </span>
+            )}
             <h1 className="display text-3xl sm:text-4xl text-ink leading-[1.1] mb-3">
               Le tue <span className="text-pink-deep">nerderie</span>,
               <br className="hidden sm:inline" />{" "}
@@ -57,7 +71,7 @@ export default async function HomePage() {
             </h1>
             <p className="text-ink-soft text-base max-w-md mx-auto md:mx-0 leading-relaxed">
               Videogiochi vintage, carte Pokémon, Funko e gadget retro selezionati
-              con cura. Spedizione veloce in tutta Italia.
+              con cura. Spedizione tracciata in tutta Italia.
             </p>
             <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-mint-deep/15 ring-1 ring-mint-deep/40 px-4 py-2 text-sm font-semibold text-ink">
               <span aria-hidden="true" className="text-base">🚚</span>

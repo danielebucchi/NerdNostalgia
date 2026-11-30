@@ -12,7 +12,7 @@ def test_public_settings_returns_defaults(client):
     # Le admin-only NON devono uscire
     assert "marketplace_footer_vinted" not in body
     # Default effettivi
-    assert body["article_description_footer"] == "Spedizione veloce"
+    assert body["article_description_footer"] == "Spedizione tracciata in tutta Italia"
     assert body["contact_email"] == "nerdnostalgiaita@gmail.com"
 
 
@@ -66,4 +66,4 @@ def test_empty_value_falls_back_to_default(client, admin_headers):
         headers=admin_headers,
         json={"values": {"article_description_footer": ""}},
     )
-    assert client.get("/api/settings/public").json()["article_description_footer"] == "Spedizione veloce"
+    assert client.get("/api/settings/public").json()["article_description_footer"] == "Spedizione tracciata in tutta Italia"

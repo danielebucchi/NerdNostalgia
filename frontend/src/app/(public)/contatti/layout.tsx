@@ -4,7 +4,7 @@ export const metadata: Metadata = {
   title: "Contatti",
   description:
     "Ci scriva per qualsiasi domanda sui nostri pezzi nerd, per proporci un acquisto o " +
-    "per una consulenza. Rispondiamo entro 24-48 ore.",
+    "per una consulenza. Di solito rispondiamo entro 24-48 ore.",
   alternates: { canonical: "/contatti" },
   openGraph: {
     title: "Contatti — NerdNostalgia",

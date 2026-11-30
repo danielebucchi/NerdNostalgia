@@ -31,6 +31,7 @@ export interface ListArticlesParams {
   max_price?: number;
   skip?: number;
   limit?: number;
+  sort?: "manual" | "price_desc" | "price_asc" | "newest" | "oldest" | "updated" | "title";
 }
 
 export async function listArticles(params: ListArticlesParams = {}): Promise<ArticleListResponse> {

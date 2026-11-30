@@ -117,7 +117,7 @@ SETTINGS_SPEC: Dict[str, dict] = {
                 "accende e si spegne da qui, senza deploy.",
     },
     "article_description_footer": {
-        "default": "Spedizione veloce",
+        "default": "Spedizione tracciata in tutta Italia",
         "public": True,
         "label": "Riga finale descrizione articolo",
         "help": "Mostrata in fondo alla descrizione di OGNI articolo sul "
@@ -125,7 +125,7 @@ SETTINGS_SPEC: Dict[str, dict] = {
                 "aggiorna tutti). Vuoto per nasconderla.",
     },
     "marketplace_footer_vinted": {
-        "default": "Spedizione Veloce\nAltri pezzi su www.nerdnostalgia.store",
+        "default": "Spedizione tracciata\nAltri pezzi su www.nerdnostalgia.store",
         "public": False,
         "label": "Footer descrizione Vinted",
         "help": "Aggiunto in fondo alla descrizione copiata per Vinted.",
@@ -224,7 +224,7 @@ SETTINGS_SPEC: Dict[str, dict] = {
     "marketplace_footer_ebay": {
         # Niente link al sito: eBay nasconde le inserzioni che rimandano a
         # vendite fuori da eBay (regola "offerte al di fuori di eBay").
-        "default": "Spedizione Veloce",
+        "default": "Spedizione tracciata",
         "public": False,
         "label": "Footer descrizione eBay",
         "help": "Aggiunto in fondo alla descrizione per eBay. Niente link, email, "

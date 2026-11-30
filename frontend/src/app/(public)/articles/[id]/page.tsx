@@ -117,7 +117,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
   // Riga finale della descrizione (es. "Spedizione veloce"): setting
   // runtime, vale per TUTTI gli articoli senza toccarne il testo.
   const settings = await getPublicSettings();
-  const descriptionFooter = (settings.article_description_footer ?? "Spedizione veloce").trim();
+  const descriptionFooter = (settings.article_description_footer ?? "Spedizione tracciata in tutta Italia").trim();
   const freeShippingAll = (settings.free_shipping_all ?? "").trim().toLowerCase() === "true";
 
   const cover = article.images?.[0];
@@ -230,7 +230,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
           <BuyControls article={article} />
         </div>
 
-        {/* Descrizione (+ riga finale da settings, es. "Spedizione veloce") */}
+        {/* Descrizione (+ riga finale da settings, es. "Spedizione tracciata in tutta Italia") */}
         {(article.description || descriptionFooter) && (
           <div className="order-1 md:order-none md:col-start-2 md:row-start-3">
             {article.description && (

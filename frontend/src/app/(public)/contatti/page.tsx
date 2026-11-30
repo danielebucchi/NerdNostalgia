@@ -44,7 +44,7 @@ export default function ContattiPage() {
         <div className="card p-6">
           <h3 className="display text-lg text-ink">Tempi di risposta</h3>
           <p className="text-ink-soft text-sm mt-2 leading-relaxed">
-            In genere rispondiamo entro 24h, sempre entro 48h nei fine settimana. Per
+            Di solito rispondiamo entro 24 ore, nei fine settimana entro 48. Per
             richieste urgenti La invitiamo a indicare il numero di telefono.
           </p>
         </div>

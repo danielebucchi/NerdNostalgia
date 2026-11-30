@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Cerco / Compro — NerdNostalgia",
     description:
-      "I pezzi che stiamo cercando. Vendere cimeli nerd in Italia: pagamento veloce.",
+      "I pezzi che stiamo cercando. Ci mandi le foto: Le facciamo un'offerta.",
     url: "/cerco-compro",
   },
 };
