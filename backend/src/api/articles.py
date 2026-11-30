@@ -789,6 +789,25 @@ def ebay_set_category(
     return article_ebay.anteprima(article_helper.db, article)
 
 
+class EbayLinkRequest(BaseModel):
+    url: str = Field(..., min_length=10, max_length=500)
+
+
+@router.put("/{article_id}/ebay/link")
+def ebay_link(
+    article_id: int,
+    payload: EbayLinkRequest,
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Collega un'inserzione eBay gia' pubblicata a mano, dal suo link."""
+    article = _article_or_404(article_helper, article_id)
+    try:
+        return article_ebay.collega(article_helper.db, article, payload.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
 @router.delete("/{article_id}/ebay/publish")
 def ebay_unpublish(
     article_id: int,

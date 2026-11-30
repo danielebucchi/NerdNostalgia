@@ -239,6 +239,21 @@ def inventory_locations() -> Any:
     return _request("GET", "/sell/inventory/v1/location")
 
 
+# ── Metadata (condizioni ammesse per categoria) ───────────────────
+
+def item_condition_ids(category_id: str) -> List[int]:
+    """Gli ID condizione che eBay accetta nella categoria (es. 1000, 4000):
+    cambiano da categoria a categoria (nei videogiochi niente "Usato" 3000)."""
+    data = _request("GET", f"/sell/metadata/v1/marketplace/{marketplace_id()}/get_item_condition_policies",
+                    params={"filter": f"categoryIds:{{{category_id}}}"})
+    ids = []
+    for policy in (data or {}).get("itemConditionPolicies") or []:
+        for c in policy.get("itemConditions") or []:
+            if str(c.get("conditionId") or "").isdigit():
+                ids.append(int(c["conditionId"]))
+    return ids
+
+
 # ── Taxonomy (categorie + item specifics) ──────────────────────────
 
 def default_category_tree_id() -> str:

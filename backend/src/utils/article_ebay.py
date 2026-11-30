@@ -37,12 +37,22 @@ LOGGER = logging.getLogger("article_ebay")
 
 MAX_TITOLO = 80
 
-# Condizione dell'articolo → condizione eBay (Inventory API).
+# Condizione dell'articolo → condizioni eBay (Inventory API), in ordine di
+# preferenza: si usa la prima che la categoria accetta. Nei videogiochi, ad
+# esempio, eBay non ha piu' "Usato" (USED_EXCELLENT) ma "Ottime condizioni".
 CONDIZIONI_EBAY = {
-    ArticleCondition.NEW: "NEW",
-    ArticleCondition.USED: "USED_EXCELLENT",
-    ArticleCondition.REFURBISHED: "SELLER_REFURBISHED",
-    ArticleCondition.FOR_PARTS: "FOR_PARTS_OR_NOT_WORKING",
+    ArticleCondition.NEW: ("NEW", "NEW_OTHER", "LIKE_NEW"),
+    ArticleCondition.USED: ("USED_EXCELLENT", "USED_VERY_GOOD", "LIKE_NEW", "USED_GOOD"),
+    ArticleCondition.REFURBISHED: ("SELLER_REFURBISHED", "CERTIFIED_REFURBISHED", "USED_EXCELLENT",
+                                   "USED_VERY_GOOD"),
+    ArticleCondition.FOR_PARTS: ("FOR_PARTS_OR_NOT_WORKING",),
+}
+
+# Gli ID numerici delle condizioni (Metadata API) → i nomi dell'Inventory API.
+ID_CONDIZIONI_EBAY = {
+    1000: "NEW", 1500: "NEW_OTHER", 1750: "NEW_WITH_DEFECTS", 2000: "CERTIFIED_REFURBISHED",
+    2500: "SELLER_REFURBISHED", 2750: "LIKE_NEW", 3000: "USED_EXCELLENT", 4000: "USED_VERY_GOOD",
+    5000: "USED_GOOD", 6000: "USED_ACCEPTABLE", 7000: "FOR_PARTS_OR_NOT_WORKING",
 }
 
 # Item specifics obbligatori di cui non si sa niente: eBay accetta questi.
@@ -163,9 +173,8 @@ def _descrizione(db: Session, article: Article) -> str:
     testo = cl.senza_contatti_esterni(article.description or "")
     if testo:
         righe.append("<p>" + "<br>".join(html.escape(r) for r in testo.splitlines()) + "</p>")
-    footer = cl.senza_contatti_esterni(cl._setting(db, "marketplace_footer_ebay"))
-    if footer:
-        righe.append("<p>" + "<br>".join(html.escape(r) for r in footer.splitlines()) + "</p>")
+    # Niente footer eBay: e' scritto per le carte dello scanner ("condizioni
+    # come da scansione"), e su un fumetto o un videogioco non c'entra.
     return "".join(righe)
 
 
@@ -274,8 +283,20 @@ def _articolo_ebay(db: Session, article: Article, categoria_id: str) -> Dict[str
             "values": [cl.EBAY_CONDIZIONE_CARTA.get(_condizione_carta(article), "400010")],
         }]
     else:
-        item["condition"] = CONDIZIONI_EBAY.get(article.condition, "USED_EXCELLENT")
+        item["condition"] = _condizione_ebay(article, categoria_id)
     return item
+
+
+def _condizione_ebay(article: Article, categoria_id: str) -> str:
+    """La prima condizione adatta all'articolo che la categoria accetta. Se
+    eBay non dice quali accetta, la prima della lista (come prima)."""
+    preferite = CONDIZIONI_EBAY.get(article.condition, CONDIZIONI_EBAY[ArticleCondition.USED])
+    try:
+        ammesse = {ID_CONDIZIONI_EBAY.get(i) for i in eb.item_condition_ids(categoria_id)}
+    except eb.EbayError as exc:
+        LOGGER.info("Condizioni della categoria eBay %s non lette: %s", categoria_id, exc)
+        return preferite[0]
+    return next((c for c in preferite if c in ammesse), preferite[0])
 
 
 def _offerta_ebay(db: Session, article: Article, conf: Dict[str, str], sku: str,
@@ -311,6 +332,9 @@ def _controlli(db: Session, article: Article) -> None:
         raise ValueError("eBay non collegato: completa il collegamento dalla pagina eBay del pannello")
     if carta_della_collezione(db, article):
         raise ValueError("E' una carta della collezione: si mette su eBay dallo scanner carte (Collezione)")
+    if article.ebay_listing_id and not article.ebay_offer_id:
+        raise ValueError("L'inserzione eBay e' collegata a mano: si modifica su eBay "
+                         "(scollegala per pubblicarla da qui)")
     if article.status in (ArticleStatus.SOLD, ArticleStatus.ARCHIVED):
         raise ValueError("L'articolo e' venduto o archiviato")
     if article.reserved_order_id is not None:
@@ -345,6 +369,8 @@ def anteprima(db: Session, article: Article) -> Dict[str, Any]:
         "title_custom": bool(meta.get("ebay_title")),
         "listing_id": article.ebay_listing_id,
         "url": listing_url(article),
+        # Inserzione fatta a mano su eBay e collegata col link: l'API non la gestisce.
+        "linked_by_hand": bool(article.ebay_listing_id and not article.ebay_offer_id),
         "collection_card": carta is not None,
         "collection_ebay_url": cl.ebay_listing_url(carta) if in_vendita else None,
         "collection_ebay_variations": bool(in_vendita and carta.ebay_group_key),
@@ -421,6 +447,28 @@ def publish(db: Session, article: Article) -> Dict[str, Any]:
     db.commit()
     return {"action": azione, "listing_id": article.ebay_listing_id, "price_eur": prezzo,
             "url": article.ebay_url, "category_id": categoria_id, "category_name": categoria_nome}
+
+
+# L'ID dell'inserzione negli URL eBay: /itm/123456789012 o /itm/titolo/123456789012
+_ID_INSERZIONE = re.compile(r"/itm/(?:[^/?#]+/)?(\d{9,15})(?:[/?#]|$)")
+
+
+def collega(db: Session, article: Article, url: str) -> Dict[str, Any]:
+    """Collega un'inserzione messa su eBay a mano: l'articolo risulta in
+    vendita su eBay col suo link. Non la gestisce l'API (niente offerta):
+    si aggiorna e si ritira su eBay."""
+    trovato = _ID_INSERZIONE.search(url or "")
+    if not trovato:
+        raise ValueError("Non e' un link a un'inserzione eBay (es. https://www.ebay.it/itm/123456789012)")
+    if article.ebay_offer_id and article.ebay_listing_id:
+        raise ValueError("L'articolo e' gia' su eBay da qui: ritiralo prima di collegare un'altra inserzione")
+    article.ebay_listing_id = trovato.group(1)
+    article.ebay_offer_id = None
+    article.ebay_status = EbayStatus.LISTED
+    article.ebay_url = listing_url(article)
+    article.ebay_synced_at = _now()
+    db.commit()
+    return anteprima(db, article)
 
 
 def unpublish(db: Session, article: Article) -> None:

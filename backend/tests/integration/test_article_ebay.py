@@ -35,6 +35,8 @@ def ebay_finto(client, admin_headers, monkeypatch):
     monkeypatch.setattr(eb, "update_offer", lambda oid, body: chiamate["updated"].append((oid, body)))
     monkeypatch.setattr(eb, "publish_offer", lambda oid: chiamate["published"].append(oid) or {"listingId": "900"})
     monkeypatch.setattr(eb, "withdraw_offer", lambda oid: chiamate["withdrawn"].append(oid))
+    # Le condizioni della categoria: di default eBay non dice niente.
+    monkeypatch.setattr(eb, "item_condition_ids", lambda cid: [])
     client.put("/api/settings/", json={"values": {
         "ebay_fulfillment_policy_id": "F1", "ebay_payment_policy_id": "P1",
         "ebay_return_policy_id": "R1", "ebay_merchant_location_key": "casa",
@@ -70,7 +72,8 @@ def test_article_goes_on_ebay_with_the_cards_rules(client, admin_headers, db_ses
     assert offerta["categoryId"] == "139973" and offerta["sku"] == f"NN-ART-{art.id}"
     # Niente rimandi fuori da eBay, ne' dalla descrizione ne' dal footer
     assert "nerdnostalgia.store" not in offerta["listingDescription"]
-    assert "Spedizione Veloce" in offerta["listingDescription"]
+    # Il footer eBay e' per le carte dello scanner: sugli articoli no
+    assert "Spedizione Veloce" not in offerta["listingDescription"]
 
     item = ebay_finto["items"][f"NN-ART-{art.id}"]
     assert item["condition"] == "USED_EXCELLENT"
@@ -223,3 +226,40 @@ def test_ebay_category_can_be_chosen_by_hand(client, admin_headers, db_session, 
     assert r.status_code == 200 and r.json()["category_id"] == "139971"
     client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
     assert ebay_finto["offers"][0]["categoryId"] == "139971"
+
+
+def test_used_video_game_gets_a_condition_the_category_accepts(client, admin_headers, db_session, admin_user,
+                                                               ebay_finto, monkeypatch):
+    """Nei videogiochi eBay non ha piu' "Usato" (3000): errore 25021."""
+    from utils import ebay_client as eb
+    monkeypatch.setattr(eb, "item_condition_ids", lambda cid: [1000, 2750, 4000, 5000, 6000, 7000])
+    art = _articolo(db_session, admin_user)
+    assert client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers).status_code == 200
+    assert ebay_finto["items"][f"NN-ART-{art.id}"]["condition"] == "USED_VERY_GOOD"
+
+
+def test_listing_made_by_hand_is_linked_by_its_url(client, admin_headers, db_session, admin_user, ebay_finto):
+    art = _articolo(db_session, admin_user)
+    r = client.put(f"/api/articles/{art.id}/ebay/link", headers=admin_headers,
+                   json={"url": "https://www.ebay.it/itm/zelda-ocarina/226512345678?hash=x"})
+    assert r.status_code == 200, r.text
+    assert r.json()["listing_id"] == "226512345678" and r.json()["linked_by_hand"] is True
+    db_session.refresh(art)
+    assert art.ebay_status == EbayStatus.LISTED
+
+    # Non la gestisce l'API: niente "aggiorna" che creerebbe un'offerta orfana
+    r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
+    assert r.status_code == 400 and "a mano" in r.json()["detail"]
+    assert not ebay_finto["offers"]
+
+    # Scollegata, si pubblica da qui
+    assert client.delete(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers).status_code < 300
+    assert not ebay_finto["withdrawn"]
+    assert client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers).status_code == 200
+
+
+def test_link_that_is_not_an_ebay_listing_is_refused(client, admin_headers, db_session, admin_user, ebay_finto):
+    art = _articolo(db_session, admin_user)
+    r = client.put(f"/api/articles/{art.id}/ebay/link", headers=admin_headers,
+                   json={"url": "https://www.vinted.it/items/123456789"})
+    assert r.status_code == 400

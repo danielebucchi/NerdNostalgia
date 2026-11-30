@@ -20,6 +20,8 @@ interface Anteprima {
   title_custom: boolean;
   listing_id: string | null;
   url: string | null;
+  /** Inserzione fatta a mano su eBay e collegata col link: l'API non la gestisce. */
+  linked_by_hand: boolean;
   collection_card: boolean;
   /** Carta dello scanner: la sua inserzione eBay (null se non e' su eBay). */
   collection_ebay_url: string | null;
@@ -60,6 +62,8 @@ export function EbayPublishBox({
   const [cambiaCategoria, setCambiaCategoria] = useState(false);
   const [cercaCategoria, setCercaCategoria] = useState("");
   const [categorie, setCategorie] = useState<Categoria[]>([]);
+  // Link di un'inserzione gia' messa su eBay a mano.
+  const [link, setLink] = useState("");
 
   const carica = useCallback(() => {
     adminApi
@@ -223,7 +227,25 @@ export function EbayPublishBox({
             </div>
           )}
 
-          {online ? (
+          {online && info?.linked_by_hand ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2 items-center">
+                {info.url && (
+                  <a href={info.url} target="_blank" rel="noreferrer" className="underline text-lilac-ink">
+                    vedi su eBay ↗
+                  </a>
+                )}
+                <button type="button" className="btn btn-ghost text-sm" disabled={busy}
+                  onClick={() => esegui(() => adminApi.delete(`/api/articles/${article.id}/ebay/publish`), "scollegato da eBay")}>
+                  Scollega
+                </button>
+              </div>
+              <p className="text-[11px] text-ink-soft">
+                Inserzione fatta a mano su eBay: prezzo e testi si cambiano su eBay, e se il pezzo si vende altrove va
+                ritirata da eBay a mano.
+              </p>
+            </div>
+          ) : online ? (
             <div className="flex flex-wrap gap-2 items-center">
               {info?.url && (
                 <a href={info.url} target="_blank" rel="noreferrer" className="underline text-lilac-ink">
@@ -244,6 +266,19 @@ export function EbayPublishBox({
               onClick={() => esegui(() => adminApi.post(`/api/articles/${article.id}/ebay/publish`, corpo()), "in vendita su eBay")}>
               {busy ? "Pubblico…" : "Pubblica su eBay"}
             </button>
+          )}
+          {!online && (
+            <div className="flex gap-2">
+              <input className="input py-1 text-sm flex-1" placeholder="Già su eBay? Incolla il link dell'inserzione"
+                value={link} onChange={(e) => setLink(e.target.value)} aria-label="Link inserzione eBay" />
+              <button type="button" className="btn btn-ghost text-xs" disabled={busy || link.trim().length < 10}
+                onClick={() => esegui(async () => {
+                  await adminApi.put(`/api/articles/${article.id}/ebay/link`, { url: link.trim() });
+                  setLink("");
+                }, "collegato all'inserzione eBay")}>
+                🔗 Collega
+              </button>
+            </div>
           )}
           <p className="text-[11px] text-ink-soft">
             Su eBay i prezzi sono senza centesimi: quello scritto va all&apos;euro sopra. Venduto sul sito o su Vinted, archiviato o eliminato: l&apos;inserzione eBay si ritira da sola.
