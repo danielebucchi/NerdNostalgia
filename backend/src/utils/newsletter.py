@@ -125,6 +125,13 @@ def _corpo(articoli: List[Article], link_revoca: str) -> Dict[str, str]:
     return {"text": testo, "html": html}
 
 
+def _link_un_clic(token: str) -> str:
+    """Per List-Unsubscribe: un POST qui revoca il consenso (RFC 8058)."""
+    from urllib.parse import quote
+    from utils.category_alerts import _api_url
+    return f"{_api_url()}/api/auth/unsubscribe/one-click?t={quote(token)}"
+
+
 def _link_revoca(token: str) -> str:
     from utils.email import _site_url
     return f"{_site_url()}/disiscriviti?t={token}"
@@ -145,7 +152,8 @@ def invia(db: Session, solo_a: Optional[str] = None) -> Dict[str, object]:
     inviate = 0
     for dest in destinatari(db):
         corpo = _corpo(articoli, _link_revoca(dest.token_revoca))
-        if send_email(to=dest.email, subject=oggetto, text_body=corpo["text"], html_body=corpo["html"]):
+        if send_email(to=dest.email, subject=oggetto, text_body=corpo["text"], html_body=corpo["html"],
+                      disiscrizione=_link_un_clic(dest.token_revoca)):
             inviate += 1
     LOGGER.info("Newsletter: %d email, %d articoli", inviate, len(articoli))
     return {"inviate": inviate, "articoli": len(articoli)}

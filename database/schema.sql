@@ -621,6 +621,7 @@ CREATE TABLE IF NOT EXISTS category_alerts (
     email VARCHAR(255) NOT NULL,
     category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    unsubscribe_token VARCHAR(64),
     UNIQUE (email, category_id)
 );
 CREATE INDEX IF NOT EXISTS idx_category_alerts_category

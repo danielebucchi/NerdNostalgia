@@ -8,10 +8,10 @@ e' HMAC(JWT_SECRET_KEY, email) e vale per TUTTE le iscrizioni dell'email
 """
 import hashlib
 import hmac
+import secrets
 import logging
 import os
 from typing import Iterable, List
-from urllib.parse import quote
 
 from sqlalchemy.orm import Session
 
@@ -77,6 +77,20 @@ def _recipients_for(db: Session, article: Article) -> List[str]:
     return out
 
 
+def _codice(db: Session, email: str) -> str:
+    """Il codice casuale del link di disiscrizione di quell'email: niente
+    indirizzo nell'URL, che finirebbe nei log e nella cronologia."""
+    riga = (db.query(CategoryAlert)
+            .filter(CategoryAlert.email == email, CategoryAlert.unsubscribe_token.isnot(None)).first())
+    if riga is not None:
+        return riga.unsubscribe_token
+    codice = secrets.token_hex(16)
+    db.query(CategoryAlert).filter(CategoryAlert.email == email).update(
+        {CategoryAlert.unsubscribe_token: codice}, synchronize_session=False)
+    db.commit()
+    return codice
+
+
 def notify_new_article(db: Session, article: Article) -> int:
     """Manda l'avviso "nuovo arrivo" agli iscritti pertinenti.
     Ritorna il numero di email inviate. Non solleva mai."""
@@ -101,11 +115,7 @@ def notify_new_article(db: Session, article: Article) -> int:
 
     sent = 0
     for email_addr in recipients:
-        token = unsubscribe_token(email_addr)
-        unsub_url = (
-            f"{_api_url()}/api/alerts/unsubscribe"
-            f"?email={quote(email_addr)}&token={token}"
-        )
+        unsub_url = f"{_api_url()}/api/alerts/unsubscribe?t={_codice(db, email_addr)}"
         subject = f"Nuovo arrivo in catalogo: {article.title}"
         text_lines = [
             f"Le segnaliamo un nuovo articolo disponibile in catalogo"
@@ -145,6 +155,7 @@ def notify_new_article(db: Session, article: Article) -> int:
                 subject=subject,
                 text_body="\n".join(text_lines),
                 html_body=html,
+                disiscrizione=unsub_url,
             ):
                 sent += 1
         except Exception:  # noqa: BLE001

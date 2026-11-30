@@ -4,6 +4,7 @@ Modello CategoryAlert: iscrizione email agli avvisi nuovi arrivi.
 category_id NULL = iscritto a TUTTE le categorie. Nessun updated_at nello
 schema (una riga o esiste o viene cancellata), quindi niente BaseModel.
 """
+import secrets
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
@@ -31,6 +32,8 @@ class CategoryAlert(Base):
         index=True,
     )
     created_at = Column(DateTime, default=_utc_now, nullable=False)
+    # Codice casuale del link di disiscrizione (niente email nell'URL).
+    unsubscribe_token = Column(String(64), default=lambda: secrets.token_hex(16), index=True)
 
     category = relationship("Category", foreign_keys=[category_id])
 

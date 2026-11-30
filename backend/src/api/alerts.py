@@ -101,30 +101,44 @@ def subscribe(
     return _to_response(sub)
 
 
-@router.get("/unsubscribe", response_class=HTMLResponse)
-def unsubscribe(
-    email: str,
-    token: str,
-    db: Session = Depends(get_db),
-):
-    """Rimuove tutte le iscrizioni dell'email. Link diretto dalle email,
-    quindi risponde con una pagina HTML minimale invece che JSON."""
-    if not verify_unsubscribe_token(email, token):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Token non valido",
-        )
-    email_norm = email.lower().strip()
+def _disiscrivi(db: Session, email: str) -> int:
     removed = (
         db.query(CategoryAlert)
-        .filter(CategoryAlert.email == email_norm)
+        .filter(CategoryAlert.email == email)
         .delete(synchronize_session=False)
     )
     if removed:
         from utils import consensi
-        consensi.registra(db, email=email_norm, finalita=consensi.AVVISI, concesso=False, fonte="link_email",
+        consensi.registra(db, email=email, finalita=consensi.AVVISI, concesso=False, fonte="link_email",
                           testo="Disiscrizione dagli avvisi dal link nell'email")
     db.commit()
+    return removed
+
+
+def _email_da_link(db: Session, t: Optional[str], email: Optional[str], token: Optional[str]) -> str:
+    """Il link nuovo ha solo il codice casuale (?t=); quello delle email gia'
+    mandate ha email e firma HMAC: valgono entrambi."""
+    if t:
+        riga = db.query(CategoryAlert).filter(CategoryAlert.unsubscribe_token == t).first()
+        if riga is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail="Link non valido o iscrizione gia' tolta")
+        return riga.email
+    if email and token and verify_unsubscribe_token(email, token):
+        return email.lower().strip()
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token non valido")
+
+
+@router.get("/unsubscribe", response_class=HTMLResponse)
+def unsubscribe(
+    t: Optional[str] = None,
+    email: Optional[str] = None,
+    token: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """Rimuove tutte le iscrizioni dell'email con un clic dal link nelle
+    email: risponde con una pagina HTML minimale invece che JSON."""
+    removed = _disiscrivi(db, _email_da_link(db, t, email, token))
     return HTMLResponse(
         "<html><body style='font-family:sans-serif;text-align:center;"
         "padding-top:60px'>"
@@ -132,6 +146,19 @@ def unsubscribe(
         f"<p>Non riceverai piu' avvisi ({removed} iscrizioni rimosse).</p>"
         "</body></html>"
     )
+
+
+@router.post("/unsubscribe")
+def unsubscribe_one_click(
+    t: Optional[str] = None,
+    email: Optional[str] = None,
+    token: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """"Annulla iscrizione" del client di posta (List-Unsubscribe-Post,
+    RFC 8058): un POST sullo stesso link, senza pagina."""
+    _disiscrivi(db, _email_da_link(db, t, email, token))
+    return {"ok": True}
 
 
 @router.get("/", response_model=List[AlertResponse])

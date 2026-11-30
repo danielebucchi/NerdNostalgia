@@ -79,7 +79,7 @@ def test_publish_triggers_notification(client, admin_headers, admin_user, catego
     """La transizione DRAFT → PUBLISHED manda l'avviso agli iscritti giusti."""
     sent: list = []
 
-    def fake_send_email(*, to, subject, text_body, html_body=None, reply_to=None):
+    def fake_send_email(*, to, subject, text_body, html_body=None, reply_to=None, **_):
         sent.append((to, subject))
         return True
 

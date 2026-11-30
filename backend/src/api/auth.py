@@ -296,6 +296,17 @@ def unsubscribe(
     )
 
 
+@router.post("/unsubscribe/one-click", response_model=ConsentResponse)
+@limiter.limit("30/hour")
+def unsubscribe_one_click(t: str, request: Request, db: Session = Depends(get_db)):
+    """"Annulla iscrizione" del client di posta sulla newsletter
+    (List-Unsubscribe-Post, RFC 8058): un POST con il token nell'URL, senza
+    pagina e senza login. Stesso effetto del link in fondo all'email."""
+    if len(t) < 8 or len(t) > 64:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link non valido.")
+    return unsubscribe(UnsubscribeRequest(token=t, marketing_consent=False), request, db)
+
+
 @router.get("/me/marketing-consent", response_model=ConsentResponse)
 def get_marketing_consent(current_user: User = Depends(get_current_user)):
     return ConsentResponse(

@@ -120,6 +120,7 @@ def send_email(
     html_body: Optional[str] = None,
     reply_to: Optional[str] = None,
     critica: bool = False,
+    disiscrizione: Optional[str] = None,
 ) -> bool:
     """Invia una email. Ritorna True se inviata, False altrimenti (con log).
 
@@ -130,6 +131,11 @@ def send_email(
     ordine pagato, dove perdere il messaggio costa un cliente vero. Per
     abusarne bisognerebbe pagare un ordine a ogni email, quindi quella
     strada si difende da sola.
+
+    `disiscrizione`: URL https che revoca il consenso con un POST (solo per
+    le email commerciali). Diventa List-Unsubscribe + List-Unsubscribe-Post
+    (RFC 8058): Gmail, Outlook e Apple Mail mostrano "Annulla iscrizione"
+    accanto al mittente, e un clic basta. Le email di servizio non lo hanno.
     """
     cfg = _config()
     if not cfg["enabled"]:
@@ -164,6 +170,9 @@ def send_email(
     msg["To"] = destinatario
     if reply_to:
         msg["Reply-To"] = reply_to
+    if disiscrizione:
+        msg["List-Unsubscribe"] = f"<{disiscrizione}>"
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
 
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     if html_body:
