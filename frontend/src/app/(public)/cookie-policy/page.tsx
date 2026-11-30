@@ -1,15 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BozzaLegale } from "@/components/legal/BozzaLegale";
+import { AZIENDA } from "@/lib/azienda";
 import { SITE_NAME } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Cookie Policy",
-  description: `Cookie e storage locale utilizzati da ${SITE_NAME}`,
+  description: `Cookie, storage locale e risorse di terze parti usati da ${SITE_NAME}`,
   alternates: { canonical: "/cookie-policy" },
   robots: { index: true, follow: false },
 };
 
-const LAST_UPDATE = "22 giugno 2026";
+const LAST_UPDATE = "30 novembre 2026";
+const a = "text-ink font-semibold underline underline-offset-2";
+
+/* Elenco reale, verificato sul codice: se si aggiunge una chiave di
+ * localStorage o una risorsa esterna va aggiunta anche qui. */
+const STRUMENTI_TECNICI: [string, string, string][] = [
+  ["nn:cart:v1", "Gli articoli nel carrello (numeri degli articoli e quantità)", "Fino all’acquisto o finché non svuota il carrello"],
+  ["nn:pending-order:v1", "L’ordine in attesa di pagamento (numero e codice dell’ordine), per riprendere il pagamento", "Fino al pagamento, al massimo 30 giorni"],
+  ["nn:wishlist:v1", "Gli articoli salvati nei Preferiti (solo i numeri degli articoli)", "Finché non li toglie"],
+  ["nn:customer-token", "Il codice di accesso al profilo cliente, per restare collegato tra una pagina e l’altra", "Fino all’uscita dal profilo; il codice scade comunque dopo 7 giorni"],
+  ["nn:customer-user", "Email e nome del profilo, per mostrarli nel menu", "Fino all’uscita dal profilo"],
+  ["nn:catalog-filters-open:v2", "Se il pannello dei filtri del catalogo è aperto o chiuso", "Finché non cancella i dati del sito"],
+  ["nn:cookie-notice:v1", "Che ha già letto l’avviso sui cookie, per non mostrarlo di nuovo", "Finché non cancella i dati del sito"],
+  ["nn_admin_*, nn:dash:*, nn_scanner_*, nn:lot-items-view:v1, nn:quickadd-draft:v1", "Accesso e preferenze dell’area di amministrazione", "Solo per il gestore del sito, non riguarda i visitatori"],
+];
+
+const TERZE_PARTI: [string, string, string, string][] = [
+  ["Google Fonts (Google LLC, USA)", "I caratteri tipografici del sito", "Ogni pagina", "Riceve indirizzo IP e dati tecnici del browser. Non imposta cookie."],
+  ["TCGdex e CardTrader", "Le immagini delle carte e dei set nella guida prezzi", "Pagine della guida prezzi e di Valuta carte", "Ricevono indirizzo IP e dati tecnici del browser."],
+  ["PayPal (PayPal Europe S.à r.l. et Cie, S.C.A.)", "Il pulsante di pagamento PayPal", "Solo nel checkout", "Imposta i propri cookie tecnici e antifrode sul dominio paypal.com, necessari al pagamento."],
+  ["InPost", "La mappa dei punti di ritiro", "Solo nel checkout, se sceglie un punto di ritiro", "Riceve indirizzo IP e posizione della mappa; può impostare propri cookie tecnici."],
+  ["Stripe", "La pagina di pagamento con carta", "Solo dopo aver scelto di pagare con carta: si apre sul sito di Stripe", "Usa i propri cookie sul dominio stripe.com, secondo la sua informativa."],
+];
 
 export default function CookiePolicyPage() {
   return (
@@ -18,172 +42,118 @@ export default function CookiePolicyPage() {
         ← Catalogo
       </Link>
 
-      <h1 className="display text-3xl sm:text-4xl text-ink leading-tight mb-2">
-        Cookie Policy
-      </h1>
-      <p className="text-ink-soft text-sm mb-8">
-        Ultimo aggiornamento: {LAST_UPDATE}
-      </p>
+      <h1 className="display text-3xl sm:text-4xl text-ink leading-tight mb-2">Cookie Policy</h1>
+      <p className="text-ink-soft text-sm mb-6">Ultimo aggiornamento: {LAST_UPDATE}</p>
+      <BozzaLegale />
 
       <Section title="In breve">
-        <p>
-          <strong>{SITE_NAME} non usa cookie di profilazione, di marketing o
-          di terze parti.</strong> Non c&apos;è tracciamento pubblicitario, non
-          c&apos;è analytics di terze parti, non vendiamo dati. Per questa
-          ragione, ai sensi delle{" "}
-          <a
-            href="https://www.garanteprivacy.it/cookie"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-lilac-deep font-semibold hover:underline"
-          >
-            Linee Guida del Garante (10 giugno 2021)
-          </a>
-          , non è richiesto un banner di consenso preventivo: tutto ciò che
-          salviamo lato client è strettamente tecnico e funzionale.
-        </p>
+        <ul>
+          <li>
+            Il nostro sito <strong>non imposta cookie</strong>: salva nel Suo browser solo alcune informazioni
+            tecniche, nello <em>storage locale</em> (localStorage), per far funzionare carrello, preferiti e accesso.
+          </li>
+          <li>
+            <strong>Non usiamo strumenti di statistica, pixel pubblicitari o cookie di profilazione</strong>, né nostri
+            né di terzi.
+          </li>
+          <li>
+            Alcune risorse (caratteri, immagini delle carte, pagamento, mappa dei punti di ritiro) sono caricate da
+            fornitori esterni, che ricevono il Suo indirizzo IP. Sono elencati alla sezione 2.
+          </li>
+          <li>
+            Gli strumenti tecnici non richiedono il Suo consenso (art. 122 Codice Privacy e{" "}
+            <a href="https://www.garanteprivacy.it/cookie" target="_blank" rel="noopener noreferrer" className={a}>
+              Linee guida del Garante del 10 giugno 2021
+            </a>
+            ). Se in futuro aggiungessimo strumenti di statistica o marketing, li attiveremmo solo dopo il Suo
+            consenso e aggiorneremmo questa pagina.
+          </li>
+        </ul>
       </Section>
 
       <Section title="1. Cosa salviamo nel Suo browser">
         <p>
-          Usiamo lo storage locale del browser (<code>localStorage</code>) — non
-          cookie HTTP — per memorizzare:
+          Titolare: {AZIENDA.ragioneSociale}. Questi dati restano sul Suo dispositivo e arrivano al nostro server solo
+          quando compie un&apos;azione che li richiede (per esempio un ordine o l&apos;accesso al profilo).
         </p>
-        <table className="w-full text-sm border-collapse my-4">
-          <thead>
-            <tr className="border-b border-ink/20">
-              <th className="text-left py-2 pr-4 font-semibold text-ink">Chiave</th>
-              <th className="text-left py-2 pr-4 font-semibold text-ink">Contenuto</th>
-              <th className="text-left py-2 font-semibold text-ink">Durata</th>
-            </tr>
-          </thead>
-          <tbody className="text-ink-soft">
-            <tr className="border-b border-ink/10">
-              <td className="py-2 pr-4 align-top">
-                <code>nn:wishlist:v1</code>
-              </td>
-              <td className="py-2 pr-4 align-top">
-                Elenco numerico degli articoli da Lei aggiunti ai Preferiti.
-              </td>
-              <td className="py-2 align-top">
-                Finché non lo cancelli o non svuoti i Preferiti.
-              </td>
-            </tr>
-            <tr className="border-b border-ink/10">
-              <td className="py-2 pr-4 align-top">
-                <code>nn:cookie-notice:v1</code>
-              </td>
-              <td className="py-2 pr-4 align-top">
-                Memorizza che ha letto questa informativa, così non gliela
-                riproponiamo.
-              </td>
-              <td className="py-2 align-top">Persistente fino a rimozione.</td>
-            </tr>
-            <tr className="border-b border-ink/10">
-              <td className="py-2 pr-4 align-top">
-                <code>nn:admin:*</code>
-              </td>
-              <td className="py-2 pr-4 align-top">
-                Solo per l&apos;area amministrativa: token di sessione e stato
-                aperto/chiuso di alcune sezioni. Non viene mai impostato per i
-                visitatori del catalogo.
-              </td>
-              <td className="py-2 align-top">
-                Token: scade alla disconnessione. Preferenze UI: persistenti.
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <Tabella
+          intestazioni={["Nome", "A cosa serve", "Quanto dura"]}
+          righe={STRUMENTI_TECNICI}
+          codice
+        />
       </Section>
 
-      <Section title="2. Cookie HTTP">
+      <Section title="2. Risorse caricate da terze parti">
         <p>
-          Il sito <strong>non imposta cookie HTTP</strong> propri. L&apos;unico
-          dato di sessione tecnica è il token JWT dell&apos;area
-          amministrativa, salvato in <code>localStorage</code> e usato solo per
-          gli account autorizzati.
+          Queste risorse vengono scaricate dal Suo browser direttamente dai server dei fornitori, che ricevono il
+          Suo indirizzo IP e i dati tecnici della richiesta e li trattano come titolari autonomi, secondo le proprie
+          informative.
         </p>
+        <Tabella
+          intestazioni={["Fornitore", "Cosa fornisce", "Dove si carica", "Dati e cookie"]}
+          righe={TERZE_PARTI}
+        />
       </Section>
 
-      <Section title="3. Terze parti">
-        <p>
-          Non sono integrati strumenti di terze parti che impostino cookie o
-          identificatori — niente Google Analytics, niente Meta Pixel, niente
-          ad network, niente embed che traccino l&apos;utente.
-        </p>
-        <p>
-          Se in futuro dovessimo aggiungere strumenti di analisi o terze parti
-          con effetti di profilazione, questa pagina sarà aggiornata e
-          comparirà un banner di consenso preventivo.
-        </p>
-      </Section>
-
-      <Section title="4. Come gestire o eliminare i dati">
-        <p>
-          Può cancellare i dati salvati nel browser in due modi:
-        </p>
+      <Section title="3. Come cancellarli o bloccarli">
         <ul>
+          <li>Uscendo dal profilo cancella il codice di accesso e i dati del profilo.</li>
           <li>
-            usando il pulsante <strong>Svuota preferiti</strong> nella pagina{" "}
-            <Link
-              href="/preferiti"
-              className="text-lilac-deep font-semibold hover:underline"
-            >
-              /preferiti
-            </Link>
-            ;
+            Dalle impostazioni del browser può cancellare tutti i dati salvati da questo sito (in genere
+            &laquo;Impostazioni → Privacy → Cookie e dati dei siti&raquo;). Carrello e preferiti andranno persi.
           </li>
           <li>
-            dalle impostazioni del browser: <em>Impostazioni → Privacy →
-            Cancella dati dei siti</em>, oppure mirando solo a{" "}
-            <code>nerdnostalgia.it</code>.
+            Può bloccare i cookie di terze parti dal browser: il sito continua a funzionare, ma il pagamento con
+            PayPal potrebbe non andare a buon fine.
           </li>
         </ul>
-        <p>
-          La cancellazione non comporta perdita di funzionalità: rivedrai
-          semplicemente l&apos;avviso informativo e la lista preferiti vuota.
-        </p>
       </Section>
 
-      <Section title="5. Riferimenti">
-        <ul>
-          <li>
-            <Link
-              href="/privacy"
-              className="text-lilac-deep font-semibold hover:underline"
-            >
-              Informativa Privacy
-            </Link>{" "}
-            — finalità, base giuridica, diritti dell&apos;interessato.
-          </li>
-          <li>
-            Contatti per richieste:{" "}
-            <a
-              href="mailto:nerdnostalgiaita@gmail.com"
-              className="text-lilac-deep font-semibold hover:underline"
-            >
-              nerdnostalgiaita@gmail.com
-            </a>
-          </li>
-        </ul>
+      <Section title="4. Maggiori informazioni">
+        <p>
+          Come trattiamo i dati personali, e come esercitare i Suoi diritti, è spiegato nell&apos;
+          <Link href="/privacy" className={a}>informativa privacy</Link>. Per domande:{" "}
+          <a href={`mailto:${AZIENDA.email}`} className={a}>{AZIENDA.email}</a>.
+        </p>
       </Section>
     </article>
   );
 }
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-8">
       <h2 className="display text-xl sm:text-2xl text-ink mb-3">{title}</h2>
-      <div className="text-ink-soft text-base leading-relaxed space-y-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_code]:bg-ink/5 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs [&_code]:text-ink">
+      <div className="text-ink-soft text-base leading-relaxed space-y-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_a]:underline-offset-2">
         {children}
       </div>
     </section>
+  );
+}
+
+function Tabella({ intestazioni, righe, codice = false }: { intestazioni: string[]; righe: string[][]; codice?: boolean }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm border-collapse">
+        <thead>
+          <tr>
+            {intestazioni.map((h) => (
+              <th key={h} scope="col" className="text-left text-ink font-bold border-b border-ink/20 py-2 pr-3 align-bottom">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {righe.map((r) => (
+            <tr key={r[0]} className="border-b border-ink/10 align-top">
+              {r.map((c, i) => (
+                <td key={i} className={`py-2 pr-3 ${i === 0 ? (codice ? "font-mono text-xs break-all text-ink" : "text-ink font-semibold") : ""}`}>{c}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

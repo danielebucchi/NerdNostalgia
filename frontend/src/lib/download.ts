@@ -18,9 +18,50 @@ export function saveBlob(blob: Blob, filename: string): void {
 
 /** Scarica una risorsa pubblica (es. /static/...) come file. */
 export async function downloadUrl(url: string, filename: string): Promise<void> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Download fallito (${res.status})`);
-  saveBlob(await res.blob(), filename);
+  saveBlob(await fetchBlob(url), filename);
+}
+
+// Le foto stanno su api.* e il browser le ha gia' in cache dall'<img>, ma
+// quella copia e' senza header CORS: un fetch() che la riusa fallisce
+// ("Load failed"). no-store le riscarica sempre con la richiesta CORS.
+// Restano in memoria per pagina: il secondo tocco su "Scarica" e' immediato.
+const blobCache = new Map<string, Promise<Blob>>();
+
+function fetchBlob(url: string): Promise<Blob> {
+  let p = blobCache.get(url);
+  if (!p) {
+    p = fetch(url, { cache: "no-store" }).then(async (res) => {
+      if (!res.ok) throw new Error(`Download foto fallito (${res.status})`);
+      return res.blob();
+    });
+    p.catch(() => blobCache.delete(url));
+    blobCache.set(url, p);
+  }
+  return p;
+}
+
+/**
+ * Scarica in anticipo le foto, cosi' al tocco su "Scarica foto" lo share
+ * sheet si apre subito: se passano secondi tra il tocco e navigator.share
+ * il browser lo rifiuta (NotAllowedError) perche' non lo vede piu' come
+ * un gesto dell'utente.
+ */
+export function prefetchImages(urls: string[]): void {
+  if (typeof navigator === "undefined" || !navigator.canShare) return;
+  for (const u of urls) fetchBlob(u).catch(() => {});
+}
+
+/** Lo share sheet chiuso dall'utente non e' un errore; il resto si'. */
+async function share(files: File[]): Promise<void> {
+  try {
+    await navigator.share({ files });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") return;
+    if (err instanceof DOMException && err.name === "NotAllowedError") {
+      throw new Error("Foto pronte: tocca di nuovo per salvarle.");
+    }
+    throw err;
+  }
 }
 
 /**
@@ -30,16 +71,10 @@ export async function downloadUrl(url: string, filename: string): Promise<void> 
  */
 export async function shareImageUrl(url: string, filename: string): Promise<boolean> {
   if (typeof navigator === "undefined" || !navigator.canShare) return false;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Download fallito (${res.status})`);
-  const blob = await res.blob();
+  const blob = await fetchBlob(url);
   const file = new File([blob], filename, { type: blob.type || "image/webp" });
   if (!navigator.canShare({ files: [file] })) return false;
-  try {
-    await navigator.share({ files: [file] });
-  } catch {
-    // utente ha annullato lo share sheet: non e' un errore
-  }
+  await share([file]);
   return true;
 }
 
@@ -55,10 +90,9 @@ export async function shareOrDownloadAll(
   baseName: string,
 ): Promise<void> {
   const files: File[] = [];
-  for (let i = 0; i < urls.length; i++) {
-    const res = await fetch(urls[i]);
-    if (!res.ok) throw new Error(`Download foto ${i + 1} fallito (${res.status})`);
-    const blob = await res.blob();
+  const blobs = await Promise.all(urls.map(fetchBlob));
+  for (let i = 0; i < blobs.length; i++) {
+    const blob = blobs[i];
     const ext = blob.type === "image/jpeg" ? "jpg" : "webp";
     files.push(
       new File([blob], `${baseName}-${String(i + 1).padStart(2, "0")}.${ext}`, {
@@ -71,11 +105,7 @@ export async function shareOrDownloadAll(
     navigator.canShare &&
     navigator.canShare({ files })
   ) {
-    try {
-      await navigator.share({ files });
-    } catch {
-      // annullato dall'utente
-    }
+    await share(files);
     return;
   }
   for (const f of files) {
