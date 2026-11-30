@@ -37,6 +37,7 @@ from utils import card_learning as learn
 from utils import card_listing as cl
 from utils import card_ocr
 from utils import card_pricing as cp
+from utils import card_sfondo
 from utils import scan_filename
 from utils import cardtrader_client as ct
 from utils import ebay_client as eb
@@ -236,7 +237,8 @@ def _immagine_salvata(url: Optional[str]):
     if not path or not path.exists():
         return None
     with open(path, "rb") as fh:
-        return card_ocr.load_image(fh.read())
+        # Senza lo sfondo nero: chi analizza vuole i bordi della carta.
+        return card_sfondo.solo_carta(card_ocr.load_image(fh.read()))
 
 
 def _analizza(db: Session, scan: CardScan, blueprint_id: int, card_img=None) -> None:
@@ -330,7 +332,8 @@ def upload_scan(
     db.commit()
 
     buf = io.BytesIO()
-    card_img.save(buf, format="JPEG", quality=92)
+    # Salvata sullo sfondo nero: e' la foto della vetrina e delle inserzioni.
+    card_sfondo.su_sfondo_nero(card_img).save(buf, format="JPEG", quality=92)
     buf.seek(0)
     scan.image_url, _ = storage.save_upload("scans", scan.id, buf, "image/jpeg")
     db.commit()
@@ -447,7 +450,7 @@ def upload_back(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, f"Immagine non leggibile: {exc}") from exc
     buf = io.BytesIO()
-    retro.save(buf, format="JPEG", quality=92)
+    card_sfondo.su_sfondo_nero(retro).save(buf, format="JPEG", quality=92)
     buf.seek(0)
     if scan.back_image_url:
         storage.delete_file_for_url(scan.back_image_url)
@@ -926,6 +929,15 @@ def publish_ebay_group(payload: EbayGroupRequest, db: Session = Depends(get_db),
         db.rollback()
         detail = f"{exc} (body={exc.body})" if getattr(exc, "body", None) else str(exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail) from exc
+
+
+@router.post("/sfondo-nero")
+def sfondo_nero_retroattivo(limite: int = Query(200, ge=1, le=1000), db: Session = Depends(get_db),
+                            _admin: User = Depends(require_admin)):
+    """Mette sullo sfondo nero le foto gia' caricate: scan (fronte e retro)
+    e le loro copie negli articoli, `limite` per volta: si richiama finche'
+    `finito` e' vero. Rifarlo non cambia quelle gia' fatte."""
+    return card_sfondo.applica_a_tutto(db, limite)
 
 
 @router.get("/ebay-groups")
