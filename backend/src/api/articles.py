@@ -35,6 +35,7 @@ from models.entities.article import (
 )
 from utils.category_alerts import notify_new_article
 from utils import article_ebay
+from utils import card_sfondo
 from utils import cardtrader_client as ct
 from utils import cardtrader_sync as cts
 from utils import ebay_client as eb
@@ -932,10 +933,12 @@ def upload_article_image(
         )
 
     try:
+        # Scan della carta (angoli neri): sullo sfondo nero come nello scanner.
+        file_obj, content_type = card_sfondo.prepara_upload(file.file, file.content_type or "")
         url, _ = save_article_image(
             article_id=article_id,
-            file_obj=file.file,
-            content_type=file.content_type or "",
+            file_obj=file_obj,
+            content_type=content_type,
         )
     except UploadValidationError as exc:
         raise HTTPException(

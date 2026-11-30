@@ -13,9 +13,9 @@ riconoscimento) rilegge solo la carta.
 import io
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
-from PIL import Image
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
 from utils import storage
@@ -52,6 +52,24 @@ def solo_carta(img: Image.Image) -> Image.Image:
     return crop_to_card(img) if _angoli_neri(img) else img
 
 
+def prepara_upload(file_obj, content_type: str) -> Tuple[Any, str]:
+    """Foto caricata in un articolo: se e' uno scan (angoli neri) va sullo
+    sfondo nero come quelle dello scanner, se no resta com'e'. Ritorna
+    (file, content_type) da passare allo storage."""
+    raw = storage._read_with_limit(file_obj)
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            img = ImageOps.exif_transpose(im).convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        return io.BytesIO(raw), content_type  # lo storage dira' che non e' un'immagine
+    if not _angoli_neri(img):
+        return io.BytesIO(raw), content_type
+    buf = io.BytesIO()
+    su_sfondo_nero(img).save(buf, format="JPEG", quality=92)
+    buf.seek(0)
+    return buf, "image/jpeg"
+
+
 def _riscrivi(path: Path, scan: bool) -> bool:
     """Riscrive il file (e la sua miniatura) sullo sfondo nero, allo stesso
     URL. Le foto degli articoli solo se sono scan (angoli neri): le foto
@@ -72,11 +90,11 @@ def _riscrivi(path: Path, scan: bool) -> bool:
 
 
 def applica_a_tutto(db: Session, limite: int = 200) -> Dict[str, Any]:
-    """Retroattivo: tutti gli scan (fronte e retro) e le loro copie fra le
-    foto degli articoli delle carte della collezione. Al massimo `limite`
+    """Retroattivo: tutti gli scan (fronte e retro) e le foto degli articoli
+    che sono scan (angoli neri), anche caricate a mano in un articolo. Al massimo `limite`
     foto riscritte per volta (ognuna va ricompressa: tutte insieme non
     stanno in una richiesta); `finito` dice se ne restano."""
-    from models.db import Article, PersonalCard
+    from models.db import Article
     conteggio: Dict[str, Any] = {"scan": 0, "articoli": 0, "gia_fatti": 0, "errori": 0, "finito": True}
 
     def fai(path: Path, chiave: str, scan: bool) -> None:
@@ -95,8 +113,7 @@ def applica_a_tutto(db: Session, limite: int = 200) -> Dict[str, Any]:
     for path in sorted(storage.SCANS_UPLOADS_DIR.rglob("*.webp")):
         if not path.name.endswith(".thumb.webp"):
             fai(path, "scan", scan=True)
-    articoli = (db.query(Article).join(PersonalCard, PersonalCard.article_id == Article.id).all())
-    for art in articoli:
+    for art in db.query(Article).order_by(Article.id).all():
         for url in art.images or []:
             path = storage.path_from_internal_url(url) if isinstance(url, str) else None
             if path is not None and path.exists() and "/articles/" in str(path):

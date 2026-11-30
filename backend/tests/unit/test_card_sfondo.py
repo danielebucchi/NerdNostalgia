@@ -56,3 +56,24 @@ def test_retroactive_rewrites_scans_once_and_in_batches(tmp_path, monkeypatch, d
     with Image.open(tmp_path / "0" / "a.webp") as im:
         assert im.size[0] > 200 and max(im.convert("RGB").getpixel((1, 1))) < sf.SOGLIA_NERO
     assert (tmp_path / "0" / "a.thumb.webp").exists()
+
+
+def test_scan_uploaded_by_hand_in_an_article_goes_on_black_too():
+    import io
+    buf = io.BytesIO()
+    _scan().save(buf, format="PNG")
+    buf.seek(0)
+    file_obj, tipo = sf.prepara_upload(buf, "image/png")
+    assert tipo == "image/jpeg"
+    with Image.open(file_obj) as im:
+        assert im.width > 200
+
+
+def test_photo_on_a_table_uploaded_in_an_article_is_left_alone():
+    import io
+    tavolo = Image.new("RGB", (300, 300), (150, 100, 60))
+    buf = io.BytesIO()
+    tavolo.save(buf, format="PNG")
+    raw = buf.getvalue()
+    file_obj, tipo = sf.prepara_upload(io.BytesIO(raw), "image/png")
+    assert tipo == "image/png" and file_obj.read() == raw

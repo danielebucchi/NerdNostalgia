@@ -228,3 +228,27 @@ def test_filter_cards_by_condition_and_first_edition(client, db_session, admin_u
     assert titoli("card_condition=Near%20Mint") == {"NM 1a", "NM"}
     assert titoli("first_edition=true") == {"NM 1a", "SP 1a"}
     assert titoli("card_condition=Near%20Mint&first_edition=true") == {"NM 1a"}
+
+
+def test_scan_uploaded_in_an_article_goes_on_a_black_background(client, admin_headers, seed_articles):
+    """Le foto fatte con lo scanner caricate a mano: come nello scanner."""
+    import io
+    from PIL import Image
+    from utils import storage
+
+    def carica(img):
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        r = client.post(f"/api/articles/{seed_articles[0].id}/upload-image", headers=admin_headers,
+                        files={"file": ("foto.png", buf.getvalue(), "image/png")})
+        assert r.status_code == 200, r.text
+        with Image.open(storage.path_from_internal_url(r.json()["images"][-1])) as im:
+            return im.size
+
+    scan = Image.new("RGB", (200, 280), (230, 190, 100))
+    for x, y in ((0, 0), (197, 0), (0, 277), (197, 277)):   # angoli tondi sul piano nero
+        for dx in range(3):
+            for dy in range(3):
+                scan.putpixel((x + dx, y + dy), (0, 0, 0))
+    assert carica(scan)[0] > 200                                  # bordo nero aggiunto
+    assert carica(Image.new("RGB", (300, 300), (150, 100, 60))) == (300, 300)  # foto normale
