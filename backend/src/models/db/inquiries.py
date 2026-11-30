@@ -40,7 +40,7 @@ class Inquiry(BaseModel):
         index=True,
     )
 
-    ip_address = Column(String(45))
+    # ip_address: colonna non piu' usata (minimizzazione, migrazione 0043).
     admin_notes = Column(Text)
     replied_at = Column(DateTime)
 

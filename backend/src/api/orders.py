@@ -206,7 +206,7 @@ def create_order(
     """
     # Honeypot: se il bot riempie 'website', simuliamo successo senza salvare
     if payload.website:
-        LOGGER.info("Order honeypot trigger from IP %s", request.client.host if request.client else "?")
+        LOGGER.info("Ordine scartato dall'honeypot")
         # Ritorna oggetto "fake" che non viene davvero salvato
         raise HTTPException(status_code=status.HTTP_204_NO_CONTENT, detail="ok")
 
@@ -283,9 +283,6 @@ def create_order(
     shipping_total = Decimal("0.00") if free_all else base_shipping(subtotal) + insurance
     grand_total = subtotal + shipping_total
 
-    # IP per audit/rate-limit info
-    ip = request.client.host if request.client else None
-
     order = Order(
         buyer_name=payload.buyer_name.strip(),
         buyer_email=str(payload.buyer_email),
@@ -306,7 +303,6 @@ def create_order(
         inpost_point_name=(payload.inpost_point_name or "").strip() or None,
         public_token=secrets.token_urlsafe(24),
         status=OrderStatus.PENDING,
-        ip_address=ip,
         items=items_to_insert,
     )
     db.add(order)
@@ -422,7 +418,6 @@ def withdraw(payload: WithdrawalIn, request: Request, db: Session = Depends(get_
     recesso = Inquiry(
         name=payload.name.strip(), email=email, phone=order.buyer_phone,
         subject=f"Recesso ordine #{order.id}", message=messaggio,
-        ip_address=request.client.host if request.client else None,
     )
     db.add(recesso)
     db.commit()

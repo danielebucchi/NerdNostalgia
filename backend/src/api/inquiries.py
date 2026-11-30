@@ -79,8 +79,6 @@ def submit_inquiry(
                 detail=f"Articolo con ID {data.article_id} non trovato",
             )
 
-    client_ip = request.client.host if request.client else None
-
     new_inquiry = Inquiry(
         article_id=data.article_id,
         name=data.name.strip(),
@@ -88,7 +86,6 @@ def submit_inquiry(
         phone=data.phone.strip() if data.phone else None,
         subject=data.subject.strip() if data.subject else None,
         message=data.message.strip(),
-        ip_address=client_ip,
     )
     inquiry_helper.save(new_inquiry)
 

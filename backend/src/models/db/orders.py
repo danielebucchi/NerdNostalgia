@@ -77,7 +77,7 @@ class Order(BaseModel):
     tracking_url = Column(String(500))
     admin_notes = Column(Text)
 
-    ip_address = Column(String(45))
+    # ip_address: colonna non piu' usata (minimizzazione, migrazione 0043).
 
     # Stripe Checkout
     stripe_session_id = Column(String(120))

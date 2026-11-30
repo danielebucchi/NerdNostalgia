@@ -148,7 +148,7 @@ def register(
     )
     if recuperati:
         db.commit()
-        LOGGER.info("Collegati %s ordini da ospite a %s", recuperati, email)
+        LOGGER.info("Collegati %s ordini da ospite all'utente %s", recuperati, user.id)
 
     # In background: chi si registra non deve guardare uno spinner mentre
     # aspettiamo che Gmail risponda.

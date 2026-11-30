@@ -53,16 +53,14 @@ export default function PrivacyPage() {
       <Section title="2. Quali dati trattiamo, punto per punto">
         <p><strong>a) Se ci scrive</strong> (pagina Contatti, &laquo;Chiedi info&raquo; su un articolo, &laquo;Vendila a noi&raquo;, &laquo;Ce l&apos;ho&raquo; nella lista dei cercati):</p>
         <ul>
-          <li>nome, indirizzo email, telefono (facoltativo), testo del messaggio, articolo a cui si riferisce;</li>
-          <li>l&apos;indirizzo IP da cui invia il messaggio, per difenderci dallo spam.</li>
+          <li>nome, indirizzo email, telefono (facoltativo), testo del messaggio, articolo a cui si riferisce.</li>
         </ul>
 
         <p><strong>b) Se acquista</strong> (carrello e checkout):</p>
         <ul>
           <li>nome e cognome, email, telefono (facoltativo, utile al corriere), indirizzo di spedizione oppure il punto di ritiro InPost scelto, eventuali note;</li>
           <li>articoli acquistati, importi, assicurazione scelta, stato dell&apos;ordine, codice di tracciamento;</li>
-          <li>i codici della transazione restituiti da PayPal o Stripe. <strong>I dati della carta non passano da noi</strong>: il pagamento avviene sulle pagine di PayPal o Stripe;</li>
-          <li>l&apos;indirizzo IP da cui è stato fatto l&apos;ordine, per prevenire frodi e abusi.</li>
+          <li>i codici della transazione restituiti da PayPal o Stripe. <strong>I dati della carta non passano da noi</strong>: il pagamento avviene sulle pagine di PayPal o Stripe.</li>
         </ul>
         <p>
           Mentre scrive l&apos;indirizzo, il testo digitato viene inviato a Geoapify per proporre i
@@ -94,7 +92,9 @@ export default function PrivacyPage() {
 
         <p>
           <strong>i) Dati tecnici di navigazione</strong>: il server registra in modo automatico
-          indirizzo IP, data e ora e pagina richiesta, per sicurezza e diagnosi dei guasti. Alcune
+          indirizzo IP, data e ora e pagina richiesta, per sicurezza e diagnosi dei guasti. L&apos;indirizzo IP
+          serve anche, solo in memoria e per pochi minuti, a limitare i tentativi ripetuti sui form; non lo
+          salviamo con ordini e messaggi. Alcune
           risorse della pagina sono caricate da server di terzi, che ricevono il Suo indirizzo IP:
           i caratteri tipografici (Google Fonts), le immagini delle carte nella guida prezzi (TCGdex e
           CardTrader), e, solo nel checkout, il pulsante PayPal e la mappa InPost.
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
             ["Newsletter e avvisi sui nuovi arrivi", "c, d, e", "il Suo consenso (lett. a), facoltativo e revocabile"],
             ["Pubblicare la recensione", "f", "il Suo consenso (lett. a), dato scrivendola"],
             ["Rispondere ai commenti «LISTA» su Instagram", "g", "Sua richiesta (lett. b) e legittimo interesse a rispondere (lett. f)"],
-            ["Sicurezza del sito, prevenzione di frodi e spam", "a, b, i", "legittimo interesse (lett. f)"],
+            ["Sicurezza del sito, prevenzione di frodi e spam", "i", "legittimo interesse (lett. f)"],
             ["Far funzionare carrello, preferiti e accesso", "h", "esecuzione del servizio richiesto (lett. b)"],
           ]}
         />
@@ -167,9 +167,8 @@ export default function PrivacyPage() {
         <Tabella
           intestazioni={["Dati", "Per quanto"]}
           righe={[
-            ["Ordini e dati di fatturazione", "10 anni dall’ordine (art. 2220 Codice Civile). Non possiamo accorciarlo, nemmeno su richiesta"],
+            ["Ordini e dati di fatturazione", "10 anni dall’ordine (art. 2220 Codice Civile), poi restano solo importi e articoli, senza nome, contatti e indirizzo. Non possiamo accorciarlo, nemmeno su richiesta"],
             ["Messaggi dal form di contatto", "24 mesi dall’ultimo messaggio"],
-            ["Indirizzo IP di ordini e messaggi", "come il dato a cui è collegato"],
             ["Profilo cliente e indirizzi salvati", "finché non elimina il profilo"],
             ["Newsletter e avvisi", "finché non revoca il consenso; la revoca e la sua data le conserviamo per dimostrare di aver smesso di scriverLe"],
             ["Iscrizioni alla newsletter non confermate", "7 giorni"],

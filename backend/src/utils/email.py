@@ -106,6 +106,12 @@ def _config() -> dict:
     }
 
 
+def _mascherata(email: str) -> str:
+    """"mario.rossi@x.it" → "ma***@x.it": nei log basta riconoscerla."""
+    locale, _, dominio = (email or "").partition("@")
+    return f"{locale[:2]}***@{dominio}" if dominio else "***"
+
+
 def send_email(
     *,
     to: str,
@@ -139,7 +145,7 @@ def send_email(
 
     destinatario = to
     if cfg["redirect_to"]:
-        LOGGER.info("Email per %s dirottata su %s", to, cfg["redirect_to"])
+        LOGGER.info("Email per %s dirottata su %s", _mascherata(to), cfg["redirect_to"])
         # L'indirizzo vero finisce nell'oggetto: altrimenti in casella si
         # ritrovano dieci messaggi identici e non si capisce chi doveva
         # riceverli.
@@ -170,7 +176,7 @@ def send_email(
             smtp.ehlo()
             smtp.login(cfg["user"], cfg["password"])
             smtp.send_message(msg)
-        LOGGER.info("Email inviata a %s (subject=%r)", destinatario, subject)
+        LOGGER.info("Email inviata a %s (subject=%r)", _mascherata(destinatario), subject)
         return True
     except Exception as exc:  # noqa: BLE001
         LOGGER.exception("SMTP send failed: %s", exc)

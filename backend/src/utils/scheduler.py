@@ -222,6 +222,17 @@ def _price_guide_abbina_job():
         db.close()
 
 
+def _pulizia_dati_job():
+    from utils import pulizia
+    db = SessionLocal()
+    try:
+        pulizia.esegui(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Pulizia dati non riuscita: %s", exc)
+    finally:
+        db.close()
+
+
 def _cardtrader_collega_job():
     from utils import cardtrader_client, cardtrader_sync
     if not cardtrader_client.is_configured():
@@ -440,6 +451,15 @@ def start_scheduler() -> None:
         _cardtrader_collega_job,
         CronTrigger(minute=35),
         id="cardtrader_link_products",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Ogni notte: via i dati personali scaduti (tempi dell'informativa privacy).
+    _scheduler.add_job(
+        _pulizia_dati_job,
+        CronTrigger(hour=4, minute=40),
+        id="data_retention",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
