@@ -118,8 +118,8 @@ export function CookieBanner() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
             <p className="text-sm text-ink leading-relaxed flex-1">
               <strong>Niente cookie di profilazione.</strong> Salviamo nel Suo browser solo dati tecnici (carrello,
-              preferiti, accesso al profilo) e non usiamo statistiche né pubblicità. Caratteri, immagini delle carte e
-              pagamenti arrivano da fornitori esterni: dettagli nella{" "}
+              preferiti, accesso al profilo) e non usiamo statistiche né pubblicità. Immagini delle carte e pagamenti
+              arrivano da fornitori esterni: dettagli nella{" "}
               <Link href="/cookie-policy" className="font-semibold underline">Cookie Policy</Link> e nella{" "}
               <Link href="/privacy" className="font-semibold underline">Privacy</Link>.
             </p>

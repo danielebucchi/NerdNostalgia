@@ -28,7 +28,6 @@ const STRUMENTI_TECNICI: [string, string, string][] = [
 ];
 
 const TERZE_PARTI: [string, string, string, string][] = [
-  ["Google Fonts (Google LLC, USA)", "I caratteri tipografici del sito", "Ogni pagina", "Riceve indirizzo IP e dati tecnici del browser. Non imposta cookie."],
   ["TCGdex e CardTrader", "Le immagini delle carte e dei set nella guida prezzi", "Pagine della guida prezzi e di Valuta carte", "Ricevono indirizzo IP e dati tecnici del browser."],
   ["PayPal (PayPal Europe S.à r.l. et Cie, S.C.A.)", "Il pulsante di pagamento PayPal", "Solo nel checkout", "Imposta i propri cookie tecnici e antifrode sul dominio paypal.com, necessari al pagamento."],
   ["InPost", "La mappa dei punti di ritiro", "Solo nel checkout, se sceglie un punto di ritiro", "Riceve indirizzo IP e posizione della mappa; può impostare propri cookie tecnici."],
@@ -57,7 +56,7 @@ export default function CookiePolicyPage() {
             né di terzi.
           </li>
           <li>
-            Alcune risorse (caratteri, immagini delle carte, pagamento, mappa dei punti di ritiro) sono caricate da
+            Alcune risorse (immagini delle carte, pagamento, mappa dei punti di ritiro) sono caricate da
             fornitori esterni, che ricevono il Suo indirizzo IP. Sono elencati alla sezione 2.
           </li>
           <li>

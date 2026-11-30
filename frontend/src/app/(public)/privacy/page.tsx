@@ -95,9 +95,9 @@ export default function PrivacyPage() {
           indirizzo IP, data e ora e pagina richiesta, per sicurezza e diagnosi dei guasti. L&apos;indirizzo IP
           serve anche, solo in memoria e per pochi minuti, a limitare i tentativi ripetuti sui form; non lo
           salviamo con ordini e messaggi. Alcune
-          risorse della pagina sono caricate da server di terzi, che ricevono il Suo indirizzo IP:
-          i caratteri tipografici (Google Fonts), le immagini delle carte nella guida prezzi (TCGdex e
-          CardTrader), e, solo nel checkout, il pulsante PayPal e la mappa InPost.
+          risorse della pagina sono caricate da server di terzi, che ricevono il Suo indirizzo IP: le
+          immagini delle carte nella guida prezzi (TCGdex e CardTrader) e, solo nel checkout, il pulsante
+          PayPal e la mappa InPost. I caratteri tipografici sono serviti dal nostro sito.
         </p>
         <p>Non usiamo strumenti di statistica, pixel pubblicitari né cookie di profilazione.</p>
       </Section>
@@ -140,7 +140,6 @@ export default function PrivacyPage() {
           righe={[
             ["Contabo GmbH — hosting del sito e del database", "responsabile", "tutti i dati descritti sopra, compresi i backup giornalieri", AZIENDA.paeseServer],
             ["Google (Gmail) — invio e ricezione delle email", "responsabile", "il contenuto delle email: ordini, indirizzi, messaggi, newsletter", "UE e Stati Uniti"],
-            ["Google Fonts — caratteri tipografici del sito", "titolare autonomo", "indirizzo IP e dati tecnici del browser", "Stati Uniti"],
             ["PayPal (Europe) S.à r.l. et Cie, S.C.A.", "titolare autonomo", "importo, articoli e codice dell’ordine; i dati di pagamento li inserisce Lei su PayPal", "UE e Stati Uniti"],
             ["Stripe Payments Europe, Ltd.", "titolare autonomo", "email, importo, articoli e codice dell’ordine", "UE e Stati Uniti"],
             ["Geoapify GmbH — suggerimenti dell’indirizzo", "responsabile", "il testo dell’indirizzo mentre lo scrive", "Unione Europea"],
@@ -155,7 +154,7 @@ export default function PrivacyPage() {
 
       <Section title="6. Trasferimenti fuori dall’Unione Europea">
         <p>
-          Google, PayPal, Stripe e Meta possono trattare dati negli Stati Uniti. Il trasferimento
+          Google (Gmail), PayPal, Stripe e Meta possono trattare dati negli Stati Uniti. Il trasferimento
           avviene sulla base della decisione di adeguatezza della Commissione Europea sul
           <em> EU-U.S. Data Privacy Framework</em>, per le società aderenti, e delle clausole
           contrattuali standard (art. 46 GDPR). Copia delle garanzie è disponibile su richiesta

@@ -1,4 +1,15 @@
 import type { Metadata, Viewport } from "next";
+// Font serviti dal sito stesso (licenza OFL-1.1), non da Google Fonts: il
+// browser del visitatore non contatta server di terzi per i caratteri.
+import "@fontsource/fredoka/latin-400.css";
+import "@fontsource/fredoka/latin-500.css";
+import "@fontsource/fredoka/latin-600.css";
+import "@fontsource/fredoka/latin-700.css";
+import "@fontsource/manrope/latin-400.css";
+import "@fontsource/manrope/latin-500.css";
+import "@fontsource/manrope/latin-600.css";
+import "@fontsource/manrope/latin-700.css";
+import "@fontsource/manrope/latin-800.css";
 import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
 import { SettingsProvider } from "@/lib/settings-context";
