@@ -218,7 +218,7 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
-      {error && <p className="text-pink-deep mb-4">⚠ {error}</p>}
+      {error && <p className="text-pink-ink mb-4">⚠ {error}</p>}
       {loading ? (
         <p className="text-ink-soft">Caricamento…</p>
       ) : orders.length === 0 ? (
@@ -274,7 +274,7 @@ export default function AdminOrdersPage() {
                         href={`mailto:${o.buyer_email}?subject=${encodeURIComponent(
                           `Ordine #${o.id} NerdNostalgia`,
                         )}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-lilac-deep/15 text-lilac-deep px-2.5 py-1 hover:bg-lilac-deep hover:text-white transition-colors"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-lilac-deep/15 text-lilac-ink px-2.5 py-1 hover:bg-lilac-deep hover:text-white transition-colors"
                         aria-label="Invia email al compratore"
                       >
                         ✉️ Email
@@ -282,7 +282,7 @@ export default function AdminOrdersPage() {
                       {o.buyer_phone && (
                         <a
                           href={`tel:${o.buyer_phone}`}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-mint-deep/15 text-mint-deep px-2.5 py-1 hover:bg-mint-deep hover:text-white transition-colors"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-mint-deep/15 text-mint-ink px-2.5 py-1 hover:bg-mint-deep hover:text-white transition-colors"
                           aria-label="Chiama il compratore"
                         >
                           📞 Chiama
@@ -309,7 +309,7 @@ export default function AdminOrdersPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="display text-2xl text-pink-deep">
+                    <p className="display text-2xl text-pink-ink">
                       € {Number(o.grand_total).toFixed(2)}
                     </p>
                     <p className="text-xs text-ink-soft">
@@ -342,7 +342,7 @@ export default function AdminOrdersPage() {
                               {it.article_id ? (
                                 <Link
                                   href={`/admin/articles/${it.article_id}`}
-                                  className="text-lilac-deep hover:underline"
+                                  className="text-lilac-ink hover:underline"
                                 >
                                   {it.title_snapshot}
                                 </Link>
@@ -368,7 +368,7 @@ export default function AdminOrdersPage() {
                           <dt className="text-ink-soft">
                             Spedizione
                             {o.hand_exchange && (
-                              <span className="ml-1 text-[10px] text-lilac-deep">
+                              <span className="ml-1 text-[10px] text-lilac-ink">
                                 (consegna a mano)
                               </span>
                             )}
@@ -379,18 +379,18 @@ export default function AdminOrdersPage() {
                           <div className="flex justify-between">
                             <dt className="text-ink-soft">
                               🛡 Assicurata
-                              <span className="ml-1 text-[10px] text-ink-mute">
+                              <span className="ml-1 text-[10px] text-ink-soft">
                                 (compresa sopra)
                               </span>
                             </dt>
-                            <dd className="text-mint-deep font-semibold">
+                            <dd className="text-mint-ink font-semibold">
                               {Number(o.insurance_fee ?? 0) > 0
                                 ? `€ ${Number(o.insurance_fee).toFixed(2)}`
                                 : "inclusa"}
                             </dd>
                           </div>
                         )}
-                        <div className="flex justify-between font-bold text-pink-deep pt-1 border-t border-ink/10">
+                        <div className="flex justify-between font-bold text-pink-ink pt-1 border-t border-ink/10">
                           <dt>Totale</dt>
                           <dd>
                             € {Number(o.grand_total).toFixed(2)} {o.currency}
@@ -542,7 +542,7 @@ export default function AdminOrdersPage() {
                                 href={o.tracking_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="underline font-semibold text-pink-deep"
+                                className="underline font-semibold text-pink-ink"
                               >
                                 segui la spedizione ↗
                               </a>

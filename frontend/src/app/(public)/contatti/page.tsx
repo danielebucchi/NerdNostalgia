@@ -12,7 +12,7 @@ export default function ContattiPage() {
       <div className="hero-blob p-6 sm:p-10 md:p-12 mb-10 sm:mb-12 text-center">
         <span className="chip chip-mint mb-4 inline-flex">Contatti</span>
         <h1 className="display text-3xl sm:text-4xl md:text-5xl text-ink leading-tight">
-          Ci basta una <span className="text-pink-deep">scintilla nerd</span>.
+          Ci basta una <span className="text-pink-ink">scintilla nerd</span>.
         </h1>
         <p className="text-ink-soft text-base sm:text-lg max-w-xl mx-auto mt-4">
           Ha un dubbio su un articolo? Desidera proporci qualcosa che non trova

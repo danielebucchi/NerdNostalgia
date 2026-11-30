@@ -164,7 +164,7 @@ export function BulkPublishPanel({
       {avanzamento && <p className="text-ink-soft">{avanzamento}</p>}
       {esito && (
         <div className="text-sm">
-          {esito.map((r, i) => <p key={i} className={r.startsWith("⚠") ? "text-pink-deep" : "text-ink"}>{r}</p>)}
+          {esito.map((r, i) => <p key={i} className={r.startsWith("⚠") ? "text-pink-ink" : "text-ink"}>{r}</p>)}
         </div>
       )}
     </div>

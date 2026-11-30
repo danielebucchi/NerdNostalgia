@@ -158,7 +158,7 @@ export function AddressBook() {
         )}
       </div>
 
-      {errore && <p className="text-pink-deep text-sm mb-3">⚠ {errore}</p>}
+      {errore && <p className="text-pink-ink text-sm mb-3">⚠ {errore}</p>}
 
       {lista.length >= MAX_INDIRIZZI && modifica === null && (
         <p className="text-ink-soft text-sm mb-3">
@@ -185,7 +185,7 @@ export function AddressBook() {
                 {a.label || a.full_name}
               </span>
               {a.is_default && (
-                <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-lilac-deep">
+                <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-lilac-ink">
                   predefinito
                 </span>
               )}
@@ -219,7 +219,7 @@ export function AddressBook() {
                 type="button"
                 disabled={busy}
                 onClick={() => cancella(a.id)}
-                className="btn btn-ghost text-xs text-pink-deep disabled:opacity-50"
+                className="btn btn-ghost text-xs text-pink-ink disabled:opacity-50"
               >
                 Elimina
               </button>
@@ -310,7 +310,7 @@ export function AddressBook() {
               <button
                 type="button"
                 onClick={() => setManuale(true)}
-                className="underline decoration-dotted hover:text-pink-deep"
+                className="underline decoration-dotted hover:text-pink-ink"
               >
                 Il mio indirizzo non è nell&apos;elenco →
               </button>

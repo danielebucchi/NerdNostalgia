@@ -52,7 +52,7 @@ export default function AdminWantedEditPage({ params }: PageProps) {
       </Link>
 
       {loading && <p className="text-ink-soft">Caricamento…</p>}
-      {error && <p className="text-pink-deep mb-3">⚠ {error}</p>}
+      {error && <p className="text-pink-ink mb-3">⚠ {error}</p>}
 
       {item && (
         <>

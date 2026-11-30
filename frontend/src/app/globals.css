@@ -104,7 +104,8 @@ h2.display {
 
 .btn-primary {
   background: linear-gradient(135deg, var(--pink) 0%, var(--lilac-deep) 100%);
-  color: white;
+  /* Testo scuro: il bianco sul gradiente pastello si fermava a 1,8:1. */
+  color: var(--ink);
   box-shadow: var(--shadow-glow-pink);
 }
 
@@ -151,7 +152,7 @@ h2.display {
 /* Marketplace CTA — colori brand per riconoscibilita' immediata */
 .btn-vinted {
   background: #09b1ba;
-  color: white;
+  color: var(--ink); /* bianco: 2,6:1 */
   box-shadow: 0 14px 30px -10px rgba(9, 177, 186, 0.55);
 }
 .btn-vinted:hover {
@@ -190,7 +191,7 @@ h2.display {
 }
 .btn-whatsapp {
   background: #25D366;
-  color: white;
+  color: var(--ink); /* bianco: 2,0:1 */
   box-shadow: 0 14px 30px -10px rgba(37, 211, 102, 0.55);
 }
 .btn-whatsapp:hover {

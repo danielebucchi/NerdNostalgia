@@ -196,7 +196,7 @@ export function InquiryDialog({
             </Field>
 
             {error && (
-              <p className="text-pink-deep text-sm font-semibold">⚠ {error}</p>
+              <p className="text-pink-ink text-sm font-semibold">⚠ {error}</p>
             )}
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -251,7 +251,7 @@ function Field({
     <label className="block">
       <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
         {label}
-        {required && <span className="text-pink-deep">*</span>}
+        {required && <span className="text-pink-ink">*</span>}
       </span>
       <div className="mt-1">{children}</div>
     </label>

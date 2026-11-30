@@ -73,14 +73,14 @@ export default function AdminRecensioniPage() {
         positive e negative: rifiuta solo quelle offensive, illecite o che non
         parlano dell&apos;acquisto.
         {daLeggere.length > 0 && (
-          <strong className="text-pink-deep">
+          <strong className="text-pink-ink">
             {" "}
             {daLeggere.length} da leggere.
           </strong>
         )}
       </p>
 
-      {error && <div className="card p-4 mb-4 text-pink-deep">⚠ {error}</div>}
+      {error && <div className="card p-4 mb-4 text-pink-ink">⚠ {error}</div>}
       {loading && <p className="text-ink-soft">Caricamento…</p>}
       {!loading && items.length === 0 && (
         <div className="card p-8 text-center text-ink-soft">
@@ -94,7 +94,7 @@ export default function AdminRecensioniPage() {
           <div key={r.id} className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div>
-                <span className="text-star-deep text-lg tracking-tight">
+                <span className="text-star-strong text-lg tracking-tight">
                   {"★".repeat(r.rating)}
                   <span className="text-ink/20">{"★".repeat(5 - r.rating)}</span>
                 </span>

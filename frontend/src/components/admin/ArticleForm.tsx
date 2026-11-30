@@ -742,7 +742,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         </div>
       )}
 
-      {error && <p className="text-pink-deep font-semibold">⚠ {error}</p>}
+      {error && <p className="text-pink-ink font-semibold">⚠ {error}</p>}
       {uploadProgress && <p className="text-ink-soft text-sm">{uploadProgress}</p>}
 
       <div className="flex gap-3 pt-3">
@@ -876,7 +876,7 @@ function MarketplacePicker({
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-xs font-bold text-pink-deep underline whitespace-nowrap flex-shrink-0 mt-1"
+          className="text-xs font-bold text-pink-ink underline whitespace-nowrap flex-shrink-0 mt-1"
           title={`Apri ${meta.label} (app se installata su mobile)`}
         >
           Apri ↗
@@ -1005,7 +1005,7 @@ function SiteFeeHint({
         </span>
         <span>
           Per incassarne € {value.toFixed(2)} vendi a{" "}
-          <strong className="text-mint-deep">€ {gross.toFixed(2)}</strong>
+          <strong className="text-mint-ink">€ {gross.toFixed(2)}</strong>
         </span>
         <button
           type="button"
@@ -1016,7 +1016,7 @@ function SiteFeeHint({
         </button>
       </div>
       {net <= 0 && (
-        <p className="text-pink-deep mt-1">
+        <p className="text-pink-ink mt-1">
           ⚠ A questo prezzo la commissione si mangia tutto: alza il prezzo.
         </p>
       )}

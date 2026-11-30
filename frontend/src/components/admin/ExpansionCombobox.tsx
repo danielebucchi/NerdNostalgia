@@ -112,7 +112,7 @@ export function ExpansionCombobox({
               className="w-full text-left px-3 py-2 hover:bg-pink-soft/40 text-sm"
             >
               <span className="text-ink font-semibold">{e.name}</span>
-              {e.code && <span className="text-ink-soft/60 text-[10px]"> ({e.code})</span>}
+              {e.code && <span className="text-ink-soft text-[10px]"> ({e.code})</span>}
             </button>
           ))}
         </div>

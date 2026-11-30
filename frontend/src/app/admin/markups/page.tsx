@@ -119,7 +119,7 @@ export default function AdminMarkupsPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       <form onSubmit={handleCreate} className="card p-5 mb-8">

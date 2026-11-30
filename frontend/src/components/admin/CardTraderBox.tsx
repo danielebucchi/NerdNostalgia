@@ -184,7 +184,7 @@ export function CardTraderBox({
         {status && (
           <span
             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-              status.ok ? "bg-mint text-mint-deep" : "bg-pink-soft text-pink-deep"
+              status.ok ? "bg-mint text-mint-ink" : "bg-pink-soft text-pink-ink"
             }`}
           >
             {status.ok ? "connesso" : `offline${status.detail ? `: ${status.detail}` : ""}`}
@@ -198,7 +198,7 @@ export function CardTraderBox({
             <p className="text-ink">
               ✅ In vendita su CardTrader come carta della collezione:{" "}
               <a href={article.marketplace_links.cardtrader} target="_blank" rel="noreferrer"
-                className="underline text-lilac-deep">vedi ↗</a>
+                className="underline text-lilac-ink">vedi ↗</a>
             </p>
           ) : (
             <p className="text-ink-soft">Non è su CardTrader.</p>
@@ -222,7 +222,7 @@ export function CardTraderBox({
                 type="button"
                 onClick={() => assign(null)}
                 disabled={busy}
-                className="text-xs text-pink-deep hover:underline"
+                className="text-xs text-pink-ink hover:underline"
               >
                 Scollega
               </button>
@@ -231,7 +231,7 @@ export function CardTraderBox({
               href={`https://www.cardtrader.com/cards/${bpId}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block mt-1 text-xs text-mint-deep font-semibold hover:underline"
+              className="inline-block mt-1 text-xs text-mint-ink font-semibold hover:underline"
             >
               Vedi la carta su CardTrader ↗
             </a>
@@ -242,7 +242,7 @@ export function CardTraderBox({
               <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
                 Prezzo consigliato (2°)
               </span>
-              <div className="text-2xl display text-pink-deep leading-tight">
+              <div className="text-2xl display text-pink-ink leading-tight">
                 {price ? `€${price.eur.toFixed(2)}` : "—"}
               </div>
               {price && (
@@ -413,7 +413,7 @@ export function CardTraderBox({
         </div>
       )}
 
-      {error && <p className="text-pink-deep text-sm font-semibold mt-3">⚠ {error}</p>}
+      {error && <p className="text-pink-ink text-sm font-semibold mt-3">⚠ {error}</p>}
 
       <style>{`
         .ct-input {

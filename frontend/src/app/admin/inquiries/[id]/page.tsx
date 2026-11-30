@@ -81,7 +81,7 @@ export default function AdminInquiryDetailPage({ params }: PageProps) {
       </Link>
 
       {loading && <p className="text-ink-soft">Caricamento…</p>}
-      {error && <p className="text-pink-deep mb-3">⚠ {error}</p>}
+      {error && <p className="text-pink-ink mb-3">⚠ {error}</p>}
 
       {inquiry && (
         <>
@@ -102,7 +102,7 @@ export default function AdminInquiryDetailPage({ params }: PageProps) {
               <div>
                 <p className="text-xs uppercase tracking-wider text-ink-soft">Da</p>
                 <p className="text-ink font-semibold">{inquiry.name}</p>
-                <p className="text-pink-deep">
+                <p className="text-pink-ink">
                   <a href={`mailto:${inquiry.email}`} className="underline">{inquiry.email}</a>
                 </p>
                 {inquiry.phone && (
@@ -116,7 +116,7 @@ export default function AdminInquiryDetailPage({ params }: PageProps) {
                   <p className="text-xs uppercase tracking-wider text-ink-soft">Articolo collegato</p>
                   <Link
                     href={`/admin/articles/${inquiry.article_id}`}
-                    className="text-pink-deep underline font-semibold"
+                    className="text-pink-ink underline font-semibold"
                   >
                     #{inquiry.article_id} →
                   </Link>

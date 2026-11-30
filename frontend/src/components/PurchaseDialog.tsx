@@ -421,7 +421,7 @@ export function PurchaseDialog({
               <span className="text-ink-soft">Spedizione</span>
               <span className="tabular-nums">
                 {effectiveShipping === 0 ? (
-                  <strong className="text-mint-deep">GRATIS</strong>
+                  <strong className="text-mint-ink">GRATIS</strong>
                 ) : (
                   `€ ${effectiveShipping.toFixed(2)}`
                 )}
@@ -432,7 +432,7 @@ export function PurchaseDialog({
                 Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
               </p>
             )}
-            <div className="flex justify-between font-bold text-base text-pink-deep pt-1 border-t border-ink/10">
+            <div className="flex justify-between font-bold text-base text-pink-ink pt-1 border-t border-ink/10">
               <span>Totale</span>
               <span className="tabular-nums">
                 € {grandTotal.toFixed(2)} {currency}
@@ -498,7 +498,7 @@ export function PurchaseDialog({
               </Field>
 
               {lockerUnavailable ? (
-                <p className="text-sm text-pink-deep leading-snug">
+                <p className="text-sm text-pink-ink leading-snug">
                   ⚠ La mappa dei locker non è al momento disponibile.{" "}
                   <a href="/contatti" className="underline font-semibold">
                     Ci contatti
@@ -621,7 +621,7 @@ export function PurchaseDialog({
                   <button
                     type="button"
                     onClick={() => setManualAddress(true)}
-                    className="underline decoration-dotted hover:text-pink-deep"
+                    className="underline decoration-dotted hover:text-pink-ink"
                   >
                     Il mio indirizzo non è nell&apos;elenco →
                   </button>
@@ -632,7 +632,7 @@ export function PurchaseDialog({
                   <button
                     type="button"
                     onClick={() => setManualAddress(false)}
-                    className="underline decoration-dotted hover:text-pink-deep"
+                    className="underline decoration-dotted hover:text-pink-ink"
                   >
                     Torna ai suggerimenti
                   </button>
@@ -736,7 +736,7 @@ export function PurchaseDialog({
           </Field>
 
           {error && (
-            <p className="text-pink-deep text-sm">⚠ {error}</p>
+            <p className="text-pink-ink text-sm">⚠ {error}</p>
           )}
 
           <div className="flex flex-col gap-2 pt-1">
@@ -771,7 +771,7 @@ export function PurchaseDialog({
             {/* Nessun metodo attivo: meglio dirlo che lasciare un modulo
                 compilato davanti a un solo bottone "Annulla". */}
             {!stripeEnabled && paypalAvailable === false && (
-              <p className="text-sm text-pink-deep text-center leading-snug">
+              <p className="text-sm text-pink-ink text-center leading-snug">
                 I pagamenti online non sono al momento disponibili.{" "}
                 <a href="/contatti" className="underline font-semibold">
                   Ci contatti
@@ -906,13 +906,13 @@ function InvitoProfilo() {
             href="/accedi"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline font-semibold hover:text-pink-deep"
+            className="underline font-semibold hover:text-pink-ink"
           >
             Accedi ↗
           </a>
         </span>
       </div>
-      <p className="text-[11px] text-ink-soft/80 leading-snug mt-2.5">
+      <p className="text-[11px] text-ink-soft leading-snug mt-2.5">
         Si apre in una scheda nuova: l&apos;ordine resta qui come l&apos;ha
         lasciato. Può comunque acquistare senza profilo, da questo stesso
         modulo.

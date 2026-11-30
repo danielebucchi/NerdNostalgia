@@ -241,7 +241,7 @@ export function ImageGalleryEditor({
                   type="button"
                   disabled={busy}
                   onClick={() => handleRemove(url)}
-                  className="px-1.5 py-0.5 text-pink-deep hover:text-pink-deep/70 disabled:opacity-30"
+                  className="px-1.5 py-0.5 text-pink-ink hover:text-pink-ink disabled:opacity-30"
                   title="Rimuovi"
                 >
                   ✕
@@ -317,7 +317,7 @@ export function ImageGalleryEditor({
       </div>
 
       {error && (
-        <p className="text-xs text-pink-deep font-semibold">⚠ {error}</p>
+        <p className="text-xs text-pink-ink font-semibold">⚠ {error}</p>
       )}
 
       <CameraCapture

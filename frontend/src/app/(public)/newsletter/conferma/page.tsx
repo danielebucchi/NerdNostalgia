@@ -67,7 +67,7 @@ function ConfermaContent() {
         In fondo a ogni email c&apos;è il link per disiscriversi. Se li vuole vedere appena
         arrivano, c&apos;è anche il{" "}
         <a href="https://t.me/NerdNostalgia" target="_blank" rel="noopener noreferrer"
-           className="text-lilac-deep font-semibold hover:underline">
+           className="text-lilac-ink font-semibold hover:underline">
           gruppo Telegram
         </a>.
       </p>

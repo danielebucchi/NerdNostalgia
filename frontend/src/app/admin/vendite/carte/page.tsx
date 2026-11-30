@@ -178,7 +178,7 @@ export default function CarteNoFlippingPage() {
       </p>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
@@ -497,8 +497,8 @@ function Row({
       </Td>
       <Td className="text-right tabular-nums">
         <span className={
-          Number(card.profit ?? 0) > 0 ? "text-mint-deep font-bold"
-          : Number(card.profit ?? 0) < 0 ? "text-pink-deep font-bold"
+          Number(card.profit ?? 0) > 0 ? "text-mint-ink font-bold"
+          : Number(card.profit ?? 0) < 0 ? "text-pink-ink font-bold"
           : "text-ink-soft"
         }>
           {fmtMoney(card.profit)}
@@ -517,7 +517,7 @@ function Kpi({ label, value, sub, color, accent }: { label: string; value: strin
     <div className="card p-3 relative overflow-hidden">
       <div className={`absolute -top-4 -right-4 w-20 h-20 rounded-full ${color} blur-2xl opacity-60`} />
       <span className="text-[10px] uppercase tracking-wider text-ink-soft relative block">{label}</span>
-      <span className={`display block tabular-nums relative ${accent ? "text-2xl text-pink-deep" : "text-xl text-ink"}`}>
+      <span className={`display block tabular-nums relative ${accent ? "text-2xl text-pink-ink" : "text-xl text-ink"}`}>
         {value}
       </span>
       {sub && <span className="text-[10px] text-ink-soft block relative mt-0.5">{sub}</span>}

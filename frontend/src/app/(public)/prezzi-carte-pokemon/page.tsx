@@ -26,7 +26,7 @@ export default async function PrezziCartePokemonPage() {
       <div className="hero-blob p-6 sm:p-10 md:p-12 mb-10 text-center">
         <span className="chip chip-pink mb-4 inline-flex">Guida prezzi</span>
         <h1 className="display text-3xl sm:text-4xl md:text-5xl text-ink leading-tight">
-          Quanto valgono le tue <span className="text-pink-deep">carte Pokémon</span>?
+          Quanto valgono le tue <span className="text-pink-ink">carte Pokémon</span>?
         </h1>
         <p className="text-ink-soft text-base sm:text-lg max-w-2xl mx-auto mt-4">
           Il prezzo di mercato di ogni carta, set per set, aggiornato ogni settimana con le offerte

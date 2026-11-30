@@ -161,7 +161,7 @@ export function PaypalButtons({
   if (config && !config.configured) return null;
   if (failed) {
     return (
-      <p className="text-sm text-pink-deep text-center">
+      <p className="text-sm text-pink-ink text-center">
         ⚠ Impossibile caricare PayPal. Riprovi fra poco o ci contatti.
       </p>
     );

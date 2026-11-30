@@ -68,7 +68,7 @@ export default function WishlistPage() {
       {!hydrated || loading ? (
         <p className="text-ink-soft">Caricamento…</p>
       ) : error ? (
-        <p className="text-pink-deep font-semibold">⚠ {error}</p>
+        <p className="text-pink-ink font-semibold">⚠ {error}</p>
       ) : articles.length === 0 ? (
         <div className="card p-10 text-center">
           <p className="display text-2xl text-ink mb-2">Lista vuota</p>

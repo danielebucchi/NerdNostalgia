@@ -153,7 +153,7 @@ export default function CaricoCartePage() {
                     type="button"
                     disabled={busy}
                     onClick={() => setCoda((c) => c.filter((_, j) => j !== i))}
-                    className="btn btn-ghost text-xs text-pink-deep disabled:opacity-50"
+                    className="btn btn-ghost text-xs text-pink-ink disabled:opacity-50"
                   >
                     Togli
                   </button>
@@ -184,14 +184,14 @@ export default function CaricoCartePage() {
           </>
         )}
 
-        {errore && <p className="text-pink-deep text-sm mt-3">⚠ {errore}</p>}
+        {errore && <p className="text-pink-ink text-sm mt-3">⚠ {errore}</p>}
 
         {esiti.length > 0 && (
           <div className="mt-4 text-sm">
             <p className="text-ink">
               <strong>{riusciti}</strong> in vendita
               {falliti.length > 0 && (
-                <span className="text-pink-deep">
+                <span className="text-pink-ink">
                   {" "}· {falliti.length} non caricate
                 </span>
               )}
@@ -511,7 +511,7 @@ function DaCsv({ onAggiungi }: { onAggiungi: (righe: RigaCarico[]) => void }) {
         {busy ? "Leggo…" : "Leggi il file"}
       </button>
 
-      {errore && <p className="text-pink-deep text-sm">⚠ {errore}</p>}
+      {errore && <p className="text-pink-ink text-sm">⚠ {errore}</p>}
 
       {righe && (
         <div className="space-y-3">
@@ -544,7 +544,7 @@ function DaCsv({ onAggiungi }: { onAggiungi: (righe: RigaCarico[]) => void }) {
                       ))}
                     </select>
                   ) : (
-                    <span className="text-pink-deep text-xs">
+                    <span className="text-pink-ink text-xs">
                       {r.error || "nessuna corrispondenza"}
                     </span>
                   )}

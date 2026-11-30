@@ -70,7 +70,7 @@ export default function AdminSettingsPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       <Newsletter />
@@ -138,10 +138,10 @@ export default function AdminSettingsPage() {
               {saving ? "Salvataggio…" : "Salva impostazioni"}
             </button>
             {savedAt && (
-              <span className="text-sm text-mint-deep font-semibold">✓ Salvate</span>
+              <span className="text-sm text-mint-ink font-semibold">✓ Salvate</span>
             )}
             {dirty && !savedAt && (
-              <span className="text-xs font-semibold text-pink-deep">Modifiche non salvate</span>
+              <span className="text-xs font-semibold text-pink-ink">Modifiche non salvate</span>
             )}
           </div>
         </div>

@@ -166,7 +166,7 @@ export default function AdminEbayPage() {
         Collegamento dell&apos;account per mettere in vendita le carte e leggere i prezzi di eBay.
       </p>
 
-      {error && <p className="text-pink-deep font-semibold mb-4">⚠ {error}</p>}
+      {error && <p className="text-pink-ink font-semibold mb-4">⚠ {error}</p>}
 
       {exchanging && <div className="card p-5 mb-6">Collego l&apos;account eBay…</div>}
 
@@ -240,7 +240,7 @@ export default function AdminEbayPage() {
             Servono per pubblicare. Si creano su eBay (Account › Preferenze di vendita › Business
             policy); qui scegli quali usare.
           </p>
-          {policiesError && <p className="text-pink-deep text-sm mb-3">⚠ {policiesError}</p>}
+          {policiesError && <p className="text-pink-ink text-sm mb-3">⚠ {policiesError}</p>}
           {!policies && !policiesError && <p className="text-ink-soft text-sm">Leggo l&apos;account…</p>}
           {policies && (
             <div className="space-y-3">
@@ -250,7 +250,7 @@ export default function AdminEbayPage() {
                   <label key={f.key} className="block">
                     <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{f.label}</span>
                     {options.length === 0 ? (
-                      <p className="text-sm text-pink-deep mt-1">Nessuna su eBay: va creata prima.</p>
+                      <p className="text-sm text-pink-ink mt-1">Nessuna su eBay: va creata prima.</p>
                     ) : (
                       <select
                         className="input mt-1 block w-full rounded-xl ring-1 ring-ink/15 bg-white/80 px-3 py-2"

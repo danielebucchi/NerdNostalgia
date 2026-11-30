@@ -15,21 +15,29 @@ const config: Config = {
         pink: {
           DEFAULT: "#f8a8c8",
           deep: "#e879a8",
+          // Per il TESTO: #e879a8 sullo sfondo chiaro non arriva a 4,5:1 (WCAG AA).
+          ink: "#c32166",
           soft: "#fce4ee",
         },
         mint: {
           DEFAULT: "#a8e6d4",
           deep: "#7dd1b8",
+          // Per il TESTO: #7dd1b8 sullo sfondo chiaro non arriva a 4,5:1 (WCAG AA).
+          ink: "#29735d",
           soft: "#e0f5ec",
         },
         sky: {
           DEFAULT: "#b8e0e8",
           deep: "#8ec5d8",
+          // Per il TESTO: #8ec5d8 sullo sfondo chiaro non arriva a 4,5:1 (WCAG AA).
+          ink: "#2e6f85",
           soft: "#e6f3f7",
         },
         lilac: {
           DEFAULT: "#d4c4f0",
           deep: "#a890d8",
+          // Per il TESTO: #a890d8 sullo sfondo chiaro non arriva a 4,5:1 (WCAG AA).
+          ink: "#7752c2",
           soft: "#efe9fa",
         },
         // DEFAULT resta il giallo pallido gia' in uso; "deep" serve alle
@@ -37,6 +45,8 @@ const config: Config = {
         star: {
           DEFAULT: "#fff4a8",
           deep: "#e8a317",
+          // Stelle delle recensioni (grafica, serve 3:1): #e8a317 si ferma a 2,2:1.
+          strong: "#b7790a",
         },
       },
       fontFamily: {

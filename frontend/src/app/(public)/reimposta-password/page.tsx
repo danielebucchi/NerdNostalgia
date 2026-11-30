@@ -90,7 +90,7 @@ function ReimpostaContent() {
           />
         </label>
 
-        {errore && <p className="text-pink-deep text-sm">⚠ {errore}</p>}
+        {errore && <p className="text-pink-ink text-sm">⚠ {errore}</p>}
 
         <button
           type="submit"

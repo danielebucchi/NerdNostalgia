@@ -43,7 +43,7 @@ function Tabella({ carta, versione }: { carta: GuideCard; versione: Versione }) 
                   {cella ? (
                     <>
                       <span className="font-bold text-ink">{euro(cella.price)}</span>
-                      <span className="block text-[11px] text-pink-deep">
+                      <span className="block text-[11px] text-pink-ink">
                         {cella.buy_offer != null ? `ti diamo fino a ${euro(cella.buy_offer)}`
                           : cella.buy_bulk ? `a peso, ${euro(cella.buy_bulk.eur_per_kg)}/kg`
                           : cella.buy_none ? "non la compriamo" : ""}

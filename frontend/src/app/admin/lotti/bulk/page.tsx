@@ -125,12 +125,12 @@ export default function AdminLotsBulkPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold whitespace-pre-line">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold whitespace-pre-line">⚠ {error}</div>
       )}
 
       {createdIds.length > 0 && (
         <div className="card p-4 mb-4 bg-mint/30">
-          <p className="text-mint-deep font-semibold mb-2">
+          <p className="text-mint-ink font-semibold mb-2">
             ✓ Creati {createdIds.length} lotti
           </p>
           <div className="flex flex-wrap gap-2">
@@ -248,7 +248,7 @@ export default function AdminLotsBulkPage() {
                         type="button"
                         onClick={() => removeRow(r.key)}
                         disabled={busy || rows.length <= 1}
-                        className="text-ink-soft hover:text-pink-deep disabled:opacity-30"
+                        className="text-ink-soft hover:text-pink-ink disabled:opacity-30"
                         title="Elimina riga"
                       >
                         🗑

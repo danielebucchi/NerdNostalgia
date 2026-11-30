@@ -36,7 +36,7 @@ export default async function CercoCompoPage() {
         <div className="text-center md:text-left">
           <span className="chip chip-ghost mb-4 inline-flex">Sto cercando</span>
           <h1 className="display text-3xl sm:text-4xl md:text-5xl text-ink leading-tight">
-            Cerco questi <span className="text-pink-deep">pezzi nerd</span>.
+            Cerco questi <span className="text-pink-ink">pezzi nerd</span>.
           </h1>
           <p className="text-ink-soft text-base sm:text-lg mt-4 max-w-xl mx-auto md:mx-0">
             Ha una di queste cose in cantina? Ci scriva e ne parliamo. Paghiamo in
@@ -47,7 +47,7 @@ export default async function CercoCompoPage() {
 
       {error && (
         <div className="card p-6 text-center">
-          <p className="display text-lg text-pink-deep mb-1">Backend non raggiungibile</p>
+          <p className="display text-lg text-pink-ink mb-1">Backend non raggiungibile</p>
           <p className="text-sm text-ink-soft">{error}</p>
         </div>
       )}

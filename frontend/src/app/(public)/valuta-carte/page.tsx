@@ -40,7 +40,7 @@ export default function ValutaCartePage() {
       <div className="hero-blob p-6 sm:p-10 md:p-12 mb-8 text-center">
         <span className="chip chip-mint mb-4 inline-flex">Valuta la tua carta</span>
         <h1 className="display text-3xl sm:text-4xl md:text-5xl text-ink leading-tight">
-          Quanto vale la tua <span className="text-pink-deep">carta Pokémon</span>?
+          Quanto vale la tua <span className="text-pink-ink">carta Pokémon</span>?
         </h1>
         <p className="text-ink-soft text-base sm:text-lg max-w-xl mx-auto mt-4">
           Scrivi il nome della carta, anche con il set o il numero (es. &quot;Charizard set base&quot;,
@@ -58,7 +58,7 @@ export default function ValutaCartePage() {
       </div>
 
       {cercando && <p className="text-center text-ink-soft">Cerco…</p>}
-      {errore && <p className="text-center text-pink-deep font-semibold">⚠ {errore}</p>}
+      {errore && <p className="text-center text-pink-ink font-semibold">⚠ {errore}</p>}
       {risultati && risultati.length === 0 && !cercando && (
         <div className="card p-6 text-center">
           <p className="text-ink">Non la troviamo nella guida.</p>

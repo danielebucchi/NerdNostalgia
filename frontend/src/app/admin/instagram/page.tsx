@@ -183,7 +183,7 @@ export default function InstagramPage() {
           </p>
         </header>
 
-        {errore && <p className="text-pink-deep font-semibold">⚠ {errore}</p>}
+        {errore && <p className="text-pink-ink font-semibold">⚠ {errore}</p>}
 
         {stato && (
           <section className="card p-5 flex flex-wrap gap-3 items-center">
@@ -216,7 +216,7 @@ export default function InstagramPage() {
               </button>
             )}
           </div>
-          {reelErrore && <p className="text-pink-deep text-sm mt-3">⚠ {reelErrore}</p>}
+          {reelErrore && <p className="text-pink-ink text-sm mt-3">⚠ {reelErrore}</p>}
           {reel && (
             <div className="mt-4 grid gap-4 sm:grid-cols-[auto_1fr]">
               <Media tipo="reel" media={reel.video} />
@@ -243,7 +243,7 @@ export default function InstagramPage() {
             ))}
           </div>
           {giorno !== null && <p className="text-sm text-ink mt-3 font-semibold">{GIORNI[giorno].rubrica}</p>}
-          {rubricaErrore && <p className="text-pink-deep text-sm mt-3">⚠ {rubricaErrore}</p>}
+          {rubricaErrore && <p className="text-pink-ink text-sm mt-3">⚠ {rubricaErrore}</p>}
           {rubrica && (
             <div className="mt-4">
               <Media tipo={rubrica.type} media={rubrica.media} />

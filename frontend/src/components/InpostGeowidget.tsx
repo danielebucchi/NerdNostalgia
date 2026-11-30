@@ -190,7 +190,7 @@ export function InpostGeowidget({ center, onSelect, onUnavailable }: Props) {
   if (config && !config.configured) return null;
   if (failed) {
     return (
-      <p className="text-sm text-pink-deep leading-snug">
+      <p className="text-sm text-pink-ink leading-snug">
         ⚠ Non riesco a caricare la mappa dei locker. Riprova fra poco oppure{" "}
         <a href="/contatti" className="underline font-semibold">ci contatti</a> e
         concordiamo la consegna.

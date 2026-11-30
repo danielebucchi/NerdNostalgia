@@ -84,7 +84,7 @@ function DisiscrivitiContent() {
           Ci scriva a{" "}
           <a
             href="mailto:nerdnostalgiaita@gmail.com"
-            className="text-lilac-deep font-semibold hover:underline"
+            className="text-lilac-ink font-semibold hover:underline"
           >
             nerdnostalgiaita@gmail.com
           </a>{" "}

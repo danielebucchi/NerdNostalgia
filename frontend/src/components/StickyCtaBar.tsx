@@ -34,7 +34,7 @@ export function StickyCtaBar({ article }: { article: Article }) {
         style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
       >
         <div className="min-w-0">
-          <p className="display text-xl text-pink-deep leading-none">
+          <p className="display text-xl text-pink-ink leading-none">
             {formatPrice(article)}
           </p>
           {sold && (
@@ -49,7 +49,7 @@ export function StickyCtaBar({ article }: { article: Article }) {
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn text-sm font-bold px-4 py-2.5 inline-flex items-center gap-1.5 bg-[#25D366] text-white"
+            className="btn text-sm font-bold px-4 py-2.5 inline-flex items-center gap-1.5 bg-[#25D366] text-ink"
             aria-label="Contattaci su WhatsApp per questo articolo"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}

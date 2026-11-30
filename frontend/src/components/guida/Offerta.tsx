@@ -6,7 +6,7 @@ export const RISERVA =
 /* Quanto diamo: la cifra per la singola, il prezzo al kg se va a peso (sotto
  * 0,50 €), o niente per le energie a peso. */
 export function Offerta({ cella, grande = false }: { cella: GuideCell; grande?: boolean }) {
-  const titolo = grande ? "display text-2xl text-ink" : "font-bold text-pink-deep";
+  const titolo = grande ? "display text-2xl text-ink" : "font-bold text-pink-ink";
   if (cella.buy_offer != null) {
     return <p className={titolo}>💰 Ti diamo fino a {euro(cella.buy_offer)}</p>;
   }

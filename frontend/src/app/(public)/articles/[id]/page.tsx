@@ -222,7 +222,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
 
         {/* Prezzo + bottoni di acquisto + dialog PayPal */}
         <div className="order-2 md:order-none md:col-start-2 md:row-start-2">
-          <div className="display text-4xl text-pink-deep leading-none mb-1">
+          <div className="display text-4xl text-pink-ink leading-none mb-1">
             {formatPrice(article)}
           </div>
           <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
@@ -310,7 +310,7 @@ function CostaMeno({ prezzi }: { prezzi?: Article["prices_elsewhere"] }) {
   if (!voci.length) return null;
   const eur = (v: number) => v.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
   return (
-    <p className="-mt-2 mb-4 text-sm text-mint-deep font-semibold">
+    <p className="-mt-2 mb-4 text-sm text-mint-ink font-semibold">
       💚 Qui lo paghi meno:{" "}
       <span className="font-normal text-ink-soft">
         {voci.map(([k, v]) => `su ${NOMI_MARKETPLACE[k] ?? k} ${eur(v)}`).join(" · ")}

@@ -241,7 +241,7 @@ function ArticlesListContent() {
       {seleziona && (
         <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
           <span className="text-ink">{scelti.size} selezionat{scelti.size === 1 ? "o" : "i"}</span>
-          <button type="button" className="underline text-lilac-deep"
+          <button type="button" className="underline text-lilac-ink"
             onClick={() => setScelti(new Set(visible.map((a) => a.id)))}>
             tutti quelli visibili ({visible.length})
           </button>
@@ -330,7 +330,7 @@ function ArticlesListContent() {
         )}
       </div>
 
-      {error && <p className="text-pink-deep">⚠ {error}</p>}
+      {error && <p className="text-pink-ink">⚠ {error}</p>}
       {loading && <p className="text-ink-soft">Caricamento…</p>}
 
       {!loading && visible.length === 0 && (
@@ -503,7 +503,7 @@ function ArticleRow({
         </span>
       )}
       <span className={`chip ${STATUS_CHIP[a.status] ?? ""} hidden sm:inline-flex`}>{a.status}</span>
-      <span className="display text-lg text-pink-deep w-20 sm:w-24 text-right flex-shrink-0">{formatPrice(a)}</span>
+      <span className="display text-lg text-pink-ink w-20 sm:w-24 text-right flex-shrink-0">{formatPrice(a)}</span>
     </>
   );
   if (onScelto) {

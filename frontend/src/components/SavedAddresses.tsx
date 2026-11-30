@@ -52,7 +52,7 @@ export function SavedAddresses({
                 {a.label || a.full_name}
               </span>
               {a.is_default && (
-                <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-lilac-deep">
+                <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-lilac-ink">
                   predefinito
                 </span>
               )}

@@ -65,7 +65,7 @@ export default async function HomePage() {
               </span>
             )}
             <h1 className="display text-3xl sm:text-4xl text-ink leading-[1.1] mb-3">
-              Le tue <span className="text-pink-deep">nerderie</span>,
+              Le tue <span className="text-pink-ink">nerderie</span>,
               <br className="hidden sm:inline" />{" "}
               casa dolce casa.
             </h1>
@@ -76,7 +76,7 @@ export default async function HomePage() {
             <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-mint-deep/15 ring-1 ring-mint-deep/40 px-4 py-2 text-sm font-semibold text-ink">
               <span aria-hidden="true" className="text-base">🚚</span>
               <span>
-                Spedizione <span className="text-mint-deep">gratuita</span>{" "}
+                Spedizione <span className="text-mint-ink">gratuita</span>{" "}
                 {freeShippingAll ? "su tutto il catalogo" : "per ordini da 250 €"}
               </span>
             </p>
@@ -108,7 +108,7 @@ export default async function HomePage() {
 
         {error || !catalogo ? (
           <div className="card p-6 text-center">
-            <p className="display text-lg text-pink-deep mb-1">
+            <p className="display text-lg text-pink-ink mb-1">
               Backend non raggiungibile
             </p>
             <p className="text-sm text-ink-soft">

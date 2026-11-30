@@ -96,7 +96,7 @@ export function BulkMarkupPanel({ onApplied }: { onApplied: () => void }) {
         </button>
       </div>
 
-      {error && <p className="text-pink-deep text-sm mt-3">⚠ {error}</p>}
+      {error && <p className="text-pink-ink text-sm mt-3">⚠ {error}</p>}
 
       <div className="flex flex-wrap items-end gap-3 mt-4">
         <label className="block">
@@ -148,7 +148,7 @@ export function BulkMarkupPanel({ onApplied }: { onApplied: () => void }) {
                 <strong>{preview.articles_changed}</strong> articoli su{" "}
                 {preview.articles_considered} cambierebbero prezzo. Vendendoli
                 tutti incasseresti{" "}
-                <strong className="text-mint-deep">
+                <strong className="text-mint-ink">
                   + € {preview.total_delta.toFixed(2)}
                 </strong>
                 .

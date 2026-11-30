@@ -53,8 +53,8 @@ export function CartButton({
         className={
           "inline-flex items-center justify-center w-9 h-9 rounded-full backdrop-blur transition-all " +
           (inCart
-            ? "bg-mint-deep text-white shadow-soft ring-1 ring-mint-deep"
-            : "bg-white/85 text-ink-soft ring-1 ring-ink/10 hover:bg-white hover:text-mint-deep") +
+            ? "bg-mint-ink text-white shadow-soft ring-1 ring-mint-ink"
+            : "bg-white/85 text-ink-soft ring-1 ring-ink/10 hover:bg-white hover:text-mint-ink") +
           " " +
           className
         }

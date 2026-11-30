@@ -74,7 +74,7 @@ function WantedListContent() {
         ))}
       </div>
 
-      {error && <p className="text-pink-deep">⚠ {error}</p>}
+      {error && <p className="text-pink-ink">⚠ {error}</p>}
       {loading && <p className="text-ink-soft">Caricamento…</p>}
       {!loading && items.length === 0 && (
         <div className="card p-10 text-center">
@@ -140,7 +140,7 @@ function WantedListContent() {
               >
                 {w.status}
               </span>
-              <span className="display text-base sm:text-lg text-pink-deep w-24 sm:w-32 text-right flex-shrink-0">
+              <span className="display text-base sm:text-lg text-pink-ink w-24 sm:w-32 text-right flex-shrink-0">
                 {formatMaxPrice(w) ?? "—"}
               </span>
             </Link>

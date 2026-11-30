@@ -126,7 +126,7 @@ export function AdminArticleEditor({ articleId }: { articleId: number }) {
               </div>
             </div>
 
-            {error && <p className="text-pink-deep font-semibold mb-4">⚠ {error}</p>}
+            {error && <p className="text-pink-ink font-semibold mb-4">⚠ {error}</p>}
             {!article && !error && <p className="text-ink-soft">Caricamento…</p>}
 
             {article && (

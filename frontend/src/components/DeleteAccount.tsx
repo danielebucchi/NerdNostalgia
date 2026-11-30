@@ -46,7 +46,7 @@ export function DeleteAccount() {
           <button
             type="button"
             onClick={() => setAperto(true)}
-            className="btn btn-ghost text-sm text-pink-deep"
+            className="btn btn-ghost text-sm text-pink-ink"
           >
             Voglio cancellare il profilo
           </button>
@@ -88,13 +88,13 @@ export function DeleteAccount() {
             />
           </label>
 
-          {errore && <p className="text-pink-deep text-sm">⚠ {errore}</p>}
+          {errore && <p className="text-pink-ink text-sm">⚠ {errore}</p>}
 
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
               disabled={busy}
-              className="btn text-sm font-bold text-white bg-pink-deep hover:brightness-95 disabled:opacity-50"
+              className="btn text-sm font-bold text-white bg-pink-ink hover:brightness-95 disabled:opacity-50"
             >
               {busy ? "Cancello…" : "Cancella definitivamente"}
             </button>

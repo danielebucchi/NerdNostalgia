@@ -135,7 +135,7 @@ export default async function WantedDetailPage({ params }: PageProps) {
           <div className="card p-6 sticky top-28">
             <div className="text-center mb-4">
               <span className="text-xs uppercase tracking-wider text-ink-soft">Offerta</span>
-              <div className="display text-3xl text-pink-deep mt-1">
+              <div className="display text-3xl text-pink-ink mt-1">
                 {maxPrice ?? "Da concordare"}
               </div>
               {maxPrice && (

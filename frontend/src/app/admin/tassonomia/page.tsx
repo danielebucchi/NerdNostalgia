@@ -167,7 +167,7 @@ function CategoriesTab() {
 
   return (
     <>
-      {error && <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>}
+      {error && <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>}
 
       <form onSubmit={handleCreate} className="card p-5 mb-6">
         <h2 className="display text-lg text-ink mb-3">+ Nuova categoria</h2>
@@ -240,7 +240,7 @@ function CategoryRow({ category, busy, isTop, hasChildren, onSave, onDelete }: {
   }
   return (
     <div className="grid sm:grid-cols-[auto_2fr_2fr_auto_auto] items-center gap-2">
-      <span className={`text-xl ${isTop ? "text-pink-deep" : "text-ink-soft/60"}`}>{isTop ? "🏷" : "↳"}</span>
+      <span className={`text-xl ${isTop ? "text-pink-ink" : "text-ink-soft"}`}>{isTop ? "🏷" : "↳"}</span>
       <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="input" placeholder="Nome" />
       <input type="text" value={slug} onChange={(e) => setSlug(e.target.value)} className="input font-mono text-xs" placeholder="slug" pattern="[a-z0-9-]+" />
       <input type="number" min="0" value={order} onChange={(e) => setOrder(e.target.value)} className="input w-20" title="Ordinamento" />
@@ -329,7 +329,7 @@ function PlatformsTab() {
 
   return (
     <>
-      {error && <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>}
+      {error && <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>}
 
       <p className="text-xs text-ink-soft mb-3">
         Le piattaforme inserite qui compaiono in TUTTI i dropdown (acquisto/vendita).

@@ -227,7 +227,7 @@ export default function ScannerCartePage() {
       </div>
 
       {errore && (
-        <p className="text-pink-deep text-sm">
+        <p className="text-pink-ink text-sm">
           ⚠ {errore}{" "}
           <button type="button" className="underline" onClick={() => setErrore(null)}>
             chiudi
@@ -430,7 +430,7 @@ function ImpostazioniScan({
               {indice.blueprints.toLocaleString("it-IT")} carte in {indice.expansions} espansioni
             </strong>
           ) : (
-            <strong className="text-pink-deep">vuoto</strong>
+            <strong className="text-pink-ink">vuoto</strong>
           )}
         </span>
         {build?.running ? (
@@ -450,7 +450,7 @@ function ImpostazioniScan({
             )}
           </>
         )}
-        {esitoIndice && <span className="text-pink-deep">{esitoIndice}</span>}
+        {esitoIndice && <span className="text-pink-ink">{esitoIndice}</span>}
         {st?.learning && <Apprendimento l={st.learning} />}
         <span className="basis-full text-xs flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
           💻 Scanner collegato a un PC Windows? Lo script carica da solo, una volta al giorno, le carte
@@ -644,11 +644,11 @@ function Caricamento({
       {!inCorso && totale > 0 && (
         <p className="text-sm text-ink-soft mt-3">
           {totale - errori.length} lett{totale - errori.length === 1 ? "o" : "i"}
-          {errori.length > 0 && <span className="text-pink-deep"> · {errori.length} non caricati</span>}
+          {errori.length > 0 && <span className="text-pink-ink"> · {errori.length} non caricati</span>}
         </p>
       )}
       {errori.length > 0 && (
-        <ul className="mt-2 text-xs text-pink-deep text-left max-w-xl mx-auto">
+        <ul className="mt-2 text-xs text-pink-ink text-left max-w-xl mx-auto">
           {errori.map((e, i) => (
             <li key={i}>
               {e.nome}: {e.error}
@@ -758,7 +758,7 @@ function CodaConferma({
         {coda.length > 1 && (
           <button
             type="button"
-            className="btn btn-ghost text-sm text-pink-deep disabled:opacity-50"
+            className="btn btn-ghost text-sm text-pink-ink disabled:opacity-50"
             disabled={busy}
             onClick={eliminaDoppioni}
           >
@@ -838,7 +838,7 @@ function Indizio({ etichetta, m, attivo }: { etichetta: string; m?: Misura; atti
 const COLORE_CONFIDENZA = {
   alta: "bg-mint-soft text-ink",
   media: "bg-star text-ink",
-  bassa: "bg-pink-soft text-pink-deep",
+  bassa: "bg-pink-soft text-pink-ink",
 };
 
 /** Le scelte fatte a mano su una riga: "Conferma le sicure" le usa al
@@ -1042,7 +1042,7 @@ function RigaScan({
             <img src={thumbUrlFor(scan.back_image_url)} alt="retro" className="w-16 rounded shadow" />
           </a>
         ) : (
-          <button type="button" className="text-[11px] underline text-lilac-deep mt-1" disabled={busy}
+          <button type="button" className="text-[11px] underline text-lilac-ink mt-1" disabled={busy}
             onClick={() => retro.current?.click()}>
             + retro
           </button>
@@ -1061,10 +1061,10 @@ function RigaScan({
           <span className="text-ink-soft">
             Letto: {letto.length ? letto.join(" · ") : "niente di utile"}
           </span>
-          {scan.error && <span className="text-pink-deep">· {scan.error}</span>}
+          {scan.error && <span className="text-pink-ink">· {scan.error}</span>}
         </div>
 
-        {scan.note && <p className="text-xs text-pink-deep">⚠ {scan.note}</p>}
+        {scan.note && <p className="text-xs text-pink-ink">⚠ {scan.note}</p>}
 
         {analisiValida && (
           <div className="flex flex-wrap items-center gap-2 text-ink-soft">
@@ -1104,7 +1104,7 @@ function RigaScan({
                   {c.expansion_name} · {c.number}
                   {c.version ? ` · ${c.version}` : ""}
                 </span>
-                {c.variant_of_top && <span className="block text-[10px] font-bold text-pink-deep">altra versione</span>}
+                {c.variant_of_top && <span className="block text-[10px] font-bold text-pink-ink">altra versione</span>}
                 {c.seen_before != null && (
                   <span className="block text-[10px] font-bold text-ink" title={`somiglianza ${c.seen_before}`}>
                     ✓ già vista nei tuoi scan
@@ -1160,7 +1160,7 @@ function RigaScan({
             </button>
           </div>
           {collezione.trim() && !collezioneId && (
-            <span className="block text-[11px] text-pink-deep mt-1">Scegli la collezione dalla tendina</span>
+            <span className="block text-[11px] text-pink-ink mt-1">Scegli la collezione dalla tendina</span>
           )}
         </div>
 
@@ -1201,11 +1201,11 @@ function RigaScan({
           >
             {scelto ? `Conferma: ${scelto.name}` : "Scegli una carta"}
           </button>
-          <button type="button" className="btn btn-ghost text-xs text-pink-deep" disabled={busy} onClick={scartaScan}>
+          <button type="button" className="btn btn-ghost text-xs text-pink-ink" disabled={busy} onClick={scartaScan}>
             Scarta
           </button>
         </div>
-        {errore && <p className="text-pink-deep text-xs">⚠ {errore}</p>}
+        {errore && <p className="text-pink-ink text-xs">⚠ {errore}</p>}
       </div>
     </li>
   );
@@ -1549,7 +1549,7 @@ function Collezione({
           onClick={() => setPannello((v) => !v)} aria-expanded={pannello}>
           🛒 Metti in vendita…
         </button>
-        <button type="button" className="btn btn-ghost text-xs text-pink-deep disabled:opacity-50" disabled={busy || !selezione.size}
+        <button type="button" className="btn btn-ghost text-xs text-pink-ink disabled:opacity-50" disabled={busy || !selezione.size}
           onClick={() => {
             if (!window.confirm(`Eliminare ${selezione.size} cart${selezione.size === 1 ? "a" : "e"} dalla collezione? Quelle in vendita si ritirano prima da sito, CardTrader ed eBay. Spariscono anche gli scan.`)) return;
             inBlocco("Elimino", async (c) => {
@@ -1612,7 +1612,7 @@ function Collezione({
                     ))}
                   </select>
                   {gruppoScelto && gruppi.find((g) => g.group_key === gruppoScelto)?.url && (
-                    <a className="text-xs underline text-lilac-deep" target="_blank" rel="noreferrer"
+                    <a className="text-xs underline text-lilac-ink" target="_blank" rel="noreferrer"
                       href={gruppi.find((g) => g.group_key === gruppoScelto)!.url!}>
                       vedi su eBay ↗
                     </a>
@@ -1650,7 +1650,7 @@ function Collezione({
         <p className="text-ink-soft text-sm">
           Nessuna carta qui con il filtro «{filtroCanale.label}»: {nellaVista.length} nascost
           {nellaVista.length === 1 ? "a" : "e"}.{" "}
-          <button type="button" className="underline text-lilac-deep" onClick={() => setCanale("tutti")}>
+          <button type="button" className="underline text-lilac-ink" onClick={() => setCanale("tutti")}>
             Mostra tutti i canali
           </button>
         </p>
@@ -1878,7 +1878,7 @@ function CorreggiCarta({
           1ª ed.
         </label>
       </div>
-      {errore && <p className="text-xs text-pink-deep">{errore}</p>}
+      {errore && <p className="text-xs text-pink-ink">{errore}</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn btn-ghost text-xs" disabled={busy} onClick={onChiudi}>Annulla</button>
         <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={salva}>
@@ -1965,7 +1965,7 @@ function RigaCarta({
           💰 venduta{c.sold_platform ? ` su ${c.sold_platform}` : ""}{c.sale_price ? ` a ${eur(c.sale_price)}` : ""}
         </span>
       )}
-      {nota && <span className="block text-xs text-pink-deep">{nota}</span>}
+      {nota && <span className="block text-xs text-pink-ink">{nota}</span>}
       {correggi && (
         <CorreggiCarta
           carta={c}
@@ -1986,7 +1986,7 @@ function RigaCarta({
         {c.ebay_sold_count ? `media di ${c.ebay_sold_count}` : "nessuno"}
         {c.ebay_sold_source === "manuale" && " · a mano"}
       </span>
-      <button type="button" className="text-[11px] underline text-lilac-deep py-1" onClick={() => apriVenduti().catch((e) => setNota(msg(e)))}>
+      <button type="button" className="text-[11px] underline text-lilac-ink py-1" onClick={() => apriVenduti().catch((e) => setNota(msg(e)))}>
         venduti ↗
       </button>
       {aMano && (
@@ -2021,7 +2021,7 @@ function RigaCarta({
   const rivaluta = (
     <button
       type="button"
-      className="text-[11px] underline text-lilac-deep disabled:opacity-50 py-1"
+      className="text-[11px] underline text-lilac-ink disabled:opacity-50 py-1"
       disabled={busy}
       onClick={() =>
         azione(async () => {
@@ -2134,12 +2134,12 @@ function RigaCarta({
   const azioni = (
     <span className="inline-flex gap-3">
     {c.status !== "SOLD" && (
-      <button type="button" className="text-xs underline text-lilac-deep disabled:opacity-50" disabled={busy}
+      <button type="button" className="text-xs underline text-lilac-ink disabled:opacity-50" disabled={busy}
         onClick={() => setCorreggi((v) => !v)} aria-expanded={correggi}>
         ✏️ correggi
       </button>
     )}
-    <button type="button" className="text-xs underline text-pink-deep disabled:opacity-50" disabled={busy}
+    <button type="button" className="text-xs underline text-pink-ink disabled:opacity-50" disabled={busy}
       onClick={() => {
         const inVendita = c.cardtrader_product_id || c.ebay_listing_id || c.site_status === "PUBLISHED";
         if (!window.confirm(`Eliminare «${c.name}» dalla collezione?${inVendita ? " Prima la ritiro dalla vendita." : ""} Sparisce anche lo scan.`)) return;

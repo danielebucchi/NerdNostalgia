@@ -59,7 +59,7 @@ export function CollapsibleSection({
             {subtitle && <p className="text-[11px] text-ink-soft truncate">{subtitle}</p>}
           </div>
           {badge && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-deep font-semibold shrink-0">
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-ink font-semibold shrink-0">
               {badge}
             </span>
           )}

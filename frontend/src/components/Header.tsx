@@ -65,7 +65,7 @@ export function Header() {
           {/* Wordmark nascosto su mobile: il logo + aria-label del Link
               bastano per identita' / a11y, e lasciamo aria al nav buttons. */}
           <span className="display hidden sm:inline text-lg md:text-xl text-ink leading-none truncate">
-            Nerd<span className="text-lilac-deep">.</span>Nostalgia
+            Nerd<span className="text-lilac-ink">.</span>Nostalgia
           </span>
         </Link>
 
@@ -127,7 +127,7 @@ export async function Footer() {
           </p>
           <a
             href="mailto:nerdnostalgiaita@gmail.com"
-            className="text-sm text-lilac-deep font-semibold mt-2 inline-block hover:underline"
+            className="text-sm text-lilac-ink font-semibold mt-2 inline-block hover:underline"
           >
             nerdnostalgiaita@gmail.com
           </a>
@@ -136,7 +136,7 @@ export async function Footer() {
               href={cardtraderShopUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-lilac-deep font-semibold mt-3 block hover:underline"
+              className="text-sm text-lilac-ink font-semibold mt-3 block hover:underline"
             >
               🃏 Trovaci anche su CardTrader ↗
             </a>
@@ -147,7 +147,7 @@ export async function Footer() {
             href="https://play.nerdnostalgia.store"
             target="_blank"
             rel="noopener"
-            className="text-sm text-lilac-deep font-semibold mt-2 block hover:underline"
+            className="text-sm text-lilac-ink font-semibold mt-2 block hover:underline"
           >
             ⚽ Gioca gratis a PokéCalcio ↗
           </a>
@@ -156,7 +156,7 @@ export async function Footer() {
             href="https://t.me/NerdNostalgia"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-lilac-deep font-semibold mt-2 block hover:underline"
+            className="text-sm text-lilac-ink font-semibold mt-2 block hover:underline"
           >
             💬 Unisciti al gruppo Telegram ↗
           </a>
@@ -165,36 +165,36 @@ export async function Footer() {
       <NewsletterSignup />
       <div className="text-center text-xs text-ink-soft pb-6 px-4 space-y-2">
         <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <Link href="/prezzi-carte-pokemon" className="hover:text-lilac-deep hover:underline">
+          <Link href="/prezzi-carte-pokemon" className="hover:text-lilac-ink hover:underline">
             Prezzi carte Pokémon
           </Link>
-          <Link href="/valuta-carte" className="hover:text-lilac-deep hover:underline">
+          <Link href="/valuta-carte" className="hover:text-lilac-ink hover:underline">
             Valuta le tue carte
           </Link>
-          <Link href="/condizioni-di-vendita" className="hover:text-lilac-deep hover:underline">
+          <Link href="/condizioni-di-vendita" className="hover:text-lilac-ink hover:underline">
             Condizioni di vendita
           </Link>
           <span aria-hidden="true" className="opacity-40">·</span>
-          <Link href="/resi" className="hover:text-lilac-deep hover:underline">
+          <Link href="/resi" className="hover:text-lilac-ink hover:underline">
             Resi e recesso
           </Link>
           <span aria-hidden="true" className="opacity-40">·</span>
-          <Link href="/recesso" className="hover:text-lilac-deep hover:underline">
+          <Link href="/recesso" className="hover:text-lilac-ink hover:underline">
             Recedi dal contratto
           </Link>
-          <Link href="/privacy" className="hover:text-lilac-deep hover:underline">
+          <Link href="/privacy" className="hover:text-lilac-ink hover:underline">
             Privacy
           </Link>
           <span aria-hidden="true" className="opacity-40">·</span>
-          <Link href="/cookie-policy" className="hover:text-lilac-deep hover:underline">
+          <Link href="/cookie-policy" className="hover:text-lilac-ink hover:underline">
             Cookie Policy
           </Link>
           <span aria-hidden="true" className="opacity-40">·</span>
-          <PreferenzeCookie className="hover:text-lilac-deep hover:underline" />
+          <PreferenzeCookie className="hover:text-lilac-ink hover:underline" />
         </nav>
         <div>
           © {new Date().getFullYear()} NerdNostalgia · made with{" "}
-          <span className="text-pink-deep">♥</span>
+          <span className="text-pink-ink">♥</span>
         </div>
       </div>
     </footer>

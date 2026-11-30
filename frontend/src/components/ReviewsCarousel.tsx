@@ -15,7 +15,7 @@ const PAUSA_MS = 5000;
 
 function Stelle({ n }: { n: number }) {
   return (
-    <span className="text-star-deep tracking-tight" aria-label={`${n} su 5`}>
+    <span className="text-star-strong tracking-tight" aria-label={`${n} su 5`}>
       {"★".repeat(n)}
       <span className="text-ink/15">{"★".repeat(5 - n)}</span>
     </span>

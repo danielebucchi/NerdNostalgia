@@ -69,7 +69,7 @@ export function CategoryPicker({ value, onChange, label = "Categoria" }: Props) 
 
       <label className="block">
         <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-          Sottocategoria <span className="text-ink-soft/60 normal-case font-normal">(opzionale)</span>
+          Sottocategoria <span className="text-ink-soft normal-case font-normal">(opzionale)</span>
         </span>
         <select
           value={subId ?? ""}

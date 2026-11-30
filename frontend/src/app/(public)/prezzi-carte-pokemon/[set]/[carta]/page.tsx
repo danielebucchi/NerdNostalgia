@@ -72,7 +72,7 @@ export default async function CartaPage({ params }: Params) {
 
           <div className="card p-5 mt-6">
             <p className="text-sm text-ink-soft">Valore di mercato, Near Mint{Object.keys(c.prices ?? {}).length > 1 ? " (versione normale)" : ""}</p>
-            <p className="display text-4xl text-pink-deep">{euro(c.min_price)}</p>
+            <p className="display text-4xl text-pink-ink">{euro(c.min_price)}</p>
             <div className="mt-4"><TabellaPrezzi carta={c} /></div>
             <p className="text-xs text-ink-soft mt-3">
               Per ogni lingua e condizione, l&apos;offerta più bassa su CardTrader ({c.offers} copie in vendita),
@@ -106,7 +106,7 @@ export default async function CartaPage({ params }: Params) {
             </div>
           ) : (
             <p className="text-sm text-ink-soft mt-4">
-              Al momento non l&apos;abbiamo. <Link href="/" className="text-lilac-deep font-semibold hover:underline">Guarda il catalogo</Link>.
+              Al momento non l&apos;abbiamo. <Link href="/" className="text-lilac-ink font-semibold hover:underline">Guarda il catalogo</Link>.
             </p>
           )}
 

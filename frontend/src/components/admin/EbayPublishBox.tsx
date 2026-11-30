@@ -128,7 +128,7 @@ export function EbayPublishBox({
       <div className="flex items-baseline justify-between mb-3 gap-2 flex-wrap">
         <h2 className="display text-lg text-ink">🤖 eBay automatico</h2>
         {(online || info?.collection_ebay_url) && (
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-mint text-mint-deep">in vendita</span>
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-mint text-mint-ink">in vendita</span>
         )}
       </div>
 
@@ -138,7 +138,7 @@ export function EbayPublishBox({
             <p className="text-ink">
               ✅ In vendita su eBay come carta della collezione
               {info.collection_ebay_variations ? " (inserzione con varianti)" : ""}:{" "}
-              <a href={info.collection_ebay_url} target="_blank" rel="noreferrer" className="underline text-lilac-deep">
+              <a href={info.collection_ebay_url} target="_blank" rel="noreferrer" className="underline text-lilac-ink">
                 vedi su eBay ↗
               </a>
             </p>
@@ -153,7 +153,7 @@ export function EbayPublishBox({
         <div className="space-y-3 text-sm">
           <label className="block">
             <span className="block text-xs font-bold uppercase tracking-wider text-ink-soft">
-              Titolo eBay <span className={titolo.length > MAX_TITOLO ? "text-pink-deep" : ""}>{titolo.length}/{MAX_TITOLO}</span>
+              Titolo eBay <span className={titolo.length > MAX_TITOLO ? "text-pink-ink" : ""}>{titolo.length}/{MAX_TITOLO}</span>
             </span>
             <input className="input mt-1 w-full" maxLength={MAX_TITOLO} value={titolo}
               onChange={(e) => setTitolo(e.target.value)} aria-label="Titolo eBay" />
@@ -192,7 +192,7 @@ export function EbayPublishBox({
               <span className="text-ink">
                 {info?.category_id ? `${info.category_name ?? ""} (${info.category_id})` : "la propone eBay dal titolo"}
               </span>{" "}
-              <button type="button" className="underline text-xs text-lilac-deep" onClick={() => setCambiaCategoria((v) => !v)}>
+              <button type="button" className="underline text-xs text-lilac-ink" onClick={() => setCambiaCategoria((v) => !v)}>
                 cambia
               </button>
             </div>
@@ -226,7 +226,7 @@ export function EbayPublishBox({
           {online ? (
             <div className="flex flex-wrap gap-2 items-center">
               {info?.url && (
-                <a href={info.url} target="_blank" rel="noreferrer" className="underline text-lilac-deep">
+                <a href={info.url} target="_blank" rel="noreferrer" className="underline text-lilac-ink">
                   vedi su eBay ↗
                 </a>
               )}
@@ -251,7 +251,7 @@ export function EbayPublishBox({
         </div>
       )}
       {nota && <p className="text-sm text-ink mt-3">{nota}</p>}
-      {error && <p className="text-pink-deep text-sm font-semibold mt-3">⚠ {error}</p>}
+      {error && <p className="text-pink-ink text-sm font-semibold mt-3">⚠ {error}</p>}
     </div>
   );
 }

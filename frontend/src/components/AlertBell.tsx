@@ -230,7 +230,7 @@ export function AlertBell({
                   <span>{CONSENSI.avvisi.testo}</span>
                 </label>
                 {error && (
-                  <p className="text-pink-deep text-sm font-semibold">⚠ {error}</p>
+                  <p className="text-pink-ink text-sm font-semibold">⚠ {error}</p>
                 )}
                 <button
                   type="submit"

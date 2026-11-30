@@ -348,10 +348,10 @@ export function QuickAddDialog({ open, onClose }: Props) {
               <p
                 className={`text-xs rounded-lg px-3 py-2 mb-4 mx-auto max-w-xs ${
                   done.cardtrader.status === "published"
-                    ? "bg-mint/30 text-mint-deep"
+                    ? "bg-mint/30 text-mint-ink"
                     : done.cardtrader.status === "unmatched" || done.cardtrader.status === "error"
-                      ? "bg-pink-soft/60 text-pink-deep"
-                      : "bg-lilac-soft/50 text-lilac-deep"
+                      ? "bg-pink-soft/60 text-pink-ink"
+                      : "bg-lilac-soft/50 text-lilac-ink"
                 }`}
               >
                 {done.cardtrader.status === "published"
@@ -381,7 +381,7 @@ export function QuickAddDialog({ open, onClose }: Props) {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
             {draftItemId && (
-              <p className="text-xs rounded-lg bg-lilac-soft/50 text-lilac-deep px-3 py-2">
+              <p className="text-xs rounded-lg bg-lilac-soft/50 text-lilac-ink px-3 py-2">
                 ↻ Ripresa: item <strong>#{draftItemId}</strong> già creato — mancano
                 solo le foto/pubblicazione.
               </p>
@@ -635,7 +635,7 @@ export function QuickAddDialog({ open, onClose }: Props) {
             </label>
 
             {error && (
-              <p className="text-pink-deep text-sm font-semibold">⚠ {error}</p>
+              <p className="text-pink-ink text-sm font-semibold">⚠ {error}</p>
             )}
 
             <button

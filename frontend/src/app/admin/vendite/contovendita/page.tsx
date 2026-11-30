@@ -164,7 +164,7 @@ export default function ContovenditaPage() {
         quando hai effettivamente trasferito il dovuto.
       </p>
 
-      {error && <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>}
+      {error && <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
         <Kpi label="Vendite" value={fmtMoney(totals.sales)} sub={`${items.length} pezzi`} color="bg-mint" />
@@ -199,8 +199,8 @@ export default function ContovenditaPage() {
                   <td className="py-1.5 font-semibold">{r.name}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.sales_count}</td>
                   <td className="py-1.5 text-right tabular-nums">{fmtMoney(r.sales_total)}</td>
-                  <td className="py-1.5 text-right tabular-nums text-mint-deep">{fmtMoney(r.commission_kept)}</td>
-                  <td className={`py-1.5 text-right tabular-nums ${Number(r.owed) > 0 ? "text-pink-deep font-bold" : "text-ink-soft"}`}>{fmtMoney(r.owed)}</td>
+                  <td className="py-1.5 text-right tabular-nums text-mint-ink">{fmtMoney(r.commission_kept)}</td>
+                  <td className={`py-1.5 text-right tabular-nums ${Number(r.owed) > 0 ? "text-pink-ink font-bold" : "text-ink-soft"}`}>{fmtMoney(r.owed)}</td>
                   <td className="py-1.5 text-right tabular-nums text-ink-soft">{fmtMoney(r.paid_already)}</td>
                 </tr>
               ))}
@@ -391,7 +391,7 @@ function Row({
         <input type="number" step="0.01" min="0" value={commAmt ?? ""}
           onChange={(e) => setCommAmt(e.target.value)}
           onBlur={() => maybe("commission_amount", commAmt, sale.commission_amount)}
-          className="cell-input text-right tabular-nums w-16 text-mint-deep font-semibold"
+          className="cell-input text-right tabular-nums w-16 text-mint-ink font-semibold"
           placeholder={sale.commission_effective}
           title={`Effettivo: ${sale.commission_effective} €`}
         />
@@ -408,7 +408,7 @@ function Row({
           onBlur={() => maybe("shipping_cost", shipping, sale.shipping_cost)}
           className="cell-input text-right tabular-nums w-14" />
       </Td>
-      <Td className={`text-right tabular-nums font-bold ${Number(sale.consignor_share) > 0 && !sale.paid_out ? "text-pink-deep" : "text-ink-soft"}`}>
+      <Td className={`text-right tabular-nums font-bold ${Number(sale.consignor_share) > 0 && !sale.paid_out ? "text-pink-ink" : "text-ink-soft"}`}>
         {fmtMoney(sale.consignor_share)}
       </Td>
       <Td>
@@ -437,7 +437,7 @@ function Row({
             type="button"
             onClick={onMarkPaid}
             disabled={busy}
-            className="text-[10px] px-2 py-1 rounded-full bg-pink-soft text-pink-deep hover:bg-pink hover:text-white font-semibold transition-colors"
+            className="text-[10px] px-2 py-1 rounded-full bg-pink-soft text-pink-ink hover:bg-pink hover:text-white font-semibold transition-colors"
             title="Marca come saldato al committente"
           >
             Salda ora
@@ -457,7 +457,7 @@ function Kpi({ label, value, sub, color, accent }: { label: string; value: strin
     <div className="card p-3 relative overflow-hidden">
       <div className={`absolute -top-4 -right-4 w-20 h-20 rounded-full ${color} blur-2xl opacity-60`} />
       <span className="text-[10px] uppercase tracking-wider text-ink-soft relative block">{label}</span>
-      <span className={`display block tabular-nums relative ${accent ? "text-2xl text-pink-deep" : "text-xl text-ink"}`}>
+      <span className={`display block tabular-nums relative ${accent ? "text-2xl text-pink-ink" : "text-xl text-ink"}`}>
         {value}
       </span>
       {sub && <span className="text-[10px] text-ink-soft block relative mt-0.5">{sub}</span>}

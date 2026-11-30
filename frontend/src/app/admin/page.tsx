@@ -138,7 +138,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mt-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mt-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       {/* Quick-stats operative */}
@@ -303,10 +303,10 @@ export default function AdminDashboardPage() {
                       <Td className="font-semibold">{c.name}</Td>
                       <Td className="text-right tabular-nums">{fmtMoney(c.revenue)}</Td>
                       <Td className="text-right tabular-nums text-ink-soft">{fmtMoney(c.cost)}</Td>
-                      <Td className={`text-right tabular-nums font-bold ${p > 0 ? "text-mint-deep" : p < 0 ? "text-pink-deep" : "text-ink-soft"}`}>
+                      <Td className={`text-right tabular-nums font-bold ${p > 0 ? "text-mint-ink" : p < 0 ? "text-pink-ink" : "text-ink-soft"}`}>
                         {fmtMoney(c.profit)}
                       </Td>
-                      <Td className="text-right tabular-nums text-lilac-deep">{fmtMoney(c.immobilizzato)}</Td>
+                      <Td className="text-right tabular-nums text-lilac-ink">{fmtMoney(c.immobilizzato)}</Td>
                       <Td className="text-right tabular-nums">{c.items_sold}</Td>
                       <Td className="text-right tabular-nums">{c.items_available}</Td>
                     </tr>
@@ -460,7 +460,7 @@ function CollectionSection({ data, cardsExpenses }: { data: CollectionRecap; car
                 <tr key={r.label} className="border-t border-ink/5">
                   <td className="py-1.5 font-semibold">{r.label}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.items}</td>
-                  <td className="py-1.5 text-right tabular-nums text-mint-deep">{fmtMoney(r.revenue)}</td>
+                  <td className="py-1.5 text-right tabular-nums text-mint-ink">{fmtMoney(r.revenue)}</td>
                   <td className="py-1.5 text-right tabular-nums text-ink-soft">{fmtMoney(r.cost)}</td>
                 </tr>
               ))}
@@ -520,8 +520,8 @@ function ConsignmentSection({ data }: { data: ConsignmentRecap }) {
                 <tr key={r.label} className="border-t border-ink/5">
                   <td className="py-1.5 font-semibold">{r.label}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.items}</td>
-                  <td className="py-1.5 text-right tabular-nums text-mint-deep">{fmtMoney(r.revenue)}</td>
-                  <td className={`py-1.5 text-right tabular-nums ${Number(r.cost) > 0 ? "text-pink-deep font-bold" : "text-ink-soft"}`}>
+                  <td className="py-1.5 text-right tabular-nums text-mint-ink">{fmtMoney(r.revenue)}</td>
+                  <td className={`py-1.5 text-right tabular-nums ${Number(r.cost) > 0 ? "text-pink-ink font-bold" : "text-ink-soft"}`}>
                     {fmtMoney(r.cost)}
                   </td>
                 </tr>
@@ -586,7 +586,7 @@ function CreationsSection({ data, creationsExpenses }: { data: CreationsRecap; c
                 <tr key={r.label} className="border-t border-ink/5">
                   <td className="py-1.5 font-semibold">{r.label}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.items}</td>
-                  <td className="py-1.5 text-right tabular-nums text-mint-deep">{fmtMoney(r.revenue)}</td>
+                  <td className="py-1.5 text-right tabular-nums text-mint-ink">{fmtMoney(r.revenue)}</td>
                   <td className="py-1.5 text-right tabular-nums text-ink-soft">{fmtMoney(r.cost)}</td>
                 </tr>
               ))}
@@ -795,7 +795,7 @@ function Kpi({ label, value, sub, color, accent }: { label: string; value: strin
     <div className="card p-3 relative overflow-hidden">
       <div className={`absolute -top-4 -right-4 w-20 h-20 rounded-full ${color} blur-2xl opacity-60`} />
       <span className="text-[10px] uppercase tracking-wider text-ink-soft relative block">{label}</span>
-      <span className={`display block tabular-nums relative ${accent ? "text-2xl text-pink-deep" : "text-xl text-ink"}`}>
+      <span className={`display block tabular-nums relative ${accent ? "text-2xl text-pink-ink" : "text-xl text-ink"}`}>
         {value}
       </span>
       {sub && <span className="text-[10px] text-ink-soft block relative mt-0.5">{sub}</span>}
@@ -804,7 +804,7 @@ function Kpi({ label, value, sub, color, accent }: { label: string; value: strin
 }
 
 function Mini({ label, value, highlight, bold }: { label: string; value: string; highlight: "mint" | "pink"; bold?: boolean }) {
-  const color = highlight === "mint" ? "text-mint-deep" : "text-pink-deep";
+  const color = highlight === "mint" ? "text-mint-ink" : "text-pink-ink";
   return (
     <div>
       <div className="text-[10px] uppercase tracking-wider text-ink-soft">{label}</div>

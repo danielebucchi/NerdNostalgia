@@ -28,7 +28,7 @@ export function CartNavLink({ variant = "desktop" }: Props) {
       >
         🛒
         {showBadge && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-pink-deep text-white text-[10px] font-bold flex items-center justify-center px-1">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-pink-ink text-white text-[10px] font-bold flex items-center justify-center px-1">
             {count}
           </span>
         )}
@@ -44,7 +44,7 @@ export function CartNavLink({ variant = "desktop" }: Props) {
       <span aria-hidden="true">🛒</span>
       <span>Carrello</span>
       {showBadge && (
-        <span className="min-w-[20px] h-[20px] rounded-full bg-pink-deep text-white text-[11px] font-bold flex items-center justify-center px-1.5">
+        <span className="min-w-[20px] h-[20px] rounded-full bg-pink-ink text-white text-[11px] font-bold flex items-center justify-center px-1.5">
           {count}
         </span>
       )}

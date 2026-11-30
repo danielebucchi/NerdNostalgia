@@ -141,7 +141,7 @@ export default function AdminImportVintedPage() {
       </button>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       {settings && (
@@ -250,14 +250,14 @@ export default function AdminImportVintedPage() {
                       {duration(l.started_at, l.finished_at)}
                     </td>
                     <td className="py-2 px-2 text-right tabular-nums">{l.items_fetched}</td>
-                    <td className="py-2 px-2 text-right tabular-nums text-mint-deep font-bold">
+                    <td className="py-2 px-2 text-right tabular-nums text-mint-ink font-bold">
                       {l.items_imported || "—"}
                     </td>
                     <td className="py-2 px-2 text-right tabular-nums">{l.items_updated || "—"}</td>
                     <td className="py-2 px-2 text-right tabular-nums text-ink-soft">
                       {l.items_skipped || "—"}
                     </td>
-                    <td className="py-2 px-2 text-right tabular-nums text-pink-deep">
+                    <td className="py-2 px-2 text-right tabular-nums text-pink-ink">
                       {l.items_archived || "—"}
                     </td>
                     <td className="py-2 px-2 text-xs">
@@ -265,7 +265,7 @@ export default function AdminImportVintedPage() {
                         <span className={
                           l.error_message.startsWith("Eliminati")
                             ? "text-ink-soft"
-                            : "text-pink-deep"
+                            : "text-pink-ink"
                         }>
                           {l.error_message.startsWith("Eliminati") ? "✓" : "⚠"} {l.error_message}
                         </span>

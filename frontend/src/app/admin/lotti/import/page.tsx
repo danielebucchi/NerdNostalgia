@@ -220,18 +220,18 @@ export default function AdminLotsImportPage() {
       </details>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold whitespace-pre-line">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold whitespace-pre-line">⚠ {error}</div>
       )}
 
       {createdLots.length > 0 && !busy && (
         <div className="card p-4 mb-4 bg-mint/30">
-          <p className="text-mint-deep font-semibold mb-2">
+          <p className="text-mint-ink font-semibold mb-2">
             ✓ Import completato — {createdLots.length} lotti creati
           </p>
           <ul className="text-xs space-y-1 mb-3">
             {createdLots.map((l) => (
               <li key={l.id}>
-                <Link href={`/admin/lotti/${l.id}`} className="text-lilac-deep underline">
+                <Link href={`/admin/lotti/${l.id}`} className="text-lilac-ink underline">
                   {l.label}
                 </Link>{" "}
                 <span className="text-ink-soft">— {l.itemsCount} item</span>
@@ -274,7 +274,7 @@ export default function AdminLotsImportPage() {
                 : `Anteprima: ${groups.length} lotti · ${totalItems} item`}
             </span>
             {unmatchedCats.length > 0 && (
-              <span className="text-[11px] text-pink-deep">
+              <span className="text-[11px] text-pink-ink">
                 ⚠ Categorie non trovate: {unmatchedCats.join(", ")}
               </span>
             )}
@@ -311,7 +311,7 @@ export default function AdminLotsImportPage() {
                               {it.category_id
                                 ? categories.find((c) => c.id === it.category_id)?.name ?? "—"
                                 : it.category_hint
-                                  ? <span className="text-pink-deep">? {it.category_hint}</span>
+                                  ? <span className="text-pink-ink">? {it.category_hint}</span>
                                   : "—"}
                             </td>
                             <td className="py-1 px-2 text-right tabular-nums">{it.cost ?? "—"}</td>

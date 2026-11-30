@@ -36,7 +36,7 @@ export default function AccediPage() {
       </p>
 
       <form onSubmit={handleSubmit} className="card p-6 space-y-4">
-        {error && <p className="text-pink-deep text-sm">⚠ {error}</p>}
+        {error && <p className="text-pink-ink text-sm">⚠ {error}</p>}
 
         <label className="block">
           <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
@@ -70,7 +70,7 @@ export default function AccediPage() {
         <p className="text-sm text-ink-soft -mt-1">
           <Link
             href="/password-dimenticata"
-            className="underline hover:text-pink-deep"
+            className="underline hover:text-pink-ink"
           >
             Ha dimenticato la password?
           </Link>

@@ -183,7 +183,7 @@ export default function NewLotPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       {step === 1 && (
@@ -270,7 +270,7 @@ function Stepper({ step }: { step: number }) {
           <div key={label} className="flex items-center gap-2">
             <span className={`w-7 h-7 rounded-full flex items-center justify-center font-bold ${
               active ? "bg-pink text-white"
-              : done ? "bg-mint text-mint-deep"
+              : done ? "bg-mint text-mint-ink"
               : "bg-ink/10 text-ink-soft"
             }`}>
               {done ? "✓" : n}
@@ -453,7 +453,7 @@ function Step2({
                 <button
                   type="button"
                   onClick={() => updateItem(it.tempId, { photos: [] })}
-                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-mint text-mint-deep"
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-mint text-mint-ink"
                   title={`${it.photos.length} foto pronte — click per svuotare`}
                 >
                   {it.photos.length}📸✕
@@ -572,7 +572,7 @@ function Step3({
 function Step4({ lot, itemIds }: { lot: Lot; itemIds: number[] }) {
   return (
     <div className="card p-6 text-center">
-      <p className="display text-2xl text-mint-deep mb-2">✨ Lotto creato!</p>
+      <p className="display text-2xl text-mint-ink mb-2">✨ Lotto creato!</p>
       <p className="text-ink-soft text-sm mb-4">
         Codice: <strong className="font-mono">{lot.code}</strong> · {itemIds.length} item creati
       </p>

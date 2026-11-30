@@ -31,7 +31,7 @@ function Stelle({
           onClick={() => onChange(n)}
           className={
             "text-3xl leading-none transition-transform hover:scale-110 " +
-            (n <= value ? "text-star-deep" : "text-ink/20")
+            (n <= value ? "text-star-strong" : "text-ink/20")
           }
         >
           ★
@@ -126,7 +126,7 @@ function RecensioneContent() {
   if (error && !info) {
     return (
       <div className="max-w-xl mx-auto text-center py-12">
-        <p className="text-pink-deep mb-6">⚠ {error}</p>
+        <p className="text-pink-ink mb-6">⚠ {error}</p>
         <Link href="/" className="btn btn-ghost">
           Torna al negozio
         </Link>
@@ -145,7 +145,7 @@ function RecensioneContent() {
       </p>
 
       <form onSubmit={handleSubmit} className="card p-6 space-y-5">
-        {error && <p className="text-pink-deep text-sm">⚠ {error}</p>}
+        {error && <p className="text-pink-ink text-sm">⚠ {error}</p>}
 
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-ink-soft block mb-2">

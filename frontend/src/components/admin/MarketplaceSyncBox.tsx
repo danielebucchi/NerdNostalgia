@@ -427,7 +427,7 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
         </select>
       </label>
 
-      {error && <p className="text-pink-deep text-sm font-semibold mb-3">⚠ {error}</p>}
+      {error && <p className="text-pink-ink text-sm font-semibold mb-3">⚠ {error}</p>}
 
       <div className="flex flex-wrap gap-2">
         <button
@@ -483,7 +483,7 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
             href={current.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-pink-deep underline"
+            className="text-pink-ink underline"
           >
             Apri il listing su {config.label} ↗
           </a>

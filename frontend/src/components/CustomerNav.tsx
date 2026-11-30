@@ -123,7 +123,7 @@ function MenuProfilo({
         {/* Il pallino dei preferiti deve restare visibile a menù chiuso,
             se no chiuderli dentro la tendina vuol dire nasconderli. */}
         {hydrated && count > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-pink-deep text-white text-[9px] font-bold inline-flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-pink-ink text-white text-[9px] font-bold inline-flex items-center justify-center">
             {count}
           </span>
         )}
@@ -139,7 +139,7 @@ function MenuProfilo({
           <Voce onClick={() => vai("/preferiti")}>
             ♥ Preferiti
             {hydrated && count > 0 && (
-              <span className="ml-auto inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-pink-deep text-white text-[10px] font-bold">
+              <span className="ml-auto inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-pink-ink text-white text-[10px] font-bold">
                 {count}
               </span>
             )}

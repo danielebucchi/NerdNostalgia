@@ -90,7 +90,7 @@ export default function ProfiloPage() {
         </button>
       </div>
 
-      {error && <p className="text-pink-deep text-sm mb-4">⚠ {error}</p>}
+      {error && <p className="text-pink-ink text-sm mb-4">⚠ {error}</p>}
 
       {orders === null && !error && <p className="text-ink-soft">Caricamento degli ordini in corso…</p>}
 
@@ -186,7 +186,7 @@ function OrderCard({ order: o }: { order: MyOrder }) {
         </div>
         <div className="flex items-center gap-3">
           <span className={`chip ${stato.chip} text-[11px]`}>{stato.label}</span>
-          <span className="display text-lg text-pink-deep">
+          <span className="display text-lg text-pink-ink">
             € {Number(o.grand_total).toFixed(2)}
           </span>
         </div>
@@ -219,7 +219,7 @@ function OrderCard({ order: o }: { order: MyOrder }) {
                 href={tracking}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-semibold text-pink-deep"
+                className="underline font-semibold text-pink-ink"
               >
                 segui il pacco ↗
               </a>
@@ -285,11 +285,11 @@ function ConsensoPromozionale() {
           )}
         </span>
       </label>
-      <p className="text-ink-soft/70 text-xs mt-2">
+      <p className="text-ink-soft text-xs mt-2">
         Le email relative ai Suoi ordini (conferma, spedizione, tracciamento) Le arrivano
         comunque.
       </p>
-      {errore && <p className="text-pink-deep text-sm mt-2">⚠ {errore}</p>}
+      {errore && <p className="text-pink-ink text-sm mt-2">⚠ {errore}</p>}
     </section>
   );
 }

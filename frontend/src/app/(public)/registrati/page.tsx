@@ -49,7 +49,7 @@ export default function RegistratiPage() {
       </p>
 
       <form onSubmit={handleSubmit} className="card p-6 space-y-4">
-        {error && <p className="text-pink-deep text-sm">⚠ {error}</p>}
+        {error && <p className="text-pink-ink text-sm">⚠ {error}</p>}
 
         <label className="block">
           <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">

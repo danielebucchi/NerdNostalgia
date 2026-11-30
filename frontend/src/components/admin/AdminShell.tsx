@@ -96,7 +96,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="md:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-ink/10">
         <div className="flex items-center justify-between px-4 py-3 gap-2">
           <Link href="/admin" className="display text-lg text-ink">
-            Nerd<span className="text-lilac-deep">.</span>Nostalgia
+            Nerd<span className="text-lilac-ink">.</span>Nostalgia
           </Link>
           <div className="flex items-center gap-1.5">
             {/* La PWA standalone non ha la barra del browser: refresh manuale */}
@@ -132,7 +132,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   className={
                     "flex items-center gap-3 px-3 py-2 rounded-2xl transition-all " +
                     (active
-                      ? "bg-gradient-to-br from-pink to-lilac-deep text-white shadow-soft"
+                      ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
                       : "text-ink-soft hover:text-ink hover:bg-white/70")
                   }
                 >
@@ -160,7 +160,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Sidebar desktop */}
       <aside className="hidden md:flex md:flex-col bg-white/60 backdrop-blur-xl border-r border-ink/8 p-6 sticky top-0 h-screen">
         <Link href="/" className="display text-xl text-ink block leading-tight mb-1">
-          Nerd<span className="text-lilac-deep">.</span>Nostalgia
+          Nerd<span className="text-lilac-ink">.</span>Nostalgia
         </Link>
         <p className="text-[10px] text-ink-soft uppercase tracking-[0.16em] mb-8">
           Admin panel
@@ -178,7 +178,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 className={
                   "flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-all duration-200 " +
                   (active
-                    ? "bg-gradient-to-br from-pink to-lilac-deep text-white shadow-soft"
+                    ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
                     : "text-ink-soft hover:text-ink hover:bg-white/70")
                 }
               >
@@ -217,7 +217,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             href={fab.href}
             aria-label={fab.label}
             title={fab.label}
-            className="md:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-pink to-lilac-deep text-white text-2xl flex items-center justify-center shadow-hover active:scale-95 transition-transform"
+            className="md:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-pink to-lilac-deep text-ink text-2xl flex items-center justify-center shadow-hover active:scale-95 transition-transform"
           >
             {fab.icon}
           </Link>
@@ -230,7 +230,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               if (fab.action === "quickadd") setQuickAddOpen(true);
               else window.dispatchEvent(new CustomEvent("nn:admin-fab"));
             }}
-            className="md:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-pink to-lilac-deep text-white text-2xl flex items-center justify-center shadow-hover active:scale-95 transition-transform"
+            className="md:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-pink to-lilac-deep text-ink text-2xl flex items-center justify-center shadow-hover active:scale-95 transition-transform"
           >
             {fab.icon}
           </button>
@@ -251,7 +251,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-bold ${
-                active ? "text-lilac-deep" : "text-ink-soft"
+                active ? "text-lilac-ink" : "text-ink-soft"
               }`}
             >
               <span className={`text-xl leading-none ${active ? "" : "grayscale opacity-70"}`}>
@@ -268,7 +268,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
           className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-bold ${
-            mobileNavOpen ? "text-lilac-deep" : "text-ink-soft"
+            mobileNavOpen ? "text-lilac-ink" : "text-ink-soft"
           }`}
           aria-expanded={mobileNavOpen}
         >

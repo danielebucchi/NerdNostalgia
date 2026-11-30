@@ -203,7 +203,7 @@ export function WantedForm({ initial, onSaved }: Props) {
         </select>
       </Field>
 
-      {error && <p className="text-pink-deep font-semibold">⚠ {error}</p>}
+      {error && <p className="text-pink-ink font-semibold">⚠ {error}</p>}
 
       <div className="flex gap-3 pt-2">
         <button type="submit" className="btn btn-primary" disabled={submitting}>

@@ -37,9 +37,9 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_COLOR: Record<string, string> = {
   DRAFT: "bg-ink/10 text-ink",
-  LINKED: "bg-lilac-soft text-lilac-deep",
-  LISTED: "bg-mint text-mint-deep",
-  RESERVED: "bg-pink-soft text-pink-deep",
+  LINKED: "bg-lilac-soft text-lilac-ink",
+  LISTED: "bg-mint text-mint-ink",
+  RESERVED: "bg-pink-soft text-pink-ink",
   SOLD: "bg-mint-deep text-white",
   ARCHIVED: "bg-ink/20 text-ink-soft",
 };
@@ -191,7 +191,7 @@ export default function AdminLottiListPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       {/* Ricerca globale articolo (cross-lotti) */}
@@ -381,9 +381,9 @@ function SearchRow({
 
   const STATUS_COLOR: Record<InventoryItemStatus, string> = {
     DRAFT: "bg-ink/10 text-ink",
-    LINKED: "bg-lilac-soft text-lilac-deep",
-    LISTED: "bg-mint text-mint-deep",
-    RESERVED: "bg-pink-soft text-pink-deep",
+    LINKED: "bg-lilac-soft text-lilac-ink",
+    LISTED: "bg-mint text-mint-ink",
+    RESERVED: "bg-pink-soft text-pink-ink",
     SOLD: "bg-mint-deep text-white",
     ARCHIVED: "bg-ink/20 text-ink-soft",
   };
@@ -401,7 +401,7 @@ function SearchRow({
       <td className="px-2 py-1.5">
         <Link
           href={`/admin/lotti/${item.lot_id}`}
-          className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-deep hover:underline"
+          className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-ink hover:underline"
         >
           {item.lot_code ?? `#${item.lot_id}`}
         </Link>
@@ -506,11 +506,11 @@ function LotCard({ lot }: { lot: Lot }) {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-deep">
+            <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-ink">
               {lot.code}
             </span>
             <span className={`text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider ${
-              lot.status === "OPEN" ? "bg-mint text-mint-deep"
+              lot.status === "OPEN" ? "bg-mint text-mint-ink"
               : lot.status === "CLOSED" ? "bg-ink/10 text-ink"
               : "bg-ink/20 text-ink-soft"
             }`}>
@@ -537,14 +537,14 @@ function LotCard({ lot }: { lot: Lot }) {
           <div>
             <div className="text-[10px] uppercase tracking-wider text-ink-soft">Profitto</div>
             <div className={`text-sm font-bold tabular-nums ${
-              profit > 0 ? "text-mint-deep" : profit < 0 ? "text-pink-deep" : "text-ink-soft"
+              profit > 0 ? "text-mint-ink" : profit < 0 ? "text-pink-ink" : "text-ink-soft"
             }`}>
               {fmtMoney(lot.profit_sum)}
             </div>
           </div>
           <div>
             <div className="text-[10px] uppercase tracking-wider text-ink-soft">Immob.</div>
-            <div className="text-sm font-semibold tabular-nums text-lilac-deep">{fmtMoney(lot.immobilizzato)}</div>
+            <div className="text-sm font-semibold tabular-nums text-lilac-ink">{fmtMoney(lot.immobilizzato)}</div>
           </div>
         </div>
       </div>
@@ -588,7 +588,7 @@ function TotalCard({ label, value, color, accent }: { label: string; value: stri
     <div className="card p-3 relative overflow-hidden">
       <div className={`absolute -top-4 -right-4 w-16 h-16 rounded-full ${color} blur-2xl opacity-60`} />
       <span className="text-[10px] uppercase tracking-wider text-ink-soft relative block">{label}</span>
-      <span className={`display mt-0.5 block tabular-nums relative ${accent ? "text-xl text-pink-deep" : "text-lg text-ink"}`}>
+      <span className={`display mt-0.5 block tabular-nums relative ${accent ? "text-xl text-pink-ink" : "text-lg text-ink"}`}>
         {value}
       </span>
     </div>

@@ -34,8 +34,8 @@ export function WishlistButton({ articleId, variant = "icon", className = "" }: 
         className={
           "inline-flex items-center justify-center w-9 h-9 rounded-full backdrop-blur transition-all " +
           (isSaved
-            ? "bg-pink-deep text-white shadow-soft ring-1 ring-pink-deep"
-            : "bg-white/85 text-ink-soft ring-1 ring-ink/10 hover:bg-white hover:text-pink-deep") +
+            ? "bg-pink-ink text-white shadow-soft ring-1 ring-pink-deep"
+            : "bg-white/85 text-ink-soft ring-1 ring-ink/10 hover:bg-white hover:text-pink-ink") +
           " " +
           className
         }

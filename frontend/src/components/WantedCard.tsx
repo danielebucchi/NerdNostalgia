@@ -64,7 +64,7 @@ export function WantedCard({ item }: { item: WantedItem }) {
           {maxPrice ? (
             <>
               <span className="text-xs uppercase tracking-wider text-ink-soft block">Offro fino a</span>
-              <span className="display text-xl text-pink-deep">{maxPrice}</span>
+              <span className="display text-xl text-pink-ink">{maxPrice}</span>
             </>
           ) : (
             <span className="chip chip-lilac text-[0.65rem]">da concordare</span>

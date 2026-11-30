@@ -122,7 +122,7 @@ function CartContent() {
       {!hydrated || loading ? (
         <p className="text-ink-soft">Caricamento…</p>
       ) : error ? (
-        <p className="text-pink-deep">⚠ {error}</p>
+        <p className="text-pink-ink">⚠ {error}</p>
       ) : articles.length === 0 ? (
         <div className="card p-8 text-center">
           <p className="text-ink-soft mb-4">
@@ -164,7 +164,7 @@ function CartContent() {
                   <div className="flex-1 min-w-0">
                     <Link
                       href={`/articles/${a.id}`}
-                      className="text-ink font-semibold hover:text-pink-deep transition-colors line-clamp-2"
+                      className="text-ink font-semibold hover:text-pink-ink transition-colors line-clamp-2"
                     >
                       {a.title}
                     </Link>
@@ -176,7 +176,7 @@ function CartContent() {
                     type="button"
                     onClick={() => remove(a.id)}
                     aria-label="Rimuovi dal carrello"
-                    className="flex-shrink-0 w-9 h-9 rounded-full bg-ink/10 hover:bg-pink-deep hover:text-white text-ink flex items-center justify-center font-bold transition-colors"
+                    className="flex-shrink-0 w-9 h-9 rounded-full bg-ink/10 hover:bg-pink-ink hover:text-white text-ink flex items-center justify-center font-bold transition-colors"
                   >
                     ✕
                   </button>
@@ -217,7 +217,7 @@ function CartContent() {
                   </dt>
                   <dd className="tabular-nums">
                     {shippingTotal === 0 ? (
-                      <strong className="text-mint-deep">GRATIS</strong>
+                      <strong className="text-mint-ink">GRATIS</strong>
                     ) : (
                       `€ ${shippingTotal.toFixed(2)}`
                     )}
@@ -228,7 +228,7 @@ function CartContent() {
                     Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
                   </p>
                 )}
-                <div className="flex justify-between font-bold text-lg text-pink-deep pt-2 border-t border-ink/10">
+                <div className="flex justify-between font-bold text-lg text-pink-ink pt-2 border-t border-ink/10">
                   <dt>Totale</dt>
                   <dd className="tabular-nums">
                     € {grandTotal.toFixed(2)} {currency}
@@ -242,7 +242,7 @@ function CartContent() {
               {missingForFree > 0 ? (
                 <div className="mt-4 rounded-xl bg-mint-soft/50 ring-1 ring-mint-deep/30 px-3 py-2.5 text-sm leading-snug">
                   🚚 Aggiungi{" "}
-                  <strong className="text-mint-deep">
+                  <strong className="text-mint-ink">
                     € {missingForFree.toFixed(2)}
                   </strong>{" "}
                   e la spedizione diventa <strong>gratuita</strong> (da €{" "}
@@ -250,7 +250,7 @@ function CartContent() {
                 </div>
               ) : (
                 <div className="mt-4 rounded-xl bg-mint-deep/15 ring-1 ring-mint-deep/40 px-3 py-2.5 text-sm leading-snug">
-                  🎉 <strong className="text-mint-deep">Spedizione gratuita</strong>{" "}
+                  🎉 <strong className="text-mint-ink">Spedizione gratuita</strong>{" "}
                   — ha superato i € {FREE_SHIPPING_FROM.toFixed(2)}.
                 </div>
               )}

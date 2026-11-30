@@ -40,9 +40,9 @@ const STATUS_LABEL: Record<InventoryItemStatus, string> = {
 
 const STATUS_COLOR: Record<InventoryItemStatus, string> = {
   DRAFT: "bg-ink/10 text-ink",
-  LINKED: "bg-lilac-soft text-lilac-deep",
-  LISTED: "bg-mint text-mint-deep",
-  RESERVED: "bg-pink-soft text-pink-deep",
+  LINKED: "bg-lilac-soft text-lilac-ink",
+  LISTED: "bg-mint text-mint-ink",
+  RESERVED: "bg-pink-soft text-pink-ink",
   SOLD: "bg-mint-deep text-white",
   ARCHIVED: "bg-ink/20 text-ink-soft",
 };
@@ -380,7 +380,7 @@ export default function AdminLotDetailPage() {
   if (!lot) {
     return (
       <AdminShell>
-        <p className="text-pink-deep">Lotto non trovato.</p>
+        <p className="text-pink-ink">Lotto non trovato.</p>
         <Link href="/admin/lotti" className="btn btn-ghost text-sm mt-3">← Torna alla lista</Link>
       </AdminShell>
     );
@@ -395,11 +395,11 @@ export default function AdminLotDetailPage() {
       <div className="flex items-start justify-between mb-4 gap-3 flex-wrap">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-sm px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-deep">
+            <span className="font-mono text-sm px-2 py-0.5 rounded-full bg-lilac-soft text-lilac-ink">
               {lot.code}
             </span>
             <span className={`text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider ${
-              lot.status === "OPEN" ? "bg-mint text-mint-deep"
+              lot.status === "OPEN" ? "bg-mint text-mint-ink"
               : lot.status === "CLOSED" ? "bg-ink/10 text-ink"
               : "bg-ink/20 text-ink-soft"
             }`}>
@@ -431,7 +431,7 @@ export default function AdminLotDetailPage() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-4 text-pink-deep font-semibold">⚠ {error}</div>
+        <div className="card p-4 mb-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
       <LotMetaEditor lot={lot} busy={busy} platformNames={platformNames} onSave={saveLotMeta} />
@@ -483,7 +483,7 @@ export default function AdminLotDetailPage() {
 
       {selected.size > 0 && (
         <div className="card p-3 mb-3 bg-lilac-soft/40 flex items-center justify-between flex-wrap gap-2">
-          <span className="text-sm font-semibold text-lilac-deep">
+          <span className="text-sm font-semibold text-lilac-ink">
             {selected.size} item selezionati
           </span>
           <div className="flex gap-2 flex-wrap">
@@ -518,7 +518,7 @@ export default function AdminLotDetailPage() {
               className={
                 "px-3 py-1.5 rounded-full text-xs font-semibold transition-all " +
                 (workFilter === c.key
-                  ? "bg-gradient-to-br from-pink to-lilac-deep text-white shadow-soft"
+                  ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
                   : "bg-white/70 text-ink ring-1 ring-ink/10 hover:bg-white")
               }
             >
@@ -637,7 +637,7 @@ export default function AdminLotDetailPage() {
                 <span className={`chip text-[10px] flex-shrink-0 ${STATUS_COLOR[it.status]}`}>
                   {STATUS_LABEL[it.status]}
                 </span>
-                <span className="display text-base text-pink-deep w-16 text-right flex-shrink-0">
+                <span className="display text-base text-pink-ink w-16 text-right flex-shrink-0">
                   {it.list_price ? `€${Number(it.list_price).toFixed(0)}` : "—"}
                 </span>
               </div>
@@ -912,7 +912,7 @@ function ItemEditDialog({
                   {" · "}
                   <Link
                     href={`/admin/articles/${item.article_id}`}
-                    className="text-lilac-deep underline"
+                    className="text-lilac-ink underline"
                   >
                     Article #{item.article_id} ↗
                   </Link>
@@ -1044,7 +1044,7 @@ function ItemEditDialog({
           </div>
 
           {error && (
-            <p className="text-pink-deep text-sm font-semibold">⚠ {error}</p>
+            <p className="text-pink-ink text-sm font-semibold">⚠ {error}</p>
           )}
 
           {/* Sticky: nei form lunghi da mobile il Salva resta sempre a
@@ -1266,7 +1266,7 @@ function BulkImportItemsDialog({
           </span>
           {unmatchedCats.length > 0 && (
             <span
-              className="text-[11px] text-pink-deep"
+              className="text-[11px] text-pink-ink"
               title="Le categorie non trovate vengono importate con categoria vuota"
             >
               ⚠ Categorie non trovate: {unmatchedCats.join(", ")}
@@ -1296,7 +1296,7 @@ function BulkImportItemsDialog({
                       {r.category_id
                         ? categories.find((c) => c.id === r.category_id)?.name ?? "—"
                         : r.category_hint
-                          ? <span className="text-pink-deep">? {r.category_hint}</span>
+                          ? <span className="text-pink-ink">? {r.category_hint}</span>
                           : "—"}
                     </td>
                     <td className="py-1 px-2 text-right tabular-nums">{r.cost ?? "—"}</td>
@@ -1317,7 +1317,7 @@ function BulkImportItemsDialog({
         )}
 
         {error && (
-          <p className="mt-3 text-sm text-pink-deep font-semibold whitespace-pre-line">⚠ {error}</p>
+          <p className="mt-3 text-sm text-pink-ink font-semibold whitespace-pre-line">⚠ {error}</p>
         )}
         {progress && !error && (
           <p className="mt-3 text-sm text-ink-soft">
@@ -1659,9 +1659,9 @@ function Row({
       <Td className="text-right tabular-nums">
         <span className={
           Number(item.profit ?? 0) > 0
-            ? "text-mint-deep font-bold"
+            ? "text-mint-ink font-bold"
             : Number(item.profit ?? 0) < 0
-              ? "text-pink-deep font-bold"
+              ? "text-pink-ink font-bold"
               : "text-ink-soft"
         }>
           {item.sold_date ? fmtMoney(item.profit) : "—"}
@@ -1677,7 +1677,7 @@ function Row({
             #{item.article_id} ↗
           </Link>
         ) : (
-          <span className="text-ink-soft/60 text-[10px]">—</span>
+          <span className="text-ink-soft text-[10px]">—</span>
         )}
       </Td>
       <Td>
@@ -1746,7 +1746,7 @@ function TotalCard({ label, value, color, accent }: { label: string; value: stri
     <div className="card p-3 relative overflow-hidden">
       <div className={`absolute -top-4 -right-4 w-16 h-16 rounded-full ${color} blur-2xl opacity-60`} />
       <span className="text-[10px] uppercase tracking-wider text-ink-soft relative block">{label}</span>
-      <span className={`display mt-0.5 block tabular-nums relative ${accent ? "text-xl text-pink-deep" : "text-lg text-ink"}`}>
+      <span className={`display mt-0.5 block tabular-nums relative ${accent ? "text-xl text-pink-ink" : "text-lg text-ink"}`}>
         {value}
       </span>
     </div>

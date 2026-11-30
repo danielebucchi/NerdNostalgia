@@ -101,12 +101,12 @@ export function NewsletterSignup() {
               />
               <span>
                 {CONSENSI.newsletter.testo}{" "}
-                <Link href="/privacy" className="underline hover:text-lilac-deep">
+                <Link href="/privacy" className="underline hover:text-lilac-ink">
                   Informativa privacy
                 </Link>
               </span>
             </label>
-            {errore && <p className="text-pink-deep text-sm font-semibold">⚠ {errore}</p>}
+            {errore && <p className="text-pink-ink text-sm font-semibold">⚠ {errore}</p>}
           </form>
         )}
       </div>

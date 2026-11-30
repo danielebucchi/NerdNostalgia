@@ -103,7 +103,7 @@ export function ArticleCard({ article }: { article: Article }) {
 
         {/* Linea + prezzo principale: stessa Y in tutte le card */}
         <div className="pt-2 sm:pt-3 border-t-2 border-dashed border-ink/15 flex items-end justify-between">
-          <span className="display text-lg sm:text-2xl text-pink-deep leading-none">
+          <span className="display text-lg sm:text-2xl text-pink-ink leading-none">
             {formatPrice(article)}
           </span>
           <span className="text-lg sm:text-2xl text-ink-soft leading-none" aria-hidden="true">

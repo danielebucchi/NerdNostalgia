@@ -255,7 +255,7 @@ export function CatalogSection({ initial }: Props) {
         onSort={setSort}
       />
 
-      {error && <p className="text-pink-deep text-sm mb-4">⚠ {error}</p>}
+      {error && <p className="text-pink-ink text-sm mb-4">⚠ {error}</p>}
 
       {items.length === 0 && !loading ? (
         <div className="card p-10 text-center">
@@ -503,7 +503,7 @@ function Filters({
                 className={
                   "inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold transition-all " +
                   (sort === k
-                    ? "bg-gradient-to-br from-pink to-lilac-deep text-white shadow-soft"
+                    ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
                     : "bg-white/70 text-ink ring-1 ring-ink/10 hover:bg-white hover:ring-ink/20")
                 }
               >
@@ -728,7 +728,7 @@ function FilterPill({
       className={
         "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all " +
         (active
-          ? "bg-gradient-to-br from-pink to-lilac-deep text-white shadow-soft"
+          ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
           : disabled
             ? "bg-white/40 text-ink-soft ring-1 ring-ink/5 cursor-not-allowed opacity-50"
             : "bg-white/70 text-ink ring-1 ring-ink/10 hover:bg-white hover:ring-ink/20")
