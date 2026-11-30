@@ -480,6 +480,9 @@ al momento della spedizione, con il relativo codice di tracciamento.
 
 Per qualsiasi necessità può rispondere direttamente a questo messaggio.
 
+Condizioni di vendita: {_site_url()}/condizioni-di-vendita
+Diritto di recesso (14 giorni dalla consegna) e modulo: {_site_url()}/resi
+
 Nota: qualora questa comunicazione fosse stata recapitata fra la posta
 indesiderata, La invitiamo a contrassegnare il mittente come attendibile,
 affinché anche l'avviso di spedizione Le venga consegnato regolarmente.
@@ -521,6 +524,11 @@ Nerd Nostalgia
   <p style="margin-top:20px;">
     Per qualsiasi necessita' puo' <strong>rispondere direttamente a questo
     messaggio</strong>.
+  </p>
+  <p style="font-size:0.9em;">
+    Le <a href="{_site_url()}/condizioni-di-vendita">condizioni di vendita</a> applicate al Suo ordine e il
+    <a href="{_site_url()}/resi">diritto di recesso</a> (14 giorni dalla consegna, con il modulo) sono sempre
+    consultabili sul sito.
   </p>
   <p style="background:#fff4a8; border-radius:8px; padding:10px 14px; font-size:0.9em;">
     📬 <strong>Questo messaggio e&apos; finito fra la posta indesiderata?</strong>

@@ -20,11 +20,11 @@
 export const FREE_SHIPPING_FROM = 250;
 export const INSURED_BY_DEFAULT_FROM = 50;
 export const INSURANCE_FEE = 5.9;
-const BASE_SHIPPING = 6.21;
-const PERCENT_BAND_FROM = 25;
-const PERCENT_RATE = 0.04;
-const PERCENT_MIN = 1;
-const PERCENT_MAX = 6.21;
+export const BASE_SHIPPING = 6.21;
+export const PERCENT_BAND_FROM = 25;
+export const PERCENT_RATE = 0.04;
+export const PERCENT_MIN = 1;
+export const PERCENT_MAX = 6.21;
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;

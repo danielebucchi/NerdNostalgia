@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { NUOVO, SavedAddresses } from "@/components/SavedAddresses";
@@ -866,6 +867,17 @@ export function PurchaseDialog({
             <strong>controlli fra la posta indesiderata</strong>. Il pagamento si apre nella
             finestra sicura di {stripeEnabled ? "Stripe o PayPal" : "PayPal"}: i
             dati della carta non passano mai da questo sito.
+          </p>
+          <p className="text-xs text-ink-soft text-center">
+            Pagando conclude l&apos;acquisto secondo le{" "}
+            <Link href="/condizioni-di-vendita" target="_blank" className="text-ink font-semibold underline underline-offset-2">
+              condizioni di vendita
+            </Link>
+            . Ha 14 giorni dalla consegna per il{" "}
+            <Link href="/resi" target="_blank" className="text-ink font-semibold underline underline-offset-2">
+              recesso
+            </Link>
+            .
           </p>
           <NotaPrivacy
             className="text-center"

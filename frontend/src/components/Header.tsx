@@ -170,6 +170,10 @@ export async function Footer() {
           <Link href="/valuta-carte" className="hover:text-lilac-deep hover:underline">
             Valuta le tue carte
           </Link>
+          <Link href="/condizioni-di-vendita" className="hover:text-lilac-deep hover:underline">
+            Condizioni di vendita
+          </Link>
+          <span aria-hidden="true" className="opacity-40">·</span>
           <Link href="/resi" className="hover:text-lilac-deep hover:underline">
             Resi e recesso
           </Link>
