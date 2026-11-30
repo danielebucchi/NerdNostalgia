@@ -174,6 +174,7 @@ export default function PrivacyPage() {
             ["Recensioni", "finché restano pubblicate, o fino a Sua richiesta di rimozione"],
             ["Registri tecnici del server", "a rotazione, non oltre 30 giorni"],
             ["Backup del database", "30 giorni"],
+            ["Registro dei consensi (scelte su newsletter e avvisi, dichiarazioni di età)", "5 anni, per dimostrare di aver rispettato le Sue scelte"],
             ["Dati nel Suo browser", "finché non li cancella dalle impostazioni del browser"],
           ]}
         />
@@ -227,9 +228,16 @@ export default function PrivacyPage() {
           <li>la revoca di un consenso dato, con la stessa facilità con cui l&apos;ha dato (art. 7.3).</li>
         </ul>
         <p>
-          Il profilo cliente può eliminarlo da solo, dal Suo{" "}
-          <Link href="/profilo" className="text-ink font-semibold underline">profilo</Link>. Per tutto il
-          resto scriva a <Email /> o alla PEC {AZIENDA.pec}. Rispondiamo entro un mese dalla richiesta
+          <strong>Cancellazione dal sito, senza scriverci:</strong> il profilo cliente può eliminarlo dal Suo{" "}
+          <Link href="/profilo" className="text-ink font-semibold underline">profilo</Link>; tutti gli altri
+          dati legati alla Sua email (iscrizioni, messaggi, recensioni, anche se ha comprato come ospite) dalla
+          pagina{" "}
+          <Link href="/cancella-i-miei-dati" className="text-ink font-semibold underline">Cancella i miei dati</Link>,
+          confermando dal link che Le inviamo. La cancellazione è immediata; restano solo gli ordini, per
+          l&apos;obbligo fiscale, e il registro dei consensi. Le copie nei backup spariscono entro 30 giorni.
+        </p>
+        <p>
+          Per tutto il resto scriva a <Email /> o alla PEC {AZIENDA.pec}. Rispondiamo entro un mese dalla richiesta
           (prorogabile di altri due mesi nei casi complessi, avvisandoLa), senza costi.
         </p>
       </Section>

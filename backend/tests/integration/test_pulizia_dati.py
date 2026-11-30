@@ -34,7 +34,7 @@ def test_expired_data_goes_the_rest_stays(db_session):
     esito = pulizia.esegui(db_session)
 
     assert esito == {"newsletter_non_confermate": 1, "token_password_scaduti": 1, "messaggi": 1,
-                     "ordini_anonimizzati": 1}
+                     "ordini_anonimizzati": 1, "richieste_cancellazione_scadute": 0, "registro_consensi": 0}
     assert {n.email for n in db_session.query(NewsletterSubscriber)} == {"nuova@x.it", "confermata@x.it"}
     assert [i.message for i in db_session.query(Inquiry)] == ["recente"]
     db_session.refresh(vecchio)

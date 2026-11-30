@@ -17,6 +17,7 @@ from .category_alert import CategoryAlert
 from .consignment_sale import ConsignmentSale
 from .expense import Expense
 from .consent_record import ConsentRecord
+from .erasure_request import ErasureRequest
 from .inquiries import Inquiry, InquiryStatus
 from .inventory import InventoryItem, InventoryItemStatus
 from .lot import Lot, LotStatus
@@ -61,6 +62,7 @@ __all__ = [
     "ConsignmentSale",
     "Expense",
     "ConsentRecord",
+    "ErasureRequest",
     "Inquiry",
     "InquiryStatus",
     "InventoryItem",

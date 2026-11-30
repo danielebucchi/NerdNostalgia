@@ -48,6 +48,7 @@ from api.users import router as users_router
 from api.vinted import router as vinted_router
 from api.vinted_pro import router as vinted_pro_router
 from api.wanted import router as wanted_router
+from api.privacy import router as privacy_router
 from utils.scheduler import start_scheduler, stop_scheduler
 from utils.session import get_db
 from utils.storage import UPLOADS_DIR, ensure_dirs
@@ -118,6 +119,7 @@ app.include_router(feeds_router)
 app.include_router(newsletter_router)
 app.include_router(social_router)
 app.include_router(price_guide_router)
+app.include_router(privacy_router)
 
 
 # Static files (uploaded images)

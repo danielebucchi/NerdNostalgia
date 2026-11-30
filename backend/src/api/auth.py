@@ -493,35 +493,9 @@ def delete_me(
             detail="Gli account amministratore non si cancellano da qui.",
         )
 
-    from models.db import CategoryAlert, Review
-
-    email = current_user.email
-    uid = current_user.id
-
-    recensioni = (
-        db.query(Review)
-        .filter(Review.user_id == uid)
-        .delete(synchronize_session=False)
-    )
-    avvisi = (
-        db.query(CategoryAlert)
-        .filter(CategoryAlert.email == email)
-        .delete(synchronize_session=False)
-    )
-
-    if current_user.marketing_consent:
-        from utils import consensi
-        consensi.registra(db, email=email, finalita=consensi.NEWSLETTER, concesso=False,
-                          fonte="eliminazione_account", testo="Profilo eliminato dal cliente")
-    # Gli indirizzi se ne vanno col vincolo CASCADE, gli ordini restano
-    # staccandosi dal profilo (user_id -> NULL).
-    db.delete(current_user)
-    db.commit()
-
-    LOGGER.info(
-        "Account %s cancellato su richiesta: %s recensioni, %s avvisi",
-        uid, recensioni, avvisi,
-    )
+    from utils import cancellazione
+    esito = cancellazione.cancella(db, current_user.email, current_user)
+    LOGGER.info("Account cancellato su richiesta: %s", esito)
     return MessageResponse(
         detail="Account cancellato. I dati degli ordini restano conservati "
                "per gli obblighi fiscali di legge.",

@@ -192,6 +192,10 @@ export async function Footer() {
           </Link>
           <span aria-hidden="true" className="opacity-40">·</span>
           <PreferenzeCookie className="hover:text-lilac-ink hover:underline" />
+          <span aria-hidden="true" className="opacity-40">·</span>
+          <Link href="/cancella-i-miei-dati" className="hover:text-lilac-ink hover:underline">
+            Cancella i miei dati
+          </Link>
         </nav>
         <div>
           © {new Date().getFullYear()} NerdNostalgia · made with{" "}

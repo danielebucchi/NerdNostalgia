@@ -8,7 +8,9 @@ cambiato anche li'.
 - token di recupero password scaduti: subito;
 - messaggi del form di contatto: 24 mesi dall'ultimo aggiornamento;
 - ordini: dopo 10 anni (art. 2220 c.c.) restano solo i numeri, senza nome,
-  contatti e indirizzo.
+  contatti e indirizzo;
+- richieste di cancellazione dei dati non confermate: alla scadenza (24 ore);
+- registro dei consensi: 5 anni dopo la voce.
 """
 import logging
 from datetime import datetime, timedelta, timezone
@@ -17,13 +19,14 @@ from typing import Dict
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from models.db import Inquiry, NewsletterSubscriber, Order, User
+from models.db import ConsentRecord, ErasureRequest, Inquiry, NewsletterSubscriber, Order, User
 
 LOGGER = logging.getLogger("pulizia")
 
 NEWSLETTER_NON_CONFERMATA = timedelta(days=7)
 MESSAGGI = timedelta(days=730)
 ORDINI = timedelta(days=3653)
+REGISTRO_CONSENSI = timedelta(days=1826)
 
 
 def _ora() -> datetime:
@@ -58,6 +61,12 @@ def esegui(db: Session) -> Dict[str, int]:
                  Order.ship_province: None, Order.notes: None, Order.admin_notes: None,
                  Order.tracking_code: None, Order.tracking_url: None},
                 synchronize_session=False))
+
+    esito["richieste_cancellazione_scadute"] = (
+        db.query(ErasureRequest).filter(ErasureRequest.expires_at < adesso).delete(synchronize_session=False))
+    esito["registro_consensi"] = (
+        db.query(ConsentRecord).filter(ConsentRecord.created_at < adesso - REGISTRO_CONSENSI)
+        .delete(synchronize_session=False))
 
     db.commit()
     if any(esito.values()):
