@@ -21,14 +21,7 @@ import {
   getInpostConfig,
   type AddressSuggestion,
 } from "@/lib/api";
-import {
-  baseShippingFor,
-  defaultInsured,
-  INSURANCE_FEE,
-  insuranceFeeFor,
-  insuranceIsIncluded,
-  setPendingOrder,
-} from "@/lib/cart";
+import { insuranceFeeFor, setPendingOrder, shippingFor } from "@/lib/cart";
 import { useCustomer } from "@/lib/customer-auth";
 import { useSettings } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
@@ -39,13 +32,8 @@ interface Props {
   onClose: () => void;
   /** Articoli in checkout (1 per articolo singolo, N per carrello). */
   articles: Article[];
-  /** Spedizione calcolata dal chiamante. Serve solo come valore iniziale:
-   *  dentro al dialog viene ricalcolata in tempo reale, perche' qui si
-   *  sceglie se assicurare. */
+  /** Spedizione calcolata dal chiamante (nel dialog si ricalcola uguale). */
   shippingTotal: number;
-  /** Scelta sull'assicurazione gia' fatta nel carrello. Omessa (acquisto da
-   *  scheda articolo) = default della fascia. */
-  initialInsured?: boolean;
 }
 
 interface FormState {
@@ -81,7 +69,6 @@ export function PurchaseDialog({
   onClose,
   articles,
   shippingTotal,
-  initialInsured,
 }: Props) {
   const [state, setState] = useState<FormState>(empty);
   const [submitting, setSubmitting] = useState(false);
@@ -101,8 +88,6 @@ export function PurchaseDialog({
   // Coordinate dell'indirizzo cercato, per centrare la mappa
   const [center, setCenter] = useState<{ lat: number; lon: number } | null>(null);
   const [lockerUnavailable, setLockerUnavailable] = useState(false);
-  // Assicurazione: parte dal default della fascia, poi decide il compratore
-  const [insured, setInsured] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   // null = non lo sappiamo ancora (config in arrivo dal backend)
   const [paypalAvailable, setPaypalAvailable] = useState<boolean | null>(null);
@@ -125,15 +110,9 @@ export function PurchaseDialog({
     (acc, a) => acc + Number(a.price || 0),
     0,
   );
-  // Ricalcolo in tempo reale: la casella assicurazione cambia subito il
-  // totale, senza aspettare il server.
-  const insuranceIncluded = freeShippingAll || insuranceIsIncluded(subtotal);
-  const effectiveInsured = insuranceIncluded || insured;
-  const baseShipping = freeShippingAll ? 0 : baseShippingFor(subtotal);
-  const insuranceCost = freeShippingAll
-    ? 0
-    : insuranceFeeFor(subtotal, effectiveInsured);
-  const effectiveShipping = baseShipping + insuranceCost;
+  // Dai 50 € l'assicurazione fa parte della spedizione: nessuna scelta.
+  const effectiveShipping = shippingFor(subtotal, freeShippingAll);
+  const insuranceCost = freeShippingAll ? 0 : insuranceFeeFor(subtotal);
   const grandTotal = subtotal + effectiveShipping;
   const currency = articles[0]?.currency || "EUR";
   // Con un indirizzo della rubrica selezionato i campi non servono: e' gia'
@@ -148,10 +127,6 @@ export function PurchaseDialog({
       setPoint(null);
       setCenter(null);
       setManualAddress(false);
-    } else {
-      // All'apertura: la scelta gia' fatta nel carrello, o il default della
-      // fascia se si compra direttamente dalla scheda articolo.
-      setInsured(initialInsured ?? defaultInsured(subtotal));
     }
   }, [open]);
 
@@ -322,7 +297,6 @@ export function PurchaseDialog({
         : state.ship_province.trim() || undefined,
       ship_country: point ? "Italia" : state.ship_country.trim() || "Italia",
       notes: state.notes.trim() || undefined,
-      insured: effectiveInsured,
       website: state.website,
       items: articles.map((a) => ({ article_id: a.id, quantity: 1 })),
     });
@@ -445,24 +419,17 @@ export function PurchaseDialog({
             <div className="flex justify-between">
               <span className="text-ink-soft">Spedizione</span>
               <span className="tabular-nums">
-                {baseShipping === 0 ? (
+                {effectiveShipping === 0 ? (
                   <strong className="text-mint-deep">GRATIS</strong>
                 ) : (
-                  `€ ${baseShipping.toFixed(2)}`
+                  `€ ${effectiveShipping.toFixed(2)}`
                 )}
               </span>
             </div>
-            {effectiveInsured && (
-              <div className="flex justify-between">
-                <span className="text-ink-soft">🛡 Assicurazione</span>
-                <span className="tabular-nums">
-                  {insuranceCost === 0 ? (
-                    <strong className="text-mint-deep">INCLUSA</strong>
-                  ) : (
-                    `€ ${insuranceCost.toFixed(2)}`
-                  )}
-                </span>
-              </div>
+            {insuranceCost > 0 && (
+              <p className="text-xs text-ink-soft">
+                Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
+              </p>
             )}
             <div className="flex justify-between font-bold text-base text-pink-deep pt-1 border-t border-ink/10">
               <span>Totale</span>
@@ -471,52 +438,6 @@ export function PurchaseDialog({
               </span>
             </div>
           </div>
-        </div>
-
-        {/* Assicurazione: il totale qui sopra si aggiorna all'istante. Sopra
-            la soglia di spedizione gratuita e' inclusa e non si toglie. */}
-        <div
-          className={
-            "rounded-xl p-3 mb-5 transition-colors " +
-            (effectiveInsured
-              ? "bg-mint-soft/60 ring-1 ring-mint-deep/40"
-              : "bg-ink/4 ring-1 ring-ink/10")
-          }
-        >
-          <label
-            className={
-              "flex items-start gap-3 " +
-              (insuranceIncluded ? "cursor-default" : "cursor-pointer")
-            }
-          >
-            <input
-              type="checkbox"
-              checked={effectiveInsured}
-              disabled={insuranceIncluded}
-              onChange={(e) => setInsured(e.target.checked)}
-              className="mt-0.5 w-5 h-5 flex-shrink-0 accent-mint-deep cursor-pointer disabled:cursor-default"
-            />
-            <span className="flex-1">
-              <span className="block text-sm font-bold text-ink">
-                🛡 Assicura la spedizione
-                {insuranceIncluded ? (
-                  <span className="text-mint-deep"> — inclusa</span>
-                ) : (
-                  <span className="text-ink-soft font-normal">
-                    {" "}
-                    (+ € {INSURANCE_FEE.toFixed(2)})
-                  </span>
-                )}
-              </span>
-              <span className="block text-xs text-ink-soft mt-1 leading-snug">
-                {insuranceIncluded
-                  ? "Su questo ordine è compresa: un pacco di questo valore non viaggia scoperto."
-                  : effectiveInsured
-                    ? "Se il pacco si perde o arriva danneggiato, Le rimborsiamo il valore degli articoli. Senza assicurazione il corriere risponde solo di 1 € al kg."
-                    : "Senza assicurazione, in caso di smarrimento il corriere rimborsa solo 1 € al kg (per legge). Spuntala per essere coperto sul valore reale."}
-              </span>
-            </span>
-          </label>
         </div>
 
         <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">

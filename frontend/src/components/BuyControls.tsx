@@ -24,9 +24,9 @@ export function BuyControls({ article }: Props) {
   const { has, toggle } = useCart();
   const { paymentsEnabled, contactWhatsapp, freeShippingAll } = useSettings();
   // Spedizione a scaglioni sul prezzo: comprando questo pezzo da solo e'
-  // questa, ma nel carrello cambia col totale (e sopra i 200 € sparisce).
+  // questa, ma nel carrello cambia col totale (e dai 250 € sparisce).
   const price = Number(article.price || 0);
-  const ship = shippingFor(price, undefined, freeShippingAll);
+  const ship = shippingFor(price, freeShippingAll);
   const grandTotal = price + ship;
   const inCart = has(article.id);
 

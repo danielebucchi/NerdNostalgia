@@ -8,6 +8,7 @@ import {
   BASE_SHIPPING,
   FREE_SHIPPING_FROM,
   INSURANCE_FEE,
+  INSURED_FROM,
   PERCENT_BAND_FROM,
   PERCENT_MAX,
   PERCENT_MIN,
@@ -131,13 +132,17 @@ export default function CondizioniPage() {
                 {Math.round(PERCENT_RATE * 100)}% del valore degli articoli (minimo {eur(PERCENT_MIN)}, massimo{" "}
                 {eur(PERCENT_MAX)});
               </li>
-              <li>da {eur(FREE_SHIPPING_FROM)}: gratuita, assicurazione compresa.</li>
+              <li>
+                da {eur(INSURED_FROM)} a {eur(FREE_SHIPPING_FROM - 0.01)} la spedizione è assicurata e costa{" "}
+                {eur(INSURANCE_FEE)} in più;
+              </li>
+              <li>da {eur(FREE_SHIPPING_FROM)}: gratuita.</li>
             </ul>
           </li>
           <li>
-            L&apos;<strong>assicurazione</strong> della spedizione costa {eur(INSURANCE_FEE)} ed è facoltativa
-            (compresa sopra {eur(FREE_SHIPPING_FROM)}). Con l&apos;assicurazione, se il pacco si perde o arriva
-            danneggiato Le rimborsiamo il valore degli articoli.
+            Il costo dell&apos;assicurazione è parte del prezzo della spedizione, non un servizio a scelta. In ogni
+            caso, per i consumatori, se il pacco si perde o arriva danneggiato prima della consegna Le rimborsiamo
+            gli articoli o li sostituiamo, con qualsiasi importo (sezione 7).
           </li>
           <li>Non ci sono altri costi, abbonamenti o rinnovi automatici.</li>
         </ul>

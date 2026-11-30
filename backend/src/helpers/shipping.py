@@ -1,12 +1,17 @@
 """
-Spese di spedizione del sito: base + assicurazione facoltativa.
+Spese di spedizione del sito: base + quota dell'assicurazione dai 50 €.
 
 SPEDIZIONE BASE (sul subtotale articoli):
   fino a  25,00 €    →   6,21 €
   25,01 – 249,99 €   →   6,21 € + 4%, con la parte % fra 1,00 € e un tetto
   da     250,00 €    →  gratis
 
-ASSICURAZIONE: +5,90 €, sempre la stessa cifra.
+ASSICURAZIONE: dai 50 € la spedizione e' assicurata e costa 5,90 € in piu'.
+Non e' una scelta del compratore: e' parte del prezzo della spedizione. Una
+casella "assicura il pacco" venduta a parte presenterebbe come servizio extra
+un diritto che il consumatore ha gia' per legge (il rischio del trasporto e'
+del venditore fino alla consegna, art. 63 Codice del Consumo; vietato dall'art.
+23 lett. l), e pre-spuntata sarebbe un'opzione a pagamento pre-selezionata.
 
 Le cifre includono il +3,5% applicato anche al listino articoli per coprire
 le commissioni di incasso: la commissione si calcola sul totale pagato dal
@@ -14,10 +19,7 @@ cliente, spedizione compresa, quindi rincarare i soli articoli lascerebbe
 scoperta la parte percentuale sulla spedizione. Resta volutamente fuori il
 fisso da 0,35 € per transazione: assorbirlo avrebbe richiesto uno scalino
 sulle fasce basse, e si e' scelto di tenerlo a carico nostro.
-  Attiva di default dai 50 € in su, ma il compratore puo' sempre cambiare
-  idea nei due sensi: assicurare un ordine piccolo, o rinunciare su uno
-  grande. Dai 250 € e' inclusa nella spedizione gratuita: a quel punto il
-  pacco vale troppo per farlo viaggiare scoperto, e il premio ce lo mettiamo
+  Dai 250 € e' inclusa nella spedizione gratuita: il premio ce lo mettiamo
   noi insieme alla spedizione.
 
 Perche' il premio e' una cifra fissa e non una percentuale: fino a 1.500 € di
@@ -37,8 +39,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 # Soglia di spedizione gratuita (pubblicizzata sul sito)
 FREE_SHIPPING_FROM = Decimal("250.00")
-# Da qui in su l'assicurazione e' proposta gia' spuntata (ma si puo' togliere)
-INSURED_BY_DEFAULT_FROM = Decimal("50.00")
+# Da qui in su la spedizione e' assicurata (sempre, non e' una scelta)
+INSURED_FROM = Decimal("50.00")
 # Premio assicurativo: cifra fissa, non percentuale (vedi docstring)
 INSURANCE_FEE = Decimal("5.90")
 
@@ -80,18 +82,10 @@ def insurance_fee(subtotal, insured: bool) -> Decimal:
     return INSURANCE_FEE
 
 
-def default_insured(subtotal) -> bool:
-    """Assicurazione proposta gia' attiva? Si', dai 50 € in su."""
-    return Decimal(subtotal or 0) >= INSURED_BY_DEFAULT_FROM
-
-
-def resolve_insured(subtotal, insured) -> bool:
-    """Scelta effettiva: quella del compratore se l'ha espressa, altrimenti
-    il default per quella fascia. Sopra la soglia di gratuita l'assicurazione
-    c'e' comunque: un pacco da 250 € non lo mandiamo scoperto."""
-    if Decimal(subtotal or 0) >= FREE_SHIPPING_FROM:
-        return True
-    return default_insured(subtotal) if insured is None else bool(insured)
+def resolve_insured(subtotal, insured=None) -> bool:
+    """Il pacco viaggia assicurato? Dai 50 € in su, sempre. `insured` (quello
+    che manda un client vecchio) si ignora: non e' piu' una scelta."""
+    return Decimal(subtotal or 0) >= INSURED_FROM
 
 
 def calc_shipping(subtotal, insured=None, free_all: bool = False) -> Decimal:

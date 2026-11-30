@@ -5,15 +5,17 @@ import { useEffect, useState } from "react";
 import { PurchaseDialog } from "@/components/PurchaseDialog";
 import { formatPrice, getArticle } from "@/lib/api";
 import {
-  baseShippingFor,
+  BASE_SHIPPING,
   cartSubtotal,
-  defaultInsured,
   FREE_SHIPPING_FROM,
   INSURANCE_FEE,
   insuranceFeeFor,
-  insuranceIsIncluded,
-  INSURED_BY_DEFAULT_FROM,
+  INSURED_FROM,
   missingForFreeShipping,
+  PERCENT_BAND_FROM,
+  PERCENT_MAX,
+  PERCENT_RATE,
+  shippingFor,
   useCart,
 } from "@/lib/cart";
 import { useSettings } from "@/lib/settings-context";
@@ -54,12 +56,6 @@ function CartContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  // Assicurazione: default della fascia, poi decide il compratore. Il totale
-  // qui accanto si aggiorna all'istante.
-  const [insured, setInsured] = useState(false);
-  // Finche' non la tocca il compratore, la casella segue il default della
-  // fascia: aggiungendo articoli e superando i 50 € si spunta da sola.
-  const [insuredTouched, setInsuredTouched] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -104,19 +100,11 @@ function CartContent() {
   }, [hydrated, items.length]);
 
   const subtotal = cartSubtotal(articles);
-  // Promozione attiva: niente spese, niente premio, niente contatore
-  const insuranceIncluded = freeShippingAll || insuranceIsIncluded(subtotal);
-  const effectiveInsured = insuranceIncluded || insured;
-  const baseShipping = freeShippingAll ? 0 : baseShippingFor(subtotal);
-  const insuranceCost = freeShippingAll
-    ? 0
-    : insuranceFeeFor(subtotal, effectiveInsured);
-  const shippingTotal = baseShipping + insuranceCost;
+  // Promozione attiva: niente spese, niente contatore. L'assicurazione dai
+  // 50 € fa parte della spedizione, non e' una scelta del compratore.
+  const shippingTotal = shippingFor(subtotal, freeShippingAll);
+  const insuranceCost = freeShippingAll ? 0 : insuranceFeeFor(subtotal);
   const missingForFree = freeShippingAll ? 0 : missingForFreeShipping(subtotal);
-
-  useEffect(() => {
-    if (!insuredTouched) setInsured(defaultInsured(subtotal));
-  }, [subtotal, insuredTouched]);
   const grandTotal = subtotal + shippingTotal;
   const currency = articles[0]?.currency || "EUR";
 
@@ -220,31 +208,24 @@ function CartContent() {
                   <dt className="text-ink-soft">
                     Spedizione{" "}
                     <span
-                      title={`Fino a 25 €: 6 €. Da 25,01 a 249,99 €: 6 € + 4% (max 12 €). Da ${FREE_SHIPPING_FROM} €: gratis. Assicurazione +${INSURANCE_FEE.toFixed(2)} €, proposta dai ${INSURED_BY_DEFAULT_FROM} € in su.`}
+                      title={`Fino a ${PERCENT_BAND_FROM} €: ${BASE_SHIPPING.toFixed(2)} €. Da ${PERCENT_BAND_FROM},01 a ${FREE_SHIPPING_FROM - 0.01} €: ${BASE_SHIPPING.toFixed(2)} € + ${PERCENT_RATE * 100}% (massimo ${(BASE_SHIPPING + PERCENT_MAX).toFixed(2)} €). Dai ${INSURED_FROM} € la spedizione è assicurata: +${INSURANCE_FEE.toFixed(2)} €. Da ${FREE_SHIPPING_FROM} €: gratis.`}
                       className="text-[10px] underline decoration-dotted cursor-help"
                     >
                       come si calcola?
                     </span>
                   </dt>
                   <dd className="tabular-nums">
-                    {baseShipping === 0 ? (
+                    {shippingTotal === 0 ? (
                       <strong className="text-mint-deep">GRATIS</strong>
                     ) : (
-                      `€ ${baseShipping.toFixed(2)}`
+                      `€ ${shippingTotal.toFixed(2)}`
                     )}
                   </dd>
                 </div>
-                {effectiveInsured && (
-                  <div className="flex justify-between">
-                    <dt className="text-ink-soft">🛡 Assicurazione</dt>
-                    <dd className="tabular-nums">
-                      {insuranceCost === 0 ? (
-                        <strong className="text-mint-deep">INCLUSA</strong>
-                      ) : (
-                        `€ ${insuranceCost.toFixed(2)}`
-                      )}
-                    </dd>
-                  </div>
+                {insuranceCost > 0 && (
+                  <p className="text-xs text-ink-soft -mt-1">
+                    Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
+                  </p>
                 )}
                 <div className="flex justify-between font-bold text-lg text-pink-deep pt-2 border-t border-ink/10">
                   <dt>Totale</dt>
@@ -253,43 +234,6 @@ function CartContent() {
                   </dd>
                 </div>
               </dl>
-
-              <label
-                className={
-                  "mt-4 flex items-start gap-2.5 rounded-xl p-3 text-sm leading-snug transition-colors " +
-                  (effectiveInsured
-                    ? "bg-mint-soft/60 ring-1 ring-mint-deep/40"
-                    : "bg-ink/4 ring-1 ring-ink/10") +
-                  (insuranceIncluded ? " cursor-default" : " cursor-pointer")
-                }
-              >
-                <input
-                  type="checkbox"
-                  checked={effectiveInsured}
-                  disabled={insuranceIncluded}
-                  onChange={(e) => {
-                    setInsuredTouched(true);
-                    setInsured(e.target.checked);
-                  }}
-                  className="mt-0.5 w-5 h-5 flex-shrink-0 accent-mint-deep cursor-pointer disabled:cursor-default"
-                />
-                <span>
-                  <strong>🛡 Assicura la spedizione</strong>
-                  {insuranceIncluded ? (
-                    <span className="text-mint-deep"> — inclusa</span>
-                  ) : (
-                    <span className="text-ink-soft">
-                      {" "}
-                      (+ € {INSURANCE_FEE.toFixed(2)})
-                    </span>
-                  )}
-                  <span className="block text-xs text-ink-soft mt-1">
-                    {insuranceIncluded
-                      ? "Compresa su questo ordine."
-                      : "Senza, il corriere rimborsa solo 1 € al kg."}
-                  </span>
-                </span>
-              </label>
 
               {missingForFree > 0 ? (
                 <div className="mt-4 rounded-xl bg-mint-soft/50 ring-1 ring-mint-deep/30 px-3 py-2.5 text-sm leading-snug">
@@ -334,7 +278,6 @@ function CartContent() {
         onClose={() => setDialogOpen(false)}
         articles={articles}
         shippingTotal={shippingTotal}
-        initialInsured={effectiveInsured}
       />
     </article>
   );

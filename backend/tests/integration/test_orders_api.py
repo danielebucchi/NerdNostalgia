@@ -314,30 +314,18 @@ def test_locker_is_saved_on_the_order(client, published_article):
 
 # ───────────────── Assicurazione spedizione ─────────────────
 
-def test_insurance_defaults_off_below_fifty(client, published_article):
-    """Articolo da 40 €: sotto soglia, non assicurato di default."""
-    body = client.post("/api/orders/", json=_payload(published_article["id"])).json()
+def test_not_insured_below_fifty_even_if_asked(client, published_article):
+    """Articolo da 40 €: sotto i 50 € la spedizione non e' assicurata, e un
+    client che chiede insured=true non cambia niente (non e' una scelta)."""
+    body = client.post("/api/orders/", json=_payload(published_article["id"]) | {"insured": True}).json()
     assert body["insured"] is False
     assert float(body["insurance_fee"]) == 0.0
     assert float(body["shipping_total"]) == 7.81
 
 
-def test_buyer_can_insure_a_small_order(client, published_article):
-    """Il compratore puo' assicurare anche sotto i 50 €, pagando di piu'."""
-    body = client.post(
-        "/api/orders/",
-        json=_payload(published_article["id"]) | {"insured": True},
-    ).json()
-    assert body["insured"] is True
-    assert float(body["insurance_fee"]) == 5.90
-    assert float(body["shipping_total"]) == 13.71   # 7,81 + 5,90
-    assert float(body["grand_total"]) == 53.71      # 40 + 13,71
-
-
-def test_buyer_can_decline_insurance_on_a_big_order(
-    client, admin_headers, admin_user,
-):
-    """E puo' rinunciare sopra i 50 €, risparmiando."""
+def test_insured_from_fifty_and_not_removable(client, admin_headers, admin_user):
+    """Dai 50 € la spedizione costa 5,90 € in piu' per tutti: rinunciare non
+    si puo' (sarebbe vendere a parte un diritto che il consumatore ha gia')."""
     art = client.post(
         "/api/articles/", headers=admin_headers,
         json={
@@ -350,8 +338,8 @@ def test_buyer_can_decline_insurance_on_a_big_order(
     body = client.post(
         "/api/orders/", json=_payload(art["id"]) | {"insured": False},
     ).json()
-    assert body["insured"] is False
-    assert float(body["shipping_total"]) == 10.21   # solo base, niente premio
+    assert body["insured"] is True
+    assert float(body["shipping_total"]) == 16.11   # 10,21 + 5,90
 
 
 def test_free_shipping_orders_are_always_insured(

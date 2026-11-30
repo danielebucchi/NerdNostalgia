@@ -1,4 +1,4 @@
-"""Unit: spedizione base + assicurazione facoltativa."""
+"""Unit: spedizione base + quota dell'assicurazione dai 50 €."""
 from decimal import Decimal
 
 import pytest
@@ -6,10 +6,9 @@ import pytest
 from helpers.shipping import (
     FREE_SHIPPING_FROM,
     INSURANCE_FEE,
-    INSURED_BY_DEFAULT_FROM,
+    INSURED_FROM,
     base_shipping,
     calc_shipping,
-    default_insured,
     insurance_fee,
     missing_for_free_shipping,
     resolve_insured,
@@ -51,25 +50,18 @@ def test_insurance_is_a_flat_fee():
     assert insurance_fee(Decimal("200"), False) == Decimal("0.00")
 
 
-def test_default_is_insured_from_fifty():
-    assert default_insured(Decimal("49.99")) is False
-    assert default_insured(Decimal("50.00")) is True
-    assert INSURED_BY_DEFAULT_FROM == Decimal("50.00")
+def test_insured_from_fifty_always():
+    assert resolve_insured(Decimal("49.99")) is False
+    assert resolve_insured(Decimal("50.00")) is True
+    assert INSURED_FROM == Decimal("50.00")
 
 
-def test_buyer_can_override_in_both_directions():
-    """Il punto della funzione: assicurare un ordine piccolo o rinunciare su
-    uno grande."""
-    # Ordine piccolo, assicurato per scelta
-    assert calc_shipping(Decimal("10"), insured=True) == Decimal("12.11")
-    assert calc_shipping(Decimal("10"), insured=False) == Decimal("6.21")
-    # Ordine grande, scoperto per scelta
-    assert calc_shipping(Decimal("100"), insured=False) == Decimal("10.21")
-    assert calc_shipping(Decimal("100"), insured=True) == Decimal("16.11")
-
-
-def test_none_means_use_the_default_for_the_band():
+def test_the_buyer_does_not_choose():
+    """Non e' piu' una casella: quello che manda il client si ignora, nei due
+    sensi. Dai 50 € la spedizione costa 5,90 € in piu' per tutti."""
+    assert calc_shipping(Decimal("10"), insured=True) == Decimal("6.21")
     assert calc_shipping(Decimal("10"), insured=None) == Decimal("6.21")
+    assert calc_shipping(Decimal("100"), insured=False) == Decimal("16.11")
     assert calc_shipping(Decimal("100"), insured=None) == Decimal("16.11")
 
 
