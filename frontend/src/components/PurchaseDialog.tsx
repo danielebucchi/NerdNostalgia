@@ -117,8 +117,9 @@ export function PurchaseDialog({
   const [indirizzoScelto, setIndirizzoScelto] = useState<number>(NUOVO);
   // Un indirizzo nuovo digitato da chi ha un profilo finisce in rubrica,
   // cosi' la volta dopo e' gia' li'. Resta una spunta e non un automatismo
-  // muto: si spedisce anche a casa d'altri, per un regalo.
-  const [salvaInRubrica, setSalvaInRubrica] = useState(true);
+  // muto: si spedisce anche a casa d'altri, per un regalo. Parte vuota:
+  // salvare i dati e' una scelta del cliente, non un default.
+  const [salvaInRubrica, setSalvaInRubrica] = useState(false);
 
   const subtotal = articles.reduce(
     (acc, a) => acc + Number(a.price || 0),

@@ -15,7 +15,7 @@ def category_id(db_session):
 
 
 def test_subscribe_all_categories(client):
-    r = client.post("/api/alerts/", json={"email": "fan@test.it"})
+    r = client.post("/api/alerts/", json={"consent": True, "email": "fan@test.it"})
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["email"] == "fan@test.it"
@@ -24,30 +24,30 @@ def test_subscribe_all_categories(client):
 
 def test_subscribe_specific_category(client, category_id):
     r = client.post(
-        "/api/alerts/", json={"email": "fan@test.it", "category_id": category_id},
+        "/api/alerts/", json={"consent": True, "email": "fan@test.it", "category_id": category_id},
     )
     assert r.status_code == 201
     assert r.json()["category_id"] == category_id
 
 
 def test_subscribe_unknown_category_400(client):
-    r = client.post("/api/alerts/", json={"email": "fan@test.it", "category_id": 9999})
+    r = client.post("/api/alerts/", json={"consent": True, "email": "fan@test.it", "category_id": 9999})
     assert r.status_code == 400
 
 
 def test_subscribe_idempotent(client, category_id):
     a = client.post(
-        "/api/alerts/", json={"email": "Fan@Test.it", "category_id": category_id},
+        "/api/alerts/", json={"consent": True, "email": "Fan@Test.it", "category_id": category_id},
     ).json()
     b = client.post(
-        "/api/alerts/", json={"email": "fan@test.it", "category_id": category_id},
+        "/api/alerts/", json={"consent": True, "email": "fan@test.it", "category_id": category_id},
     ).json()
     assert a["id"] == b["id"]
 
 
 def test_honeypot_fake_success(client, admin_headers):
     r = client.post(
-        "/api/alerts/", json={"email": "bot@spam.io", "website": "https://spam"},
+        "/api/alerts/", json={"consent": True, "email": "bot@spam.io", "website": "https://spam"},
     )
     assert r.status_code == 201
     assert r.json()["id"] == 0
@@ -57,8 +57,8 @@ def test_honeypot_fake_success(client, admin_headers):
 
 
 def test_unsubscribe_with_valid_token(client, admin_headers, category_id):
-    client.post("/api/alerts/", json={"email": "fan@test.it"})
-    client.post("/api/alerts/", json={"email": "fan@test.it", "category_id": category_id})
+    client.post("/api/alerts/", json={"consent": True, "email": "fan@test.it"})
+    client.post("/api/alerts/", json={"consent": True, "email": "fan@test.it", "category_id": category_id})
 
     token = unsubscribe_token("fan@test.it")
     r = client.get(f"/api/alerts/unsubscribe?email=fan@test.it&token={token}")
@@ -70,7 +70,7 @@ def test_unsubscribe_with_valid_token(client, admin_headers, category_id):
 
 
 def test_unsubscribe_bad_token_403(client):
-    client.post("/api/alerts/", json={"email": "fan@test.it"})
+    client.post("/api/alerts/", json={"consent": True, "email": "fan@test.it"})
     r = client.get("/api/alerts/unsubscribe?email=fan@test.it&token=nope")
     assert r.status_code == 403
 
@@ -88,8 +88,8 @@ def test_publish_triggers_notification(client, admin_headers, admin_user, catego
 
     # Iscritti: uno alla categoria giusta, uno a tutte, uno a un'altra
     other_cat = client.post  # noqa: F841  (leggibilita')
-    client.post("/api/alerts/", json={"email": "cat@test.it", "category_id": category_id})
-    client.post("/api/alerts/", json={"email": "all@test.it"})
+    client.post("/api/alerts/", json={"consent": True, "email": "cat@test.it", "category_id": category_id})
+    client.post("/api/alerts/", json={"consent": True, "email": "all@test.it"})
 
     art = client.post(
         "/api/articles/",

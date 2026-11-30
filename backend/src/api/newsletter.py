@@ -41,6 +41,8 @@ class IscrizioneRequest(BaseModel):
     email: EmailStr
     # La spunta del consenso: senza, niente iscrizione (art. 7 GDPR).
     consent: bool = False
+    consent_text: Optional[str] = Field(None, max_length=2000)
+    consent_version: Optional[str] = Field(None, max_length=40)
     # Honeypot: i bot lo compilano, gli umani non lo vedono.
     website: Optional[str] = Field(None, max_length=500)
 
@@ -58,6 +60,10 @@ def subscribe(payload: IscrizioneRequest, request: Request, db: Session = Depend
         raise HTTPException(status_code=http.HTTP_400_BAD_REQUEST,
                             detail="Per iscriversi serve il consenso a ricevere la newsletter.")
     if not payload.website:
+        from utils import consensi
+        consensi.registra(db, email=str(payload.email), finalita=consensi.NEWSLETTER, concesso=True,
+                          fonte="footer", testo=payload.consent_text, versione=payload.consent_version)
+        db.commit()
         newsletter.iscrivi(db, str(payload.email))
     return {"ok": True}
 

@@ -92,6 +92,10 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     full_name: Optional[str] = Field(None, max_length=255)
     marketing_consent: bool = False
+    # Testo e versione del consenso mostrati nel form (lib/legal.ts): la
+    # prova di cosa e' stato accettato, salvata in consent_records.
+    consent_text: Optional[str] = Field(None, max_length=2000)
+    consent_version: Optional[str] = Field(None, max_length=40)
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -127,6 +131,11 @@ def register(
         unsubscribe_token=secrets.token_urlsafe(24),
     )
     db.add(user)
+    db.flush()
+    if user.marketing_consent:
+        from utils import consensi
+        consensi.registra(db, email=email, finalita=consensi.NEWSLETTER, concesso=True, fonte="registrazione",
+                          testo=payload.consent_text, versione=payload.consent_version, user_id=user.id)
     db.commit()
     db.refresh(user)
 
@@ -172,6 +181,10 @@ def register(
 class ConsentRequest(BaseModel):
     """Il nuovo valore della spunta. False disiscrive, True riscrive."""
     marketing_consent: bool
+    # Testo e versione del consenso mostrati nel form (lib/legal.ts): la
+    # prova di cosa e' stato accettato, salvata in consent_records.
+    consent_text: Optional[str] = Field(None, max_length=2000)
+    consent_version: Optional[str] = Field(None, max_length=40)
 
 
 class UnsubscribeRequest(ConsentRequest):
@@ -198,6 +211,10 @@ def _email_offuscata(email: str) -> str:
         return "***"
     visibile = local[:2] if len(local) > 2 else local[:1]
     return f"{visibile}***@{dominio}"
+
+
+# Testo registrato per le scelte fatte dalla pagina del link nelle email.
+_AZIONE_LINK = {False: "Disiscrizione dal link nell'email", True: "Nuova iscrizione dalla pagina del link nell'email"}
 
 
 def _applica_consenso(user: User, consenso: bool) -> None:
@@ -241,6 +258,11 @@ def unsubscribe(
             )
         iscritto.revoked_at = (None if payload.marketing_consent
                                else datetime.now(timezone.utc).replace(tzinfo=None))
+        from utils import consensi
+        consensi.registra(db, email=iscritto.email, finalita=consensi.NEWSLETTER,
+                          concesso=payload.marketing_consent, fonte="link_email",
+                          testo=payload.consent_text or _AZIONE_LINK[payload.marketing_consent],
+                          versione=payload.consent_version)
         db.commit()
         LOGGER.info("Newsletter -> %s per iscritto %s (da link email)",
                     payload.marketing_consent, iscritto.id)
@@ -248,6 +270,10 @@ def unsubscribe(
                                marketing_consent=iscritto.attivo)
 
     _applica_consenso(user, payload.marketing_consent)
+    from utils import consensi
+    consensi.registra(db, email=user.email, finalita=consensi.NEWSLETTER, concesso=payload.marketing_consent,
+                      fonte="link_email", testo=payload.consent_text or _AZIONE_LINK[payload.marketing_consent],
+                      versione=payload.consent_version, user_id=user.id)
     db.commit()
     LOGGER.info(
         "Consenso promozionale -> %s per utente %s (da link email)",
@@ -277,6 +303,12 @@ def set_marketing_consent(
     """L'interruttore nel profilo. L'email di benvenuto promette che la
     spunta si trova li': questo e' quello che mantiene la promessa."""
     _applica_consenso(current_user, payload.marketing_consent)
+    from utils import consensi
+    consensi.registra(db, email=current_user.email, finalita=consensi.NEWSLETTER,
+                      concesso=payload.marketing_consent, fonte="profilo",
+                      testo=payload.consent_text or ("Spunta attivata nel profilo" if payload.marketing_consent
+                                                     else "Spunta tolta nel profilo"),
+                      versione=payload.consent_version, user_id=current_user.id)
     db.commit()
     return ConsentResponse(
         email=current_user.email,
@@ -456,6 +488,10 @@ def delete_me(
         .delete(synchronize_session=False)
     )
 
+    if current_user.marketing_consent:
+        from utils import consensi
+        consensi.registra(db, email=email, finalita=consensi.NEWSLETTER, concesso=False,
+                          fonte="eliminazione_account", testo="Profilo eliminato dal cliente")
     # Gli indirizzi se ne vanno col vincolo CASCADE, gli ordini restano
     # staccandosi dal profilo (user_id -> NULL).
     db.delete(current_user)

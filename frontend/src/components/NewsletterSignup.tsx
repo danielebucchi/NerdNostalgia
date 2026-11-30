@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PUBLIC_API_BASE } from "@/lib/api";
+import { CONSENSI } from "@/lib/legal";
 
 /* Iscrizione alla newsletter del venerdì dal footer, senza account.
  *
@@ -33,6 +34,8 @@ export function NewsletterSignup() {
         body: JSON.stringify({
           email: email.trim(),
           consent: true,
+          consent_text: CONSENSI.newsletter.testo,
+          consent_version: CONSENSI.newsletter.versione,
           website: website.trim() || undefined,
         }),
       });
@@ -97,7 +100,7 @@ export function NewsletterSignup() {
                 className="mt-0.5"
               />
               <span>
-                Acconsento a ricevere la newsletter dei nuovi arrivi di NerdNostalgia.{" "}
+                {CONSENSI.newsletter.testo}{" "}
                 <Link href="/privacy" className="underline hover:text-lilac-deep">
                   Informativa privacy
                 </Link>

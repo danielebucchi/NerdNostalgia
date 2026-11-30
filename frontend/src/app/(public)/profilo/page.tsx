@@ -11,6 +11,7 @@ import {
   setMarketingConsent,
   useCustomer,
 } from "@/lib/customer-auth";
+import { CONSENSI } from "@/lib/legal";
 
 interface OrderItem {
   id: number;
@@ -278,14 +279,14 @@ function ConsensoPromozionale() {
           className="mt-1 h-4 w-4 accent-lilac-deep"
         />
         <span className="text-ink-soft text-sm leading-snug">
-          Avvisami quando arrivano pezzi interessanti.
+          {CONSENSI.marketing.testo}
           {salvato && (
             <span className="text-ink font-semibold"> — salvato ✓</span>
           )}
         </span>
       </label>
       <p className="text-ink-soft/70 text-xs mt-2">
-        Le email relative ai Suoi ordini (conferma, spedizione, tracciamento) vengono
+        Le email relative ai Suoi ordini (conferma, spedizione, tracciamento) Le arrivano
         comunque.
       </p>
       {errore && <p className="text-pink-deep text-sm mt-2">⚠ {errore}</p>}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { registerCustomer } from "@/lib/customer-auth";
 import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
+import { CONSENSI } from "@/lib/legal";
 
 export default function RegistratiPage() {
   const router = useRouter();
@@ -28,6 +29,7 @@ export default function RegistratiPage() {
         password,
         full_name: fullName.trim() || undefined,
         marketing_consent: consent,
+        ...(consent ? { consent_text: CONSENSI.marketing.testo, consent_version: CONSENSI.marketing.versione } : {}),
       });
       router.push("/profilo");
     } catch (err) {
@@ -98,11 +100,8 @@ export default function RegistratiPage() {
             className="mt-0.5 w-5 h-5 flex-shrink-0 accent-pink-deep cursor-pointer"
           />
           <span className="text-sm leading-snug">
-            Voglio ricevere le novità del sito via email
-            <span className="block text-xs text-ink-soft mt-1">
-              Le scriveremo in occasione di nuovi arrivi di particolare interesse.
-              Può revocare il consenso dal link in fondo a ogni messaggio.
-            </span>
+            {CONSENSI.marketing.testo}
+            <span className="block text-xs text-ink-soft mt-1">Facoltativo: il profilo funziona anche senza.</span>
           </span>
         </label>
 

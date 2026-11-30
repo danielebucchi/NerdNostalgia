@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { PUBLIC_API_BASE } from "@/lib/api";
 import type { Category } from "@/lib/types";
 import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
+import { CONSENSI } from "@/lib/legal";
 
 /**
  * Campanella "Avvisami dei nuovi arrivi" nell'header: apre un dialog che
@@ -42,6 +43,7 @@ export function AlertBell({
   const [email, setEmail] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
   const [website, setWebsite] = useState(""); // honeypot
+  const [consenso, setConsenso] = useState(false); // spunta degli avvisi, mai pre-spuntata
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +97,9 @@ export function AlertBell({
         body: JSON.stringify({
           email: email.trim(),
           category_id: categoryId ? Number(categoryId) : null,
+          consent: consenso,
+          consent_text: CONSENSI.avvisi.testo,
+          consent_version: CONSENSI.avvisi.versione,
           website: website.trim() || undefined,
         }),
       });
@@ -106,6 +111,7 @@ export function AlertBell({
       }
       setDone(true);
       setEmail("");
+      setConsenso(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -213,6 +219,16 @@ export function AlertBell({
                     <option key={c.id} value={c.id}>Solo {c.name}</option>
                   ))}
                 </select>
+                <label className="flex items-start gap-2 text-xs text-ink">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={consenso}
+                    onChange={(e) => setConsenso(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>{CONSENSI.avvisi.testo}</span>
+                </label>
                 {error && (
                   <p className="text-pink-deep text-sm font-semibold">⚠ {error}</p>
                 )}

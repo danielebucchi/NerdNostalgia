@@ -227,6 +227,9 @@ def conferma(db: Session, token: str) -> Optional[NewsletterSubscriber]:
     iscritto.confirmed_at = _ora()
     iscritto.revoked_at = None
     iscritto.confirm_token = None
+    from utils import consensi
+    consensi.registra(db, email=iscritto.email, finalita=consensi.NEWSLETTER, concesso=True,
+                      fonte="conferma_email", testo="Conferma dal link nell'email (doppio opt-in)")
     db.commit()
     LOGGER.info("Newsletter: iscrizione confermata (%s)", iscritto.id)
     return iscritto

@@ -16,6 +16,7 @@ from .card_scan import CardBlueprint, CardReference, CardScan, CardScanStatus, O
 from .category_alert import CategoryAlert
 from .consignment_sale import ConsignmentSale
 from .expense import Expense
+from .consent_record import ConsentRecord
 from .inquiries import Inquiry, InquiryStatus
 from .inventory import InventoryItem, InventoryItemStatus
 from .lot import Lot, LotStatus
@@ -59,6 +60,7 @@ __all__ = [
     "PriceGuideCard",
     "ConsignmentSale",
     "Expense",
+    "ConsentRecord",
     "Inquiry",
     "InquiryStatus",
     "InventoryItem",

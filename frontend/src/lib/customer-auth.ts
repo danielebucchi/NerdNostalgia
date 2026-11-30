@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PUBLIC_API_BASE } from "@/lib/api";
 import { clearToken, setStoredUser, setToken, type AdminUser } from "@/lib/auth-store";
+import { CONSENSI } from "@/lib/legal";
 
 /* Sessione del CLIENTE, tenuta separata da quella dell'admin.
  *
@@ -109,6 +110,8 @@ export async function registerCustomer(input: {
   password: string;
   full_name?: string;
   marketing_consent: boolean;
+  consent_text?: string;
+  consent_version?: string;
 }): Promise<CustomerUser> {
   const res = await fetch(`${PUBLIC_API_BASE}/api/auth/register`, {
     method: "POST",
@@ -221,7 +224,12 @@ export async function setMarketingConsent(
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ marketing_consent }),
+      body: JSON.stringify({
+        marketing_consent,
+        ...(marketing_consent
+          ? { consent_text: CONSENSI.marketing.testo, consent_version: CONSENSI.marketing.versione }
+          : {}),
+      }),
     },
   );
   if (res.status === 401) {

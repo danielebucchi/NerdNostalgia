@@ -27,6 +27,10 @@ router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 class AlertSubscribeRequest(BaseModel):
     email: EmailStr
     category_id: Optional[int] = None  # None = tutte le categorie
+    # La spunta del consenso: senza, niente avvisi (art. 7 GDPR).
+    consent: bool = False
+    consent_text: Optional[str] = Field(None, max_length=2000)
+    consent_version: Optional[str] = Field(None, max_length=40)
     # Honeypot: i bot lo compilano, gli umani non lo vedono.
     website: Optional[str] = Field(None, max_length=500)
 
@@ -62,6 +66,9 @@ def subscribe(
 
     if payload.website:
         return AlertResponse(id=0, email=email_norm, category_id=payload.category_id)
+    if not payload.consent:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Per ricevere gli avvisi serve il consenso.")
 
     if payload.category_id is not None:
         cat = db.query(Category).filter(Category.id == payload.category_id).first()
@@ -86,6 +93,9 @@ def subscribe(
 
     sub = CategoryAlert(email=email_norm, category_id=payload.category_id)
     db.add(sub)
+    from utils import consensi
+    consensi.registra(db, email=email_norm, finalita=consensi.AVVISI, concesso=True, fonte="avvisi",
+                      testo=payload.consent_text, versione=payload.consent_version)
     db.commit()
     db.refresh(sub)
     return _to_response(sub)
@@ -110,6 +120,10 @@ def unsubscribe(
         .filter(CategoryAlert.email == email_norm)
         .delete(synchronize_session=False)
     )
+    if removed:
+        from utils import consensi
+        consensi.registra(db, email=email_norm, finalita=consensi.AVVISI, concesso=False, fonte="link_email",
+                          testo="Disiscrizione dagli avvisi dal link nell'email")
     db.commit()
     return HTMLResponse(
         "<html><body style='font-family:sans-serif;text-align:center;"
