@@ -121,7 +121,7 @@ export default function CondizioniPage() {
 
       <Section title="5. Prezzi e spese di spedizione">
         <ul>
-          <li>I prezzi sono in euro e sono finali: [IVA — indicare se «IVA inclusa» oppure «operazione senza IVA ai sensi del regime forfettario, art. 1 c. 54-89 L. 190/2014»].</li>
+          <li>I prezzi sono in euro e sono finali: {AZIENDA.notaIva}. Non ci sono sovrapprezzi per il metodo di pagamento.</li>
           <li>
             Le spese di spedizione si aggiungono al prezzo e sono mostrate nella scheda articolo, nel carrello e nel
             riepilogo, <strong>prima del pagamento</strong>:

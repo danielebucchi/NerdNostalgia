@@ -12,7 +12,8 @@ import { ShareButtons } from "@/components/ShareButtons";
 import { StickyCtaBar } from "@/components/StickyCtaBar";
 import { WishlistButton } from "@/components/WishlistButton";
 import { absUrl, BRAND_BY_CATEGORY, clip, SITE_NAME } from "@/lib/seo";
-import { baseShippingFor } from "@/lib/shipping";
+import { shippingFor } from "@/lib/shipping";
+import { AZIENDA } from "@/lib/azienda";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -154,7 +155,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
         "@type": "OfferShippingDetails",
         shippingRate: {
           "@type": "MonetaryAmount",
-          value: freeShippingAll ? 0 : baseShippingFor(Number(article.price) || 0),
+          value: shippingFor(Number(article.price) || 0, freeShippingAll),
           currency: "EUR",
         },
         shippingDestination: { "@type": "DefinedRegion", addressCountry: "IT" },
@@ -221,9 +222,10 @@ export default async function ArticleDetailPage({ params }: PageProps) {
 
         {/* Prezzo + bottoni di acquisto + dialog PayPal */}
         <div className="order-2 md:order-none md:col-start-2 md:row-start-2">
-          <div className="display text-4xl text-pink-deep leading-none mb-4">
+          <div className="display text-4xl text-pink-deep leading-none mb-1">
             {formatPrice(article)}
           </div>
+          <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
           <CostaMeno prezzi={article.prices_elsewhere} />
           <BuyControls article={article} />
         </div>

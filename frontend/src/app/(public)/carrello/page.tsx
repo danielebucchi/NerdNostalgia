@@ -20,6 +20,7 @@ import {
 } from "@/lib/cart";
 import { useSettings } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
+import { AZIENDA } from "@/lib/azienda";
 
 export default function CartPage() {
   const { paymentsEnabled } = useSettings();
@@ -233,6 +234,9 @@ function CartContent() {
                     € {grandTotal.toFixed(2)} {currency}
                   </dd>
                 </div>
+                <p className="text-xs text-ink-soft">
+                  Totale da pagare, {AZIENDA.notaIva}. Nessun costo in più per il metodo di pagamento.
+                </p>
               </dl>
 
               {missingForFree > 0 ? (

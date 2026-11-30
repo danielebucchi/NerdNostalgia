@@ -26,6 +26,7 @@ import { useCustomer } from "@/lib/customer-auth";
 import { useSettings } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { NotaPrivacy } from "@/components/legal/NotaPrivacy";
+import { AZIENDA } from "@/lib/azienda";
 
 interface Props {
   open: boolean;
@@ -437,6 +438,9 @@ export function PurchaseDialog({
                 € {grandTotal.toFixed(2)} {currency}
               </span>
             </div>
+            <p className="text-xs text-ink-soft">
+              Totale da pagare, {AZIENDA.notaIva}. Nessun costo in più per il metodo di pagamento.
+            </p>
           </div>
         </div>
 
