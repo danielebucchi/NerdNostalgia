@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { PurchaseDialog } from "@/components/PurchaseDialog";
 import { FREE_SHIPPING_FROM, shippingFor, useCart } from "@/lib/cart";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
@@ -13,7 +12,7 @@ interface Props {
 
 /**
  * Controlli di acquisto inline accanto al prezzo articolo:
- *  - bottoni Vinted / eBay (link diretti ai marketplace)
+ *  (Vinted / eBay non qui: sono link piccoli in "Lo trovi anche su".)
  *  - bottone WhatsApp (se contact_whatsapp e' configurato nelle settings)
  *  - bottone "Paga con PayPal" → apre PurchaseDialog (raccoglie dati,
  *    crea ordine PENDING, manda email, apre paypal.me)
@@ -38,34 +37,6 @@ export function BuyControls({ article }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-        {article.vinted_status === "LISTED" && article.vinted_url && (
-          <a
-            href={article.vinted_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Acquista questo articolo su Vinted"
-            className="btn btn-vinted text-sm font-bold px-4 py-2.5 inline-flex items-center gap-2"
-          >
-            <MarketplaceLogo marketplace="vinted" height={16} />
-            <span>Su Vinted</span>
-            <span aria-hidden="true">→</span>
-          </a>
-        )}
-
-        {article.ebay_status === "LISTED" && article.ebay_url && (
-          <a
-            href={article.ebay_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Acquista questo articolo su eBay"
-            className="btn btn-ebay text-sm font-bold px-4 py-2.5 inline-flex items-center gap-2"
-          >
-            <MarketplaceLogo marketplace="ebay" height={16} />
-            <span>Su eBay</span>
-            <span aria-hidden="true">→</span>
-          </a>
-        )}
-
         {waUrl && article.status === "PUBLISHED" && (
           <a
             href={waUrl}
