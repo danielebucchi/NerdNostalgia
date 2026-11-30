@@ -37,6 +37,12 @@ SCOPES = [
     "https://api.ebay.com/oauth/api_scope/sell.account",
 ]
 
+# Per sponsorizzare le inserzioni (Promoted Listings). A parte: i refresh
+# token dati prima non lo hanno, e chiederlo nel rinnovo li farebbe fallire
+# tutti. Il consenso nuovo lo include; finche' non lo si rifa' la
+# sponsorizzazione salta (con un avviso) e il resto funziona come prima.
+MARKETING_SCOPE = "https://api.ebay.com/oauth/api_scope/sell.marketing"
+
 
 class EbayError(Exception):
     def __init__(self, message: str, status: Optional[int] = None, body: Any = None):
@@ -115,7 +121,7 @@ def consent_url(scopes: Optional[List[str]] = None) -> str:
         "client_id": _client_id(),
         "redirect_uri": _runame(),
         "response_type": "code",
-        "scope": " ".join(scopes or SCOPES),
+        "scope": " ".join(scopes or SCOPES + [MARKETING_SCOPE]),
     }
     return f"https://{_auth_host()}/oauth2/authorize?" + urllib.parse.urlencode(params)
 
@@ -136,28 +142,30 @@ def exchange_code(code: str) -> Dict[str, Any]:
     return resp.json()
 
 
-# Access token cachato in memoria (rinnovato dal refresh token)
-_TOKEN: Dict[str, Any] = {"value": None, "exp": 0.0}
+# Access token cachati in memoria (rinnovati dal refresh token), uno per
+# insieme di scope: quello base e quello con la sponsorizzazione.
+_TOKENS: Dict[str, Dict[str, Any]] = {}
 
 
-def _access_token() -> str:
+def _access_token(scopes: Optional[List[str]] = None) -> str:
     if not is_configured():
         raise EbayError("eBay non configurato: mancano credenziali o refresh token")
+    scope = " ".join(scopes or SCOPES)
     now = time.time()
-    if _TOKEN["value"] and now < _TOKEN["exp"] - 60:  # margine 60s
-        return _TOKEN["value"]
+    cached = _TOKENS.get(scope)
+    if cached and now < cached["exp"] - 60:  # margine 60s
+        return cached["value"]
     resp = requests.post(
         _token_url(),
         headers={"Authorization": _basic_auth(), "Content-Type": "application/x-www-form-urlencoded"},
-        data={"grant_type": "refresh_token", "refresh_token": _refresh_token(), "scope": " ".join(SCOPES)},
+        data={"grant_type": "refresh_token", "refresh_token": _refresh_token(), "scope": scope},
         timeout=TIMEOUT,
     )
     if resp.status_code >= 400:
         raise EbayError(f"Refresh token fallito ({resp.status_code})", resp.status_code, _safe_body(resp))
     data = resp.json()
-    _TOKEN["value"] = data["access_token"]
-    _TOKEN["exp"] = now + int(data.get("expires_in", 7200))
-    return _TOKEN["value"]
+    _TOKENS[scope] = {"value": data["access_token"], "exp": now + int(data.get("expires_in", 7200))}
+    return data["access_token"]
 
 
 def _safe_body(resp: requests.Response) -> Any:
@@ -174,10 +182,11 @@ def _request(
     params: Optional[dict] = None,
     json: Optional[dict] = None,
     extra_headers: Optional[dict] = None,
+    scopes: Optional[List[str]] = None,
 ) -> Any:
     url = f"{_api_base()}{path}"
     headers = {
-        "Authorization": f"Bearer {_access_token()}",
+        "Authorization": f"Bearer {_access_token(scopes)}",
         "Content-Type": "application/json",
         "Accept": "application/json",
         # Lingua contenuti + mercato: molte Sell API vogliono questi header.
@@ -312,6 +321,63 @@ def publish_by_inventory_item_group(key: str) -> Any:
 def withdraw_by_inventory_item_group(key: str) -> Any:
     return _request("POST", "/sell/inventory/v1/offer/withdraw_by_inventory_item_group",
                     json={"inventoryItemGroupKey": key, "marketplaceId": marketplace_id()})
+
+
+# ── Sponsorizzazione (Promoted Listings Standard) ─────────────────
+#
+# Ogni inserzione pubblicata entra in una campagna "costo per vendita":
+# eBay la mostra di piu' e trattiene la percentuale solo se si vende
+# tramite l'annuncio sponsorizzato.
+
+PROMOZIONE_PERCENTUALE = "2.0"
+CAMPAGNA_PROMOZIONE = "NerdNostalgia 2%"
+
+_MARKETING = SCOPES + [MARKETING_SCOPE]
+
+
+def _campagna_promozione() -> str:
+    """L'id della campagna al 2%, creata la prima volta che serve."""
+    try:
+        campagna = _request("GET", "/sell/marketing/v1/ad_campaign/get_campaign_by_name",
+                            params={"campaign_name": CAMPAGNA_PROMOZIONE}, scopes=_MARKETING)
+    except EbayError as exc:
+        if exc.status != 404:
+            raise
+        campagna = None
+    if campagna and campagna.get("campaignStatus") not in ("ENDED", "ENDING_SOON"):
+        return campagna["campaignId"]
+    if campagna:
+        raise EbayError(f"La campagna '{CAMPAGNA_PROMOZIONE}' su eBay e' terminata: riattivala o cancellala")
+    _request("POST", "/sell/marketing/v1/ad_campaign", scopes=_MARKETING, json={
+        "campaignName": CAMPAGNA_PROMOZIONE,
+        "marketplaceId": marketplace_id(),
+        "startDate": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "fundingStrategy": {"fundingModel": "COST_PER_SALE", "bidPercentage": PROMOZIONE_PERCENTUALE},
+    })
+    campagna = _request("GET", "/sell/marketing/v1/ad_campaign/get_campaign_by_name",
+                        params={"campaign_name": CAMPAGNA_PROMOZIONE}, scopes=_MARKETING)
+    return campagna["campaignId"]
+
+
+def promuovi(listing_id: Optional[str]) -> bool:
+    """Sponsorizza l'inserzione al 2%. Non blocca mai la pubblicazione: se
+    non riesce (es. consenso eBay senza sell.marketing) lo scrive nei log e
+    torna False. Un'inserzione gia' sponsorizzata conta come riuscita."""
+    if not listing_id:
+        return False
+    try:
+        _request("POST", f"/sell/marketing/v1/ad_campaign/{_campagna_promozione()}/ad",
+                 scopes=_MARKETING,
+                 json={"listingId": str(listing_id), "bidPercentage": PROMOZIONE_PERCENTUALE})
+    except EbayError as exc:
+        if exc.status == 409:
+            return True
+        if exc.status in (400, 401) and "scope" in str(exc.body).lower():
+            LOGGER.warning("Sponsorizzazione eBay saltata: rifai il consenso eBay (manca sell.marketing)")
+        else:
+            LOGGER.warning("Sponsorizzazione eBay di %s non riuscita: %s", listing_id, exc)
+        return False
+    return True
 
 
 # ── Venduti (Marketplace Insights) ─────────────────────────────────

@@ -502,6 +502,7 @@ def publish_ebay(db: Session, card: PersonalCard) -> Dict[str, Any]:
                 raise
             azione = "recreated"
         card.ebay_listing_id = pub.get("listingId")
+        eb.promuovi(card.ebay_listing_id)
     card.ebay_synced_at = _now()
     db.commit()
     return {"action": azione, "listing_id": card.ebay_listing_id, "price_eur": prezzo,

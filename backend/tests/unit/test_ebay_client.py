@@ -14,8 +14,7 @@ def _env(monkeypatch):
     monkeypatch.setenv("EBAY_CLIENT_SECRET", "sec")
     monkeypatch.setenv("EBAY_REDIRECT_RUNAME", "RuName-123")
     monkeypatch.delenv("EBAY_REFRESH_TOKEN", raising=False)
-    eb._TOKEN["value"] = None
-    eb._TOKEN["exp"] = 0.0
+    eb._TOKENS.clear()
     yield
 
 
@@ -84,14 +83,15 @@ def test_access_token_cached(monkeypatch):
     assert calls["n"] == 1  # secondo giro dalla cache
 
     # scaduto → rinnova
-    eb._TOKEN["exp"] = time.time() - 1
+    for t in eb._TOKENS.values():
+        t["exp"] = time.time() - 1
     t3 = eb._access_token()
     assert t3 == "AT2"
     assert calls["n"] == 2
 
 
 def test_a_500_on_a_repeatable_call_is_retried_once(monkeypatch):
-    monkeypatch.setattr(eb, "_access_token", lambda: "AT")
+    monkeypatch.setattr(eb, "_access_token", lambda scopes=None: "AT")
     monkeypatch.setattr(eb, "RIPROVA_DOPO", 0)
     risposte = [_Resp(500, {"errors": [{"errorId": 25001}]}), _Resp(200, {"ok": True})]
     chiamate = []
@@ -107,7 +107,7 @@ def test_a_500_on_a_repeatable_call_is_retried_once(monkeypatch):
 
 def test_a_500_on_publish_is_not_retried(monkeypatch):
     """Pubblicare due volte non e' innocuo: l'errore torna a chi chiama."""
-    monkeypatch.setattr(eb, "_access_token", lambda: "AT")
+    monkeypatch.setattr(eb, "_access_token", lambda scopes=None: "AT")
     monkeypatch.setattr(eb, "RIPROVA_DOPO", 0)
     chiamate = []
 
@@ -119,3 +119,55 @@ def test_a_500_on_publish_is_not_retried(monkeypatch):
     with pytest.raises(eb.EbayError):
         eb._request("POST", "/sell/inventory/v1/offer/1/publish")
     assert chiamate == ["POST"]
+
+
+def test_new_consent_asks_for_promoted_listings_too():
+    assert "sell.marketing" in eb.consent_url()
+
+
+def _marketing_finto(monkeypatch, campagna=None, errore_ad=None):
+    """eBay finto per la sponsorizzazione: registra le chiamate."""
+    chiamate = []
+    stato = {"campagna": campagna}
+
+    def request(method, path, *, params=None, json=None, extra_headers=None, scopes=None):
+        assert scopes and eb.MARKETING_SCOPE in scopes
+        chiamate.append((method, path, json))
+        if path.endswith("get_campaign_by_name"):
+            if stato["campagna"] is None:
+                raise eb.EbayError("non c'e'", 404)
+            return stato["campagna"]
+        if path == "/sell/marketing/v1/ad_campaign":
+            stato["campagna"] = {"campaignId": "C9", "campaignStatus": "RUNNING"}
+            return None
+        if errore_ad:
+            raise errore_ad
+        return {"adId": "A1"}
+
+    monkeypatch.setattr(eb, "_request", request)
+    return chiamate
+
+
+def test_listing_is_promoted_at_two_percent_creating_the_campaign_once(monkeypatch):
+    chiamate = _marketing_finto(monkeypatch)
+    assert eb.promuovi("123") is True
+    crea = [c for c in chiamate if c[1] == "/sell/marketing/v1/ad_campaign"]
+    assert crea[0][2]["fundingStrategy"] == {"fundingModel": "COST_PER_SALE", "bidPercentage": "2.0"}
+    assert chiamate[-1] == ("POST", "/sell/marketing/v1/ad_campaign/C9/ad",
+                            {"listingId": "123", "bidPercentage": "2.0"})
+
+
+def test_existing_campaign_is_reused(monkeypatch):
+    chiamate = _marketing_finto(monkeypatch, {"campaignId": "C1", "campaignStatus": "RUNNING"})
+    assert eb.promuovi("123") is True
+    assert not [c for c in chiamate if c[1] == "/sell/marketing/v1/ad_campaign"]
+    assert chiamate[-1][1] == "/sell/marketing/v1/ad_campaign/C1/ad"
+
+
+def test_promotion_failure_never_blocks_publishing(monkeypatch):
+    _marketing_finto(monkeypatch, {"campaignId": "C1", "campaignStatus": "RUNNING"},
+                     errore_ad=eb.EbayError("scope", 403, {"errors": [{"message": "Insufficient permissions"}]}))
+    assert eb.promuovi("123") is False
+    _marketing_finto(monkeypatch, {"campaignId": "C1", "campaignStatus": "RUNNING"},
+                     errore_ad=eb.EbayError("gia' dentro", 409))
+    assert eb.promuovi("123") is True

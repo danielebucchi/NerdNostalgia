@@ -176,3 +176,14 @@ def auth_client(client, admin_headers):
     """TestClient con header Authorization admin gia' settato."""
     client.headers.update(admin_headers)
     return client
+
+
+@pytest.fixture(autouse=True)
+def _niente_sponsorizzazione_ebay(request, monkeypatch):
+    """La sponsorizzazione eBay parte dopo ogni pubblicazione: nei test
+    l'eBay finto non la conosce, e non deve mai uscire verso eBay vero.
+    Solo i test del client la provano davvero (con _request finto)."""
+    if request.module.__name__.endswith("test_ebay_client"):
+        return
+    from utils import ebay_client as eb
+    monkeypatch.setattr(eb, "promuovi", lambda listing_id: True)

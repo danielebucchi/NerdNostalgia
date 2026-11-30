@@ -179,6 +179,8 @@ def _pubblica_gruppo(db: Session, chiave: str, titolo: str, carte: List[Personal
     })
     pub = eb.publish_by_inventory_item_group(chiave) or {}
     listing_id = pub.get("listingId")
+    # Ripubblicare il gruppo ridà lo stesso annuncio: gia' sponsorizzato e' ok.
+    eb.promuovi(listing_id)
     adesso = cl._now()
     for c in carte:
         c.ebay_listing_id = listing_id

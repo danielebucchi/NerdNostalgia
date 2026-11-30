@@ -414,6 +414,7 @@ def publish(db: Session, article: Article) -> Dict[str, Any]:
                 raise
             azione = "recreated"
         article.ebay_listing_id = pub.get("listingId")
+        eb.promuovi(article.ebay_listing_id)
     article.ebay_status = EbayStatus.LISTED
     article.ebay_url = listing_url(article)
     article.ebay_synced_at = _now()
