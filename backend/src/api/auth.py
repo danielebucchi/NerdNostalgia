@@ -92,6 +92,9 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     full_name: Optional[str] = Field(None, max_length=255)
     marketing_consent: bool = False
+    # Almeno 14 anni (art. 2-quinquies Codice Privacy): sotto, il profilo lo
+    # crea un genitore.
+    age_confirmed: bool = False
     # Testo e versione del consenso mostrati nel form (lib/legal.ts): la
     # prova di cosa e' stato accettato, salvata in consent_records.
     consent_text: Optional[str] = Field(None, max_length=2000)
@@ -112,6 +115,11 @@ def register(
     """
     email = str(payload.email).strip().lower()
 
+    if not payload.age_confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail="Per creare il profilo serve avere almeno 14 anni: sotto i 14 lo crea un genitore.",
+        )
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(
             status_code=409,
@@ -132,8 +140,10 @@ def register(
     )
     db.add(user)
     db.flush()
+    from utils import consensi
+    consensi.registra(db, email=email, finalita=consensi.ETA, concesso=True, fonte="registrazione",
+                      testo=consensi.TESTO_ETA_PROFILO, user_id=user.id)
     if user.marketing_consent:
-        from utils import consensi
         consensi.registra(db, email=email, finalita=consensi.NEWSLETTER, concesso=True, fonte="registrazione",
                           testo=payload.consent_text, versione=payload.consent_version, user_id=user.id)
     db.commit()

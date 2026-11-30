@@ -13,13 +13,13 @@ export const CONSENSI = {
       "Voglio ricevere via email la newsletter dei nuovi arrivi (una a settimana). Posso revocare il consenso in ogni momento dal link in fondo a ogni email o dal mio profilo.",
   },
   newsletter: {
-    versione: "2026-11-30",
+    versione: "2026-11-30b",
     testo:
-      "Acconsento a ricevere via email la newsletter settimanale dei nuovi arrivi di NerdNostalgia. Posso revocare il consenso in ogni momento dal link in fondo a ogni email.",
+      "Ho almeno 14 anni e acconsento a ricevere via email la newsletter settimanale dei nuovi arrivi di NerdNostalgia. Posso revocare il consenso in ogni momento dal link in fondo a ogni email.",
   },
   avvisi: {
-    versione: "2026-11-30",
+    versione: "2026-11-30b",
     testo:
-      "Acconsento a ricevere un'email quando arriva un nuovo articolo nella categoria scelta. Posso disiscrivermi in ogni momento con un clic dal link in ogni email.",
+      "Ho almeno 14 anni e acconsento a ricevere un'email quando arriva un nuovo articolo nella categoria scelta. Posso disiscrivermi in ogni momento con un clic dal link in ogni email.",
   },
 } as const;

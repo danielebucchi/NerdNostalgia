@@ -16,6 +16,7 @@ export default function RegistratiPage() {
   // Spunta separata e spenta di default: il consenso promozionale non può
   // essere una conseguenza dell'iscrizione, deve essere una scelta a parte.
   const [consent, setConsent] = useState(false);
+  const [quattordici, setQuattordici] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +30,7 @@ export default function RegistratiPage() {
         password,
         full_name: fullName.trim() || undefined,
         marketing_consent: consent,
+        age_confirmed: quattordici,
         ...(consent ? { consent_text: CONSENSI.marketing.testo, consent_version: CONSENSI.marketing.versione } : {}),
       });
       router.push("/profilo");
@@ -90,6 +92,22 @@ export default function RegistratiPage() {
             onChange={setPassword}
           />
           <span className="text-[11px] text-ink-soft">Almeno 8 caratteri.</span>
+        </label>
+
+        <label className="flex items-start gap-3 cursor-pointer text-sm leading-snug">
+          <input
+            type="checkbox"
+            required
+            checked={quattordici}
+            onChange={(e) => setQuattordici(e.target.checked)}
+            className="mt-0.5 w-5 h-5 flex-shrink-0 cursor-pointer"
+          />
+          <span>
+            Dichiaro di avere almeno 14 anni. *
+            <span className="block text-xs text-ink-soft mt-1">
+              Sotto i 14 anni il profilo può crearlo solo un genitore, per Suo conto.
+            </span>
+          </span>
         </label>
 
         <label className="flex items-start gap-3 cursor-pointer rounded-xl bg-ink/4 ring-1 ring-ink/10 p-3">

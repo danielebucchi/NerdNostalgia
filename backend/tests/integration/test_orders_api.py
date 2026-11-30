@@ -26,6 +26,7 @@ def _payload(article_id, **extra):
         "ship_street": "Via Grande 10", "ship_city": "Livorno",
         "ship_postal_code": "57123",
         "items": [{"article_id": article_id, "quantity": 1}],
+        "adult_confirmed": True,
     }
     base.update(extra)
     return base
@@ -247,6 +248,7 @@ def test_shipping_is_computed_on_the_whole_order(
             {"article_id": a["id"], "quantity": 1},
             {"article_id": b["id"], "quantity": 1},
         ],
+        "adult_confirmed": True,
     }).json()
 
     # 120 € → base 6,21 + 4% (4,80) = 11,01, piu' assicurazione 5,90 (attiva
@@ -482,3 +484,14 @@ def test_online_withdrawal(client, db_session, published_article, monkeypatch):
     assert f"ordine #{order_id}" in ricevuta["subject"] and "tutti gli articoli" in ricevuta["text_body"]
     registrato = db_session.query(Inquiry).filter(Inquiry.subject == f"Recesso ordine #{order_id}").one()
     assert "notifico il recesso" in registrato.message
+
+
+def test_buying_needs_the_adult_declaration(client, db_session, published_article):
+    """Acquisti riservati ai maggiorenni: senza la dichiarazione niente ordine,
+    con la dichiarazione resta nel registro."""
+    from models.db import ConsentRecord
+    r = client.post("/api/orders/", json=_payload(published_article["id"], adult_confirmed=False))
+    assert r.status_code == 400
+    assert client.post("/api/orders/", json=_payload(published_article["id"])).status_code == 201
+    riga = db_session.query(ConsentRecord).filter(ConsentRecord.finalita == "eta").one()
+    assert (riga.email, riga.fonte, riga.testo) == ("mario@test.it", "checkout", "Dichiaro di essere maggiorenne.")

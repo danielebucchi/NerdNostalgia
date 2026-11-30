@@ -7,7 +7,7 @@ la spunta nel profilo.
 
 
 def _register(client, email, **extra):
-    body = {"email": email, "password": "unapasswordlunga"}
+    body = {"email": email, "password": "unapasswordlunga", "age_confirmed": True}
     body.update(extra)
     return client.post("/api/auth/register", json=body)
 

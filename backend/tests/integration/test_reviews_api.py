@@ -19,6 +19,7 @@ def ordine_completato(client, admin_headers, admin_user):
         "ship_street": "Via Grande 10", "ship_city": "Livorno",
         "ship_postal_code": "57123",
         "items": [{"article_id": art["id"], "quantity": 1}],
+        "adult_confirmed": True,
     }).json()
     for payload in (
         {"status": "PAID"},
@@ -53,6 +54,7 @@ def test_cannot_review_before_completion(client, admin_headers, admin_user):
         "inpost_point_id": "IT1", "ship_street": "Via Grande 10",
         "ship_city": "Livorno", "ship_postal_code": "57123",
         "items": [{"article_id": art["id"], "quantity": 1}],
+        "adult_confirmed": True,
     }).json()
 
     r = _scrivi(client, o)

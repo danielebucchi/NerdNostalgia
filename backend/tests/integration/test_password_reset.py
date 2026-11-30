@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 def _register(client, email, password="unapasswordlunga"):
     return client.post(
-        "/api/auth/register", json={"email": email, "password": password}
+        "/api/auth/register", json={"email": email, "password": password, "age_confirmed": True}
     )
 
 

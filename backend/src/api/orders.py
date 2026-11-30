@@ -87,6 +87,8 @@ class OrderCreate(BaseModel):
     # compratore, che puo' assicurare un ordine piccolo o rinunciare su uno
     # grande.
     insured: Optional[bool] = None
+    # Gli acquisti sono riservati ai maggiorenni (condizioni di vendita, sez. 4).
+    adult_confirmed: bool = False
     # Honeypot anti-bot: deve restare vuoto
     website: Optional[str] = Field(None, max_length=200)
 
@@ -209,6 +211,9 @@ def create_order(
         LOGGER.info("Ordine scartato dall'honeypot")
         # Ritorna oggetto "fake" che non viene davvero salvato
         raise HTTPException(status_code=status.HTTP_204_NO_CONTENT, detail="ok")
+    if not payload.adult_confirmed:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Per acquistare occorre essere maggiorenni: confermi la dichiarazione.")
 
     # Risolvi articoli + validali (PUBLISHED, esistono)
     article_ids = [it.article_id for it in payload.items]
@@ -306,6 +311,9 @@ def create_order(
         items=items_to_insert,
     )
     db.add(order)
+    from utils import consensi
+    consensi.registra(db, email=order.buyer_email, finalita=consensi.ETA, concesso=True, fonte="checkout",
+                      testo=consensi.TESTO_ETA_ACQUISTO)
     db.commit()
     db.refresh(order)
 

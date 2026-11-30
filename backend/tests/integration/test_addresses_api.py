@@ -13,7 +13,7 @@ INDIRIZZO = {
 def _register(client, email):
     return client.post(
         "/api/auth/register",
-        json={"email": email, "password": "unapasswordlunga"},
+        json={"email": email, "password": "unapasswordlunga", "age_confirmed": True},
     )
 
 

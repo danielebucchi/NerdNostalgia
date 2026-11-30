@@ -18,7 +18,7 @@ def _db():
 
 def _register(client, email):
     return client.post(
-        "/api/auth/register", json={"email": email, "password": PWD}
+        "/api/auth/register", json={"email": email, "password": PWD, "age_confirmed": True}
     )
 
 

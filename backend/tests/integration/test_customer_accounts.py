@@ -2,7 +2,7 @@
 
 
 def _register(client, email, **extra):
-    body = {"email": email, "password": "unapasswordlunga"}
+    body = {"email": email, "password": "unapasswordlunga", "age_confirmed": True}
     body.update(extra)
     return client.post("/api/auth/register", json=body)
 
@@ -54,7 +54,7 @@ def test_marketing_consent_is_off_unless_asked(client, admin_headers):
 def test_short_password_is_refused(client):
     r = client.post(
         "/api/auth/register",
-        json={"email": "corta@test.it", "password": "breve"},
+        json={"email": "corta@test.it", "password": "breve", "age_confirmed": True},
     )
     assert r.status_code == 422
 
@@ -78,6 +78,7 @@ def test_guest_orders_are_attached_on_registration(
         "ship_street": "Via Grande 10", "ship_city": "Livorno",
         "ship_postal_code": "57123",
         "items": [{"article_id": art["id"], "quantity": 1}],
+        "adult_confirmed": True,
     }).json()
 
     r = _register(client, "ospite@test.it")

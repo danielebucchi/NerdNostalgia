@@ -94,6 +94,10 @@ export function PurchaseDialog({
   // null = non lo sappiamo ancora (config in arrivo dal backend)
   const [paypalAvailable, setPaypalAvailable] = useState<boolean | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Acquisti riservati ai maggiorenni (condizioni di vendita, sez. 4):
+  // casella obbligatoria, mai pre-spuntata. La valida reportValidity in
+  // buildOrder, quindi vale sia per la carta sia per PayPal.
+  const [maggiorenne, setMaggiorenne] = useState(false);
   useFocusTrap(dialogRef, open);
   const { stripeEnabled, freeShippingAll } = useSettings();
   // Chi ha un profilo non deve riscrivere nome ed email a ogni acquisto:
@@ -130,6 +134,7 @@ export function PurchaseDialog({
       setPoint(null);
       setCenter(null);
       setManualAddress(false);
+      setMaggiorenne(false);
     }
   }, [open]);
 
@@ -300,6 +305,7 @@ export function PurchaseDialog({
         : state.ship_province.trim() || undefined,
       ship_country: point ? "Italia" : state.ship_country.trim() || "Italia",
       notes: state.notes.trim() || undefined,
+      adult_confirmed: maggiorenne,
       website: state.website,
       items: articles.map((a) => ({ article_id: a.id, quantity: 1 })),
     });
@@ -736,6 +742,17 @@ export function PurchaseDialog({
               className="input"
             />
           </Field>
+
+          <label className="flex items-start gap-3 cursor-pointer text-sm text-ink">
+            <input
+              type="checkbox"
+              required
+              checked={maggiorenne}
+              onChange={(e) => setMaggiorenne(e.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-shrink-0"
+            />
+            <span>Dichiaro di essere maggiorenne. *</span>
+          </label>
 
           {error && (
             <p className="text-pink-ink text-sm">⚠ {error}</p>

@@ -110,6 +110,8 @@ export async function registerCustomer(input: {
   password: string;
   full_name?: string;
   marketing_consent: boolean;
+  /** Almeno 14 anni: senza, il server rifiuta la registrazione. */
+  age_confirmed: boolean;
   consent_text?: string;
   consent_version?: string;
 }): Promise<CustomerUser> {

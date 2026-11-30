@@ -207,7 +207,9 @@ export default function PrivacyPage() {
         <p>
           Gli acquisti sono riservati ai maggiorenni. Il profilo cliente, la newsletter e gli avvisi
           possono essere attivati in autonomia da chi ha compiuto 14 anni (art. 2-quinquies Codice
-          Privacy); sotto i 14 anni serve il consenso di chi esercita la responsabilità genitoriale. Se
+          Privacy); sotto i 14 anni serve il consenso di chi esercita la responsabilità genitoriale. Lo
+          chiediamo con una dichiarazione nei form (età minima per il profilo, maggiore età al
+          checkout), che conserviamo con data e ora insieme ai consensi. Se
           un genitore si accorge che il figlio ci ha fornito dati senza il suo consenso, può scriverci e
           li cancelleremo.
         </p>

@@ -12,6 +12,12 @@ from models.db import ConsentRecord
 
 NEWSLETTER = "newsletter"
 AVVISI = "avvisi"
+# Non un consenso ma una dichiarazione, conservata allo stesso modo: l'eta'
+# minima dichiarata (14 anni per il profilo, 18 per comprare).
+ETA = "eta"
+
+TESTO_ETA_PROFILO = "Dichiaro di avere almeno 14 anni."
+TESTO_ETA_ACQUISTO = "Dichiaro di essere maggiorenne."
 
 
 def registra(db: Session, *, email: str, finalita: str, concesso: bool, fonte: str,
