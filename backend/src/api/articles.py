@@ -789,6 +789,28 @@ def ebay_set_category(
     return article_ebay.anteprima(article_helper.db, article)
 
 
+class EbayGroupAddRequest(BaseModel):
+    group_key: str = Field(..., min_length=3, max_length=50)
+
+
+@router.post("/{article_id}/ebay/group")
+def ebay_add_to_group(
+    article_id: int,
+    payload: EbayGroupAddRequest,
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Aggiunge l'articolo-carta a un'inserzione eBay con varianti gia' pubblicata."""
+    article = _article_or_404(article_helper, article_id)
+    try:
+        return article_ebay.aggiungi_a_gruppo(article_helper.db, article, payload.group_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except eb.EbayError as exc:
+        detail = f"{exc} (body={exc.body})" if getattr(exc, "body", None) else str(exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from exc
+
+
 class EbayLinkRequest(BaseModel):
     url: str = Field(..., min_length=10, max_length=500)
 

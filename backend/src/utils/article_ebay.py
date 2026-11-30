@@ -449,6 +449,95 @@ def publish(db: Session, article: Article) -> Dict[str, Any]:
             "url": article.ebay_url, "category_id": categoria_id, "category_name": categoria_nome}
 
 
+# ── Nelle inserzioni con varianti ──────────────────────────────────
+#
+# Le inserzioni con varianti sono fatte di carte della collezione (scanner).
+# Un articolo-carta inserito a mano (o dal carico in blocco) ci entra
+# diventando una carta della collezione collegata a lui: da li' vale tutto
+# quello che vale per le carte dello scanner (voce del menu, prezzo, ritiro
+# quando si vende sul sito o altrove).
+
+def _gioco(article: Article) -> Optional[int]:
+    testo = f"{article.title or ''} {article.category.name if article.category else ''}".lower()
+    for game_id, nome in cl.GIOCHI_VETRINA.items():
+        varianti = {nome.lower(), nome.lower().replace("é", "e")}
+        if any(v in testo for v in varianti):
+            return game_id
+    return None
+
+
+def _nome_carta(article: Article) -> str:
+    """Il nome della carta dal titolo: "Pokémon · Vaporeon · Jungle 12/64
+    (IT, SP)" → "Vaporeon". Titoli scritti a mano: senza set, numero e
+    parentesi."""
+    titolo = re.sub(r"\([^)]*\)", "", article.title or "").strip()
+    parti = [p.strip() for p in titolo.split("·") if p.strip()]
+    giochi = {n.lower() for n in cl.GIOCHI_VETRINA.values()} | {"pokemon"}
+    if len(parti) > 1:
+        parti = [p for p in parti if p.lower() not in giochi]
+        return parti[0][:200]
+    for via in (article.card_collection, article.card_number):
+        if via:
+            titolo = titolo.replace(via, "")
+    return (" ".join(titolo.split()) or article.title or "Carta")[:200]
+
+
+def carta_da_articolo(db: Session, article: Article) -> PersonalCard:
+    """La carta della collezione dell'articolo: quella che c'e', o una
+    nuova coi dati dell'articolo."""
+    carta = _carta(db, article)
+    if carta is not None:
+        return carta
+    lingua = (article.card_language or "it").lower()
+    carta = PersonalCard(
+        name=_nome_carta(article),
+        collection=article.card_collection,
+        card_number=article.card_number,
+        printed_code=article.card_number,
+        language=lingua,
+        condition=_condizione_carta(article),
+        reverse=bool(article.card_reverse),
+        first_edition=bool(article.card_first_edition),
+        game_id=_gioco(article),
+        quantity=max(_quantita(article), 1),
+        purchase_cost=article.cost,
+        list_price=article.price,
+        list_price_ebay=article.ebay_price,
+        images=_immagini(article),
+        article_id=article.id,
+        notes=f"Dall'articolo #{article.id} (per le inserzioni eBay con varianti)",
+    )
+    db.add(carta)
+    db.commit()
+    return carta
+
+
+def aggiungi_a_gruppo(db: Session, article: Article, chiave: str) -> Dict[str, Any]:
+    """Mette l'articolo-carta in un'inserzione eBay con varianti gia' pubblicata."""
+    from utils import ebay_variations
+    if not eb.is_configured():
+        raise ValueError("eBay non collegato: completa il collegamento dalla pagina eBay del pannello")
+    if article.status in (ArticleStatus.SOLD, ArticleStatus.ARCHIVED):
+        raise ValueError("L'articolo e' venduto o archiviato")
+    if _quantita(article) < 1:
+        raise ValueError("Nessun pezzo disponibile")
+    if article.ebay_listing_id:
+        raise ValueError("L'articolo e' gia' su eBay da solo: ritiralo (o scollegalo) prima")
+    if not _immagini(article):
+        raise ValueError("eBay vuole almeno una foto")
+    carta = carta_da_articolo(db, article)
+    try:
+        return ebay_variations.publish_group(db, [carta], None, chiave)
+    except Exception:
+        db.rollback()
+        # Non entrata nel gruppo e creata solo per questo: si toglie, cosi'
+        # l'articolo resta un articolo normale.
+        if not carta.ebay_group_key and not carta.ebay_listing_id and not carta.cardtrader_product_id:
+            db.delete(carta)
+            db.commit()
+        raise
+
+
 # L'ID dell'inserzione negli URL eBay: /itm/123456789012 o /itm/titolo/123456789012
 _ID_INSERZIONE = re.compile(r"/itm/(?:[^/?#]+/)?(\d{9,15})(?:[/?#]|$)")
 

@@ -31,6 +31,15 @@ interface Anteprima {
 const eur = (v: number | null) => (v == null ? "—" : `${v.toFixed(0)} €`);
 const MAX_TITOLO = 80;
 
+/** Inserzione eBay con varianti gia' pubblicata (dallo scanner carte). */
+interface Gruppo {
+  group_key: string;
+  title: string | null;
+  count: number;
+  sets: string[];
+  url: string | null;
+}
+
 interface Categoria {
   id: string;
   name: string;
@@ -64,6 +73,20 @@ export function EbayPublishBox({
   const [categorie, setCategorie] = useState<Categoria[]>([]);
   // Link di un'inserzione gia' messa su eBay a mano.
   const [link, setLink] = useState("");
+  // Inserzioni con varianti: si caricano quando si apre la scelta.
+  const [gruppi, setGruppi] = useState<Gruppo[] | null>(null);
+  const [gruppo, setGruppo] = useState("");
+
+  async function apriGruppi() {
+    setError(null);
+    try {
+      const g = await adminApi.get<Gruppo[]>("/api/card-scanner/ebay-groups");
+      setGruppi(g);
+      setGruppo(g[0]?.group_key ?? "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   const carica = useCallback(() => {
     adminApi
@@ -266,6 +289,31 @@ export function EbayPublishBox({
               onClick={() => esegui(() => adminApi.post(`/api/articles/${article.id}/ebay/publish`, corpo()), "in vendita su eBay")}>
               {busy ? "Pubblico…" : "Pubblica su eBay"}
             </button>
+          )}
+          {!online && (
+            gruppi === null ? (
+              <button type="button" className="underline text-xs text-lilac-ink" onClick={apriGruppi}>
+                📚 Aggiungi a un&apos;inserzione con varianti già su eBay
+              </button>
+            ) : gruppi.length === 0 ? (
+              <p className="text-xs text-ink-soft">Nessuna inserzione con varianti su eBay: si creano dallo scanner carte.</p>
+            ) : (
+              <div className="flex gap-2">
+                <select className="input py-1 text-sm flex-1 min-w-0" value={gruppo}
+                  onChange={(e) => setGruppo(e.target.value)} aria-label="Inserzione con varianti">
+                  {gruppi.map((g) => (
+                    <option key={g.group_key} value={g.group_key}>
+                      {(g.title || g.sets.join(", ") || g.group_key) + ` · ${g.count} carte`}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="btn btn-ghost text-xs" disabled={busy || !gruppo}
+                  onClick={() => esegui(() => adminApi.post(`/api/articles/${article.id}/ebay/group`,
+                    { group_key: gruppo }), "aggiunto all'inserzione con varianti")}>
+                  {busy ? "…" : "➕ Aggiungi"}
+                </button>
+              </div>
+            )
           )}
           {!online && (
             <div className="flex gap-2">

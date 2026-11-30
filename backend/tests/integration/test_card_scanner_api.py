@@ -1137,3 +1137,53 @@ def test_article_page_says_it_costs_less_here(client, admin_headers, db_session)
     altrove = client.get(f"/api/articles/{art_id}").json()["prices_elsewhere"]
     assert altrove["ebay"] > 4.40 and altrove["vinted"] >= 6.0
     assert "cardtrader" not in altrove   # stesso prezzo del sito: niente da dire
+
+
+def _articolo_carta(db_session, **kw):
+    from models.db import Article, ArticleStatus, User
+    admin = db_session.query(User).first()
+    dati = dict(user_id=admin.id, title="Pokémon · Vaporeon · Jungle 12/64 (IT, SP)", price=12,
+                status=ArticleStatus.PUBLISHED, card_collection="Jungle", card_number="12/64",
+                card_condition="Slightly Played", card_language="it",
+                images=["https://api.example.test/static/articles/1/a.webp"])
+    art = Article(**{**dati, **kw})
+    db_session.add(art)
+    db_session.commit()
+    return art
+
+
+def test_site_article_joins_an_existing_listing_with_variations(client, admin_headers, db_session, ebay_finto):
+    """Un articolo-carta fatto a mano entra nelle varianti: diventa una
+    carta della collezione, e da li' vale tutto quello delle carte."""
+    a, b = (_carta_confermata(client, admin_headers) for _ in range(2))
+    chiave = client.post("/api/card-scanner/ebay-group", headers=admin_headers,
+                         json={"card_ids": [a["id"], b["id"]], "title": "Carte Pokemon"}).json()["group_key"]
+    art = _articolo_carta(db_session)
+    r = client.post(f"/api/articles/{art.id}/ebay/group", headers=admin_headers, json={"group_key": chiave})
+    assert r.status_code == 200, r.text
+    assert r.json()["count"] == 3
+
+    carta = db_session.query(PersonalCard).filter(PersonalCard.article_id == art.id).one()
+    assert carta.name == "Vaporeon" and carta.game_id == 5 and carta.ebay_group_key == chiave
+    voci = ebay_finto["groups"][chiave]["variesBy"]["specifications"][0]["values"]
+    assert "Vaporeon 12/64 Slightly Played" in voci
+    # La scheda ora lo mostra come carta della collezione in vendita su eBay
+    anteprima = client.get(f"/api/articles/{art.id}/ebay/preview", headers=admin_headers).json()
+    assert anteprima["collection_card"] and anteprima["collection_ebay_variations"]
+
+
+def test_article_already_on_ebay_alone_does_not_join_a_group(client, admin_headers, db_session, ebay_finto):
+    a, b = (_carta_confermata(client, admin_headers) for _ in range(2))
+    chiave = client.post("/api/card-scanner/ebay-group", headers=admin_headers,
+                         json={"card_ids": [a["id"], b["id"]], "title": "Carte Pokemon"}).json()["group_key"]
+    art = _articolo_carta(db_session, ebay_listing_id="226500000001")
+    r = client.post(f"/api/articles/{art.id}/ebay/group", headers=admin_headers, json={"group_key": chiave})
+    assert r.status_code == 400 and "da solo" in r.json()["detail"]
+    assert db_session.query(PersonalCard).filter(PersonalCard.article_id == art.id).count() == 0
+
+
+def test_group_that_does_not_exist_leaves_the_article_as_it_was(client, admin_headers, db_session, ebay_finto):
+    art = _articolo_carta(db_session)
+    r = client.post(f"/api/articles/{art.id}/ebay/group", headers=admin_headers, json={"group_key": "NN-GRP-boh"})
+    assert r.status_code == 400
+    assert db_session.query(PersonalCard).filter(PersonalCard.article_id == art.id).count() == 0
