@@ -54,7 +54,7 @@ export function ArticleGallery({ images, title }: Props) {
                   type="button"
                   onClick={() => openAt(i)}
                   className="w-full flex-shrink-0 snap-center card aspect-square flex items-center justify-center p-3 overflow-hidden cursor-zoom-in"
-                  aria-label={`Ingrandisci foto ${i + 1} di ${images.length}`}
+                  aria-label={`${title}, foto ${i + 1} di ${images.length}: ingrandisci`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -92,7 +92,7 @@ export function ArticleGallery({ images, title }: Props) {
           onClick={() => images.length > 0 && openAt(0)}
           disabled={images.length === 0}
           className="card aspect-square w-full flex items-center justify-center p-4 overflow-hidden cursor-zoom-in group disabled:cursor-default relative"
-          aria-label="Apri galleria a schermo intero"
+          aria-label={`${title}: apri la galleria a schermo intero`}
         >
           {cover ? (
             <>
@@ -121,7 +121,7 @@ export function ArticleGallery({ images, title }: Props) {
                   type="button"
                   onClick={() => openAt(realIndex)}
                   className="aspect-square card p-1 overflow-hidden cursor-zoom-in hover:ring-2 hover:ring-pink-deep/40 transition-all"
-                  aria-label={`Apri immagine ${realIndex + 1}`}
+                  aria-label={`${title}, foto ${realIndex + 1} di ${images.length}: ingrandisci`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

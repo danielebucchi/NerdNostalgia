@@ -73,7 +73,7 @@ export function CardImageCarousel({
         <img
           key={src}
           src={src}
-          alt={i === 0 ? alt : ""}
+          alt={images.length > 1 ? `${alt}, foto ${i + 1} di ${images.length}` : alt}
           aria-hidden={i !== index}
           // Sempre lazy: in griglia con N card, l'eager sulla prima moltiplica N richieste subito.
           // Il browser dara' priorita' alle card visibili comunque.

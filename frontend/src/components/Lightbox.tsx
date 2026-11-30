@@ -124,7 +124,7 @@ export function Lightbox({ images, startIndex = 0, alt, open, onClose }: Props) 
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={images[index]}
-          alt={alt}
+          alt={images.length > 1 ? `${alt}, foto ${index + 1} di ${images.length}` : alt}
           className="max-w-full max-h-[88vh] object-contain rounded-lg shadow-2xl"
         />
       </div>

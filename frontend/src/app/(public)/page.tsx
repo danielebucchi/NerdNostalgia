@@ -54,7 +54,7 @@ export default async function HomePage() {
           <LogoImage
             size={160}
             className="w-32 h-32 rounded-full ring-1 ring-lilac-deep/20 shadow-glow object-cover bg-white"
-            alt="NerdNostalgia logo"
+            alt="NerdNostalgia"
           />
         </div>
         <div className="grid gap-6 md:grid-cols-[1.7fr_1fr] items-center">
@@ -90,7 +90,7 @@ export default async function HomePage() {
             <LogoImage
               size={160}
               className="w-40 h-40 rounded-full ring-1 ring-lilac-deep/20 shadow-glow object-cover bg-white"
-              alt="NerdNostalgia logo"
+              alt="NerdNostalgia"
             />
           </div>
         </div>
