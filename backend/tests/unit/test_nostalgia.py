@@ -34,3 +34,21 @@ def test_year_and_summary_from_wikipedia(monkeypatch):
     assert (v.titolo, v.anno, v.data) == ("Final Fantasy IX", 2000, "2000-07-07")
     assert nostalgia.per_articolo("Final fantasy ix jpn ps1", "console") is None      # non e' una console
     assert nostalgia.frasi(v.riassunto, quante=1) == "Final Fantasy IX è un videogioco."
+
+
+@pytest.mark.parametrize("licenza,autore,atteso", [
+    ("Public domain", "Evan-Amos", "Evan-Amos, pubblico dominio"),
+    ("CC0", "", "CC0"),
+    ("CC BY 4.0", "<a href='x'>Mario</a>", "Mario, CC BY 4.0"),
+    ("CC BY 4.0", "", None),                 # da attribuire ma senza autore
+    ("CC BY-SA 4.0", "Mario", None),         # il post diventerebbe BY-SA
+    ("CC BY-NC 2.0", "Mario", None),         # niente uso commerciale
+    ("CC BY-ND 3.0", "Mario", None),
+    ("Fair use", "Nintendo", None),
+    ("", "", None),
+])
+def test_commons_photo_only_with_a_free_licence(monkeypatch, licenza, autore, atteso):
+    nostalgia.card_names_it._cache_set.clear()
+    monkeypatch.setattr(nostalgia, "_get", lambda url, params=None: {"query": {"pages": {"1": {"imageinfo": [
+        {"extmetadata": {"LicenseShortName": {"value": licenza}, "Artist": {"value": autore}}}]}}}})
+    assert nostalgia.licenza_foto(f"{licenza}-{autore}.jpg") == atteso

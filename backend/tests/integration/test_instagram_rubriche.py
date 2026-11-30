@@ -180,5 +180,5 @@ def test_saturday_also_videogames_with_wikipedia(db_session, admin_user, ig, mon
         pagina="https://it.wikipedia.org/wiki/Final_Fantasy_IX"))
     nome, articoli, testo, (tipo, media) = rub.prepara(db_session, giorno=5)
     assert nome == "annifa" and "anni fa usciva Final Fantasy IX" in testo and "7 luglio 2000" in testo
-    assert "Fonte: Wikipedia" in testo and "€" not in testo and "Ci hai giocato?" in testo
+    assert "Testo: Wikipedia, CC BY-SA 4.0" in testo and "€" not in testo and "Ci hai giocato?" in testo
     assert any("prezzo=0" in u for u in media)

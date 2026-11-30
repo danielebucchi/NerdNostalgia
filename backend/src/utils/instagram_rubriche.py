@@ -487,7 +487,7 @@ def scheda_voce(v, etichetta: str) -> Image.Image:
     y = g.testo_centrato(tela, _data_italiana(v.data) if v.data else str(v.anno), y + 90, "titolo", 64, g.INK, 1)
     y = g.testo_centrato(tela, nostalgia.frasi(v.riassunto), y + 40, "testo", 40, g.INK, 8,
                          larghezza=w - 160, peso="SemiBold", interlinea=14)
-    g.etichetta(tela, "Fonte: Wikipedia", w // 2, h - 110, g.BIANCO, g.INK_SOFT, 26, "centro")
+    g.etichetta(tela, "Testo: Wikipedia, CC BY-SA 4.0", w // 2, h - 110, g.BIANCO, g.INK_SOFT, 26, "centro")
     return tela.convert("RGB")
 
 
@@ -508,13 +508,16 @@ def _carosello_nostalgia(db: Session, v, articoli: List[Article], verbo: str, do
                 instagram_reel.salva(_jpeg(scheda_voce(v, etichetta)), f"annifa-{giorno}-scheda", "jpg")]
     if foto_libera is not None:
         immagini.append(instagram_reel.salva(
-            _jpeg(slide_carta(foto_libera, v.titolo, "foto: Wikimedia Commons", v.anno)),
+            _jpeg(slide_carta(foto_libera, v.titolo, f"foto: {v.foto_crediti}, Wikimedia Commons", v.anno)),
             f"annifa-{giorno}-foto", "jpg"))
     immagini += [instagram.url_immagine(a, "post", prezzo=False) for a in nostre]
     immagini.append(instagram_reel.salva(_jpeg(finale_racconto(v.anno, domanda)), f"annifa-{giorno}-fine", "jpg"))
     righe = [f"⏳ {titolo}!", ""]
     righe.append(f"📅 {'Uscita: ' + _data_italiana(v.data) if v.data else 'Anno: ' + str(v.anno)}")
-    righe += ["", nostalgia.frasi(v.riassunto, quante=3, massimo=500), f"(Fonte: Wikipedia, {v.pagina})"]
+    righe += ["", nostalgia.frasi(v.riassunto, quante=3, massimo=500),
+              f"(Testo: Wikipedia, CC BY-SA 4.0, {v.pagina})"]
+    if foto_libera is not None:
+        righe.append(f"(Foto: {v.foto_crediti}, via Wikimedia Commons)")
     if nostre:
         righe += ["", "Nelle foto, pezzi passati dalle nostre mani."]
     righe += ["", f"E tu? {domanda} Raccontacelo nei commenti 👇", "", instagram._tag(nostre, db)]

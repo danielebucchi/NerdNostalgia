@@ -52,6 +52,36 @@ def _get(url: str, params: Optional[dict] = None) -> Optional[dict]:
 WIKI = "https://it.wikipedia.org"
 WIKIDATA = "https://www.wikidata.org/wiki/Special:EntityData/{}.json"
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/{}?width=1200"
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+
+# Licenze che permettono l'uso commerciale senza obblighi sulle nostre grafiche:
+# pubblico dominio, CC0 e CC BY (basta citare autore e licenza). Escluse NC
+# (niente uso commerciale), ND (niente modifiche) e SA (il post diventerebbe
+# CC BY-SA a sua volta).
+LICENZE_OK = re.compile(r"^(public domain|pd\b|cc0|cc[- ]by \d)", re.IGNORECASE)
+LICENZE_NO = re.compile(r"\b(nc|nd|sa)\b|non[- ]commercial|share", re.IGNORECASE)
+
+
+def licenza_foto(nome_file: str) -> Optional[str]:
+    """I crediti della foto ("Autore, CC BY 4.0") se la licenza e' tra quelle
+    ammesse, altrimenti None e la foto non si usa. Dai metadati di Commons."""
+    dati = card_names_it._in_cache(
+        f"commons:licenza:{nome_file}",
+        lambda: _get(COMMONS_API, {"action": "query", "titles": f"File:{nome_file}", "prop": "imageinfo",
+                                   "iiprop": "extmetadata", "format": "json"}))
+    pagine = ((dati or {}).get("query") or {}).get("pages") or {}
+    for pagina in pagine.values():
+        meta = ((pagina.get("imageinfo") or [{}])[0]).get("extmetadata") or {}
+        licenza = re.sub(r"<[^>]+>", "", (meta.get("LicenseShortName") or {}).get("value") or "").strip()
+        autore = re.sub(r"<[^>]+>", "", (meta.get("Artist") or {}).get("value") or "").strip()
+        if not licenza or not LICENZE_OK.search(licenza) or LICENZE_NO.search(licenza):
+            LOGGER.info("Foto Commons %s scartata: licenza %r", nome_file, licenza)
+            return None
+        if re.match(r"cc[- ]by", licenza, re.IGNORECASE) and not autore:
+            return None  # CC BY senza autore: non si puo' attribuire
+        licenza = "pubblico dominio" if licenza.lower().startswith(("public domain", "pd")) else licenza
+        return f"{autore[:80]}, {licenza}" if autore else licenza
+    return None
 
 # Parole del titolo che non sono il nome del gioco.
 RUMORE = {
@@ -83,7 +113,8 @@ class Voce:
     data: Optional[str]              # "1996-06-23" se nota al giorno
     riassunto: str
     pagina: str
-    foto: Optional[str] = None       # URL Commons, solo se libera
+    foto: Optional[str] = None       # URL Commons, solo se libera (vedi licenza_foto)
+    foto_crediti: Optional[str] = None  # "Evan-Amos, pubblico dominio": va scritto accanto alla foto
     tipo: str = "videogioco"         # videogioco, console, giocattolo
     extra: Dict[str, str] = field(default_factory=dict)
 
@@ -143,17 +174,19 @@ def voce(titolo_pagina: str, tipo: str) -> Optional[Voce]:
     data = _anno_data(claims, "P577") or _anno_data(claims, "P571") or _anno_data(claims, "P580")
     if not data or not data[:4].isdigit():
         return None
-    foto = None
+    foto = crediti = None
     for c in claims.get("P18", [])[:1]:
         nome = ((c.get("mainsnak") or {}).get("datavalue") or {}).get("value")
         if isinstance(nome, str):
-            foto = COMMONS.format(quote(nome.replace(" ", "_")))
+            crediti = licenza_foto(nome)
+            if crediti:
+                foto = COMMONS.format(quote(nome.replace(" ", "_")))
     giorno_noto = data[5:7] != "00" and data[8:10] != "00"
     return Voce(titolo=riassunto.get("title") or titolo_pagina, anno=int(data[:4]),
                 data=data if giorno_noto else None, riassunto=(riassunto.get("extract") or "").strip(),
                 pagina=((riassunto.get("content_urls") or {}).get("desktop") or {}).get("page")
                 or f"{WIKI}/wiki/{quote(titolo_pagina)}",
-                foto=foto, tipo=tipo)
+                foto=foto, foto_crediti=crediti, tipo=tipo)
 
 
 def per_articolo(titolo: str, tipo: str) -> Optional[Voce]:
