@@ -11,6 +11,8 @@ import { MarketplaceSyncBox } from "@/components/admin/MarketplaceSyncBox";
 import { Sortable } from "@/components/admin/Sortable";
 import { adminApi } from "@/lib/admin-api";
 import { prefetchImages, shareOrDownloadAll } from "@/lib/download";
+import { compressImage } from "@/lib/image-compress";
+import { uploadWithRetry } from "@/lib/upload-retry";
 import type { Article } from "@/lib/types";
 
 interface PageProps {
@@ -24,7 +26,8 @@ export default function AdminArticleEditPage({ params }: PageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  // "Carico 2 di 5…" mentre carica, null quando e' fermo.
+  const [uploading, setUploading] = useState<string | null>(null);
 
   async function reload() {
     setLoading(true);
@@ -74,19 +77,23 @@ export default function AdminArticleEditPage({ params }: PageProps) {
     }
   }
 
+  // Piu' foto insieme, una dopo l'altra: compresse lato client (le foto del
+  // telefono superano i 5 MB, e su iPhone escono in HEIC).
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    setError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const a = await adminApi.postForm<Article>(`/api/articles/${id}/upload-image`, fd);
-      setArticle(a);
+      for (let i = 0; i < files.length; i++) {
+        setUploading(`Carico ${i + 1} di ${files.length}…`);
+        const fd = new FormData();
+        fd.append("file", await compressImage(files[i]));
+        setArticle(await uploadWithRetry<Article>(`/api/articles/${id}/upload-image`, fd));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setUploading(false);
+      setUploading(null);
       e.target.value = "";
     }
   }
@@ -312,11 +319,11 @@ export default function AdminArticleEditPage({ params }: PageProps) {
               />
             )}
             <label className="btn btn-ghost text-sm inline-flex cursor-pointer">
-              {uploading ? "Caricamento…" : "📷 Carica immagine"}
-              <input type="file" accept="image/*" hidden onChange={handleUpload} disabled={uploading} />
+              {uploading ?? "📷 Carica foto"}
+              <input type="file" accept="image/*" multiple hidden onChange={handleUpload} disabled={!!uploading} />
             </label>
             <p className="text-xs text-ink-soft mt-2">
-              Formati: JPEG / PNG / WebP / GIF. Dimensione max 5 MB.
+              Puoi sceglierne più di una insieme. Formati: JPEG / PNG / WebP / GIF.
             </p>
           </div>
 
