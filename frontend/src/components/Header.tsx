@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PreferenzeCookie } from "@/components/legal/PreferenzeCookie";
 import { getPublicSettings } from "@/lib/api";
 import { CartNavLink } from "@/components/CartNavLink";
 import { CustomerNav } from "@/components/CustomerNav";
@@ -188,6 +189,8 @@ export async function Footer() {
           <Link href="/cookie-policy" className="hover:text-lilac-deep hover:underline">
             Cookie Policy
           </Link>
+          <span aria-hidden="true" className="opacity-40">·</span>
+          <PreferenzeCookie className="hover:text-lilac-deep hover:underline" />
         </nav>
         <div>
           © {new Date().getFullYear()} NerdNostalgia · made with{" "}

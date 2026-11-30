@@ -1,5 +1,6 @@
 import { BackToTop } from "@/components/BackToTop";
 import { CookieBanner } from "@/components/CookieBanner";
+import { GoogleAnalytics } from "@/components/legal/ConConsenso";
 import { Footer, Header, Topbar } from "@/components/Header";
 import { WhatsappFab } from "@/components/WhatsappFab";
 
@@ -13,6 +14,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <WhatsappFab />
       <BackToTop />
       <CookieBanner />
+      <GoogleAnalytics />
     </>
   );
 }
