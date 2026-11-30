@@ -10,7 +10,7 @@ import { EbayPublishBox } from "@/components/admin/EbayPublishBox";
 import { MarketplaceSyncBox } from "@/components/admin/MarketplaceSyncBox";
 import { Sortable } from "@/components/admin/Sortable";
 import { adminApi } from "@/lib/admin-api";
-import { shareOrDownloadAll } from "@/lib/download";
+import { prefetchImages, shareOrDownloadAll } from "@/lib/download";
 import type { Article } from "@/lib/types";
 
 interface PageProps {
@@ -42,6 +42,13 @@ export default function AdminArticleEditPage({ params }: PageProps) {
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // Su mobile le foto si preparano subito: lo share sheet va aperto entro
+  // pochi istanti dal tocco su "Scarica foto".
+  const imagesKey = article?.images.join("|") ?? "";
+  useEffect(() => {
+    if (imagesKey) prefetchImages(imagesKey.split("|"));
+  }, [imagesKey]);
 
   async function doAction(action: "publish" | "sell" | "archive") {
     setBusy(true);

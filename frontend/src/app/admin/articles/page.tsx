@@ -13,7 +13,18 @@ import { adminApi } from "@/lib/admin-api";
 import { formatPrice } from "@/lib/api";
 import type { Article, ArticleListResponse } from "@/lib/types";
 
-const STATUS_OPTIONS = ["", "DRAFT", "PUBLISHED", "SOLD", "ARCHIVED"] as const;
+const STATUS_OPTIONS = ["PUBLISHED", "DRAFT", "SOLD", "ARCHIVED", ""] as const;
+
+// "manual" e' l'ordine del catalogo, l'unico in cui si puo' trascinare.
+const SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: "manual", label: "Ordine del catalogo" },
+  { value: "price_desc", label: "Più costosi" },
+  { value: "price_asc", label: "Meno costosi" },
+  { value: "newest", label: "Aggiunti di recente" },
+  { value: "oldest", label: "Più vecchi" },
+  { value: "updated", label: "Modificati di recente" },
+  { value: "title", label: "Titolo A→Z" },
+];
 
 // Filtro "non collegati": gli articoli che mancano su un marketplace (o su
 // tutti e tre), per sapere cosa resta da mettere in vendita altrove.
@@ -34,7 +45,9 @@ const STATUS_CHIP: Record<string, string> = {
 
 function ArticlesListContent() {
   const search = useSearchParams();
-  const [status, setStatus] = useState<string>(search.get("status") ?? "");
+  // Di default solo i pubblicati: i venduti si guardano solo se richiesti.
+  const [status, setStatus] = useState<string>(search.get("status") ?? "PUBLISHED");
+  const [sort, setSort] = useState<string>(search.get("sort") ?? "manual");
   const [query, setQuery] = useState<string>(search.get("search") ?? "");
   const [unlinked, setUnlinked] = useState<string>(search.get("unlinked") ?? "");
   const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
@@ -49,6 +62,7 @@ function ArticlesListContent() {
     if (status) qs.set("status", status);
     if (debouncedQuery) qs.set("search", debouncedQuery);
     if (unlinked) qs.set("unlinked", unlinked);
+    if (sort !== "manual") qs.set("sort", sort);
     return qs;
   }
 
@@ -105,7 +119,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -144,7 +158,9 @@ function ArticlesListContent() {
     const perId = new Map([...items, ...extraFiltered].map((a) => [a.id, a]));
     return [...perId.values()].filter((a) => scelti.has(a.id));
   }, [items, extraFiltered, scelti]);
-  const reorderEnabled = !debouncedQuery && !status && !unlinked && !seleziona;
+  // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
+  const reorderEnabled =
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -269,7 +285,7 @@ function ArticlesListContent() {
         )}
       </div>
 
-      <div className="flex gap-2 mb-6 flex-wrap">
+      <div className="flex gap-2 mb-6 flex-wrap items-center">
         {STATUS_OPTIONS.map((s) => (
           <button
             key={s || "all"}
@@ -280,6 +296,18 @@ function ArticlesListContent() {
             {s || "Tutti"}
           </button>
         ))}
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          className="chip cursor-pointer sm:ml-auto"
+          aria-label="Ordina per"
+        >
+          {SORT_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              ↕ {o.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex gap-2 mb-6 -mt-3 flex-wrap items-center">

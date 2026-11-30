@@ -379,14 +379,8 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Quick actions */}
+      {/* "Nuovo lotto" tolto: i lotti per ora non si usano (/admin/lotti resta raggiungibile) */}
       <div className="grid sm:grid-cols-2 gap-3 mt-2">
-        <Link href="/admin/lotti/new" className="card card-clickable p-5 flex items-start gap-3">
-          <span className="text-2xl">📦</span>
-          <div>
-            <h3 className="display text-base text-ink">Nuovo lotto</h3>
-            <p className="text-ink-soft text-xs mt-1">Wizard creazione lotto + item.</p>
-          </div>
-        </Link>
         <Link href="/admin/articles/new" className="card card-clickable p-5 flex items-start gap-3">
           <span className="text-2xl">➕</span>
           <div>

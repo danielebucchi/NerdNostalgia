@@ -55,6 +55,18 @@ def _collegato_a(unlinked: str) -> list:
     return condizioni
 
 
+# Ordinamenti della lista articoli. "manual" e' l'ordine del catalogo
+# (trascinato a mano in admin); id in coda tiene stabile la paginazione.
+ARTICLE_SORTS = {
+    "manual": (asc(Article.display_order), desc(Article.created_at)),
+    "price_desc": (desc(Article.price),),
+    "price_asc": (asc(Article.price),),
+    "newest": (desc(Article.created_at),),
+    "oldest": (asc(Article.created_at),),
+    "updated": (desc(Article.updated_at),),
+    "title": (func.lower(Article.title),),
+}
+
 class ArticleHelper(BaseHelper):
 
     def __init__(self, db: Session = Depends(get_db)):
@@ -79,6 +91,7 @@ class ArticleHelper(BaseHelper):
         search: Optional[str] = None,
         include_reserved: bool = False,
         unlinked: Optional[str] = None,
+        sort: Optional[str] = None,
     ) -> Tuple[List[Article], int]:
         query = self.db.query(Article)
 
@@ -112,7 +125,7 @@ class ArticleHelper(BaseHelper):
 
         total = query.count()
         items = (
-            query.order_by(asc(Article.display_order), desc(Article.created_at))
+            query.order_by(*ARTICLE_SORTS[sort or "manual"], desc(Article.id))
             .offset(skip)
             .limit(limit)
             .all()

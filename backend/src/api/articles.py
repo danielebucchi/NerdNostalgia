@@ -297,6 +297,11 @@ def list_articles(
         description="Solo gli articoli NON collegati a quel marketplace; "
                     "'all' = non collegati a nessuno dei tre (Vinted, eBay, CardTrader).",
     ),
+    sort: Literal["manual", "price_desc", "price_asc", "newest", "oldest", "updated", "title"] = Query(
+        "manual",
+        description="Ordinamento: 'manual' = ordine del catalogo; prezzo, data di "
+                    "creazione, ultima modifica o titolo.",
+    ),
     article_helper: ArticleHelper = Depends(get_article_helper),
     category_helper: CategoryHelper = Depends(get_category_helper),
 ):
@@ -321,6 +326,7 @@ def list_articles(
         search=search,
         include_reserved=include_reserved,
         unlinked=unlinked,
+        sort=sort,
     )
 
     return ArticleListResponse(

@@ -196,3 +196,15 @@ def test_filter_articles_not_linked_to_marketplaces(client, db_session, admin_us
     assert titoli("ebay") == {"Nessuno", "Vinted", "CardTrader"}
     assert titoli("cardtrader") == {"Nessuno", "Vinted", "eBay", "Carta su eBay"}
     assert client.get("/api/articles/?unlinked=boh").status_code == 422
+
+
+def test_list_sorted_by_price(client, seed_articles):
+    def titoli(sort):
+        r = client.get(f"/api/articles/?sort={sort}")
+        assert r.status_code == 200
+        return [a["title"] for a in r.json()["items"]]
+
+    assert titoli("price_desc") == ["Nintendo 64 perfetto", "Game Boy Color giallo", "PS2 slim nera"]
+    assert titoli("price_asc") == ["PS2 slim nera", "Game Boy Color giallo", "Nintendo 64 perfetto"]
+    assert titoli("title") == ["Game Boy Color giallo", "Nintendo 64 perfetto", "PS2 slim nera"]
+    assert client.get("/api/articles/?sort=boh").status_code == 422
