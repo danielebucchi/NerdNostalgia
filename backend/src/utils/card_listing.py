@@ -596,10 +596,17 @@ def _numero_breve(card: PersonalCard) -> Optional[str]:
     return codice or None
 
 
-def vinted_title(card: PersonalCard) -> str:
-    """Es. "Spearow 61 ex guardiani dei cristalli IT pokemon": nome, numero
-    corto, set in minuscolo, lingua, gioco. Le parole che si scrivono nella
-    ricerca di Vinted, senza la punteggiatura del titolo del sito."""
+# Le condizioni che vale la pena scrivere nel titolo Vinted: chi cerca carte
+# in ottimo stato scrive "near mint" nella ricerca.
+CONDIZIONI_TITOLO_VINTED = {"Mint": "mint", "Near Mint": "near mint"}
+
+
+def vinted_title(card: PersonalCard, con_condizione: bool = True) -> str:
+    """Es. "Spearow 61 ex guardiani dei cristalli IT pokemon near mint":
+    nome, numero corto, set in minuscolo, lingua, gioco e, se e' Mint o Near
+    Mint, la condizione. Le parole che si scrivono nella ricerca di Vinted,
+    senza la punteggiatura del titolo del sito. `con_condizione=False` da' il
+    titolo di prima, quello degli annunci gia' pubblicati."""
     parti = [nome_vetrina(card), _numero_breve(card)]
     if card.reverse:
         parti.append("reverse")
@@ -607,6 +614,8 @@ def vinted_title(card: PersonalCard) -> str:
         parti.append("1a edizione")
     parti += [(set_vetrina(card) or "").lower(), (card.language or "").upper(),
               NOMI_GIOCO.get(card.game_id or 0, "").lower()]
+    if con_condizione:
+        parti.append(CONDIZIONI_TITOLO_VINTED.get(card.condition or ""))
     return " ".join(p for p in parti if p)
 
 
@@ -657,9 +666,12 @@ def vinted_price(card: PersonalCard) -> Optional[float]:
 
 
 def vinted_description(card: PersonalCard) -> str:
-    """Titolo e lingua; il footer Vinted lo aggiunge chi copia (impostazioni)."""
+    """Titolo, condizione e lingua; il footer Vinted lo aggiunge chi copia
+    (impostazioni)."""
     lingua = LINGUE_EBAY.get((card.language or "").lower(), card.language or "")
     righe = [vinted_title(card)]
+    if card.condition:
+        righe.append(f"Condizione: {CONDIZIONI_IT.get(card.condition, card.condition)}")
     if lingua:
         righe.append(f"Lingua {lingua.lower()}")
     return "\n".join(righe)

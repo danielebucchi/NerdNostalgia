@@ -208,3 +208,23 @@ def test_list_sorted_by_price(client, seed_articles):
     assert titoli("price_asc") == ["PS2 slim nera", "Game Boy Color giallo", "Nintendo 64 perfetto"]
     assert titoli("title") == ["Game Boy Color giallo", "Nintendo 64 perfetto", "PS2 slim nera"]
     assert client.get("/api/articles/?sort=boh").status_code == 422
+
+
+def test_filter_cards_by_condition_and_first_edition(client, db_session, admin_user):
+    def art(title, condition, first):
+        db_session.add(Article(user_id=admin_user.id, title=title, price=5, status=ArticleStatus.PUBLISHED,
+                               card_condition=condition, card_first_edition=first))
+    art("NM 1a", "Near Mint", True)
+    art("NM", "Near Mint", False)
+    art("SP 1a", "Slightly Played", True)
+    art("Console", None, False)
+    db_session.commit()
+
+    def titoli(qs):
+        r = client.get(f"/api/articles/?{qs}")
+        assert r.status_code == 200
+        return {a["title"] for a in r.json()["items"]}
+
+    assert titoli("card_condition=Near%20Mint") == {"NM 1a", "NM"}
+    assert titoli("first_edition=true") == {"NM 1a", "SP 1a"}
+    assert titoli("card_condition=Near%20Mint&first_edition=true") == {"NM 1a"}

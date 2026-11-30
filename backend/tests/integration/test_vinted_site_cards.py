@@ -63,6 +63,15 @@ def test_copied_card_is_linked_by_its_vinted_title(client, admin_headers, db_ses
     assert db_session.get(Article, art_id).vinted_item_id == 888
 
 
+def test_listing_with_the_old_title_is_still_linked(client, admin_headers, db_session, mondo_finto):
+    """Gli annunci pubblicati prima che il titolo dicesse "near mint"."""
+    from utils.card_listing import vinted_title
+    card, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    _sync(client, admin_headers, _annuncio(890, vinted_title(card, con_condizione=False)))
+    db_session.expire_all()
+    assert db_session.get(Article, art_id).vinted_item_id == 890
+
+
 def test_two_identical_cards_are_not_guessed(client, admin_headers, db_session, mondo_finto):
     from utils.card_listing import vinted_title
     card, a = _carta_sul_sito(client, admin_headers, db_session)

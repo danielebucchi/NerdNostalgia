@@ -92,6 +92,8 @@ class ArticleHelper(BaseHelper):
         include_reserved: bool = False,
         unlinked: Optional[str] = None,
         sort: Optional[str] = None,
+        card_condition: Optional[str] = None,
+        first_edition: Optional[bool] = None,
     ) -> Tuple[List[Article], int]:
         query = self.db.query(Article)
 
@@ -122,6 +124,10 @@ class ArticleHelper(BaseHelper):
 
         if unlinked:
             query = query.filter(~or_(*_collegato_a(unlinked)))
+        if card_condition:
+            query = query.filter(Article.card_condition == card_condition)
+        if first_edition is not None:
+            query = query.filter(Article.card_first_edition.is_(first_edition))
 
         total = query.count()
         items = (

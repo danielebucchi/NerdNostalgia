@@ -122,7 +122,9 @@ function buildDescription(article: Article, footer: string): string {
   const meta: string[] = [];
   if (article.brand) meta.push(`Marca: ${article.brand}`);
   if (article.model) meta.push(`Modello: ${article.model}`);
-  if (article.condition) meta.push(`Condizione: ${article.condition}`);
+  // Per le carte conta la condizione della carta (Near Mint…), non "USED".
+  if (article.card_condition) meta.push(`Condizione: ${article.card_condition}`);
+  else if (article.condition) meta.push(`Condizione: ${article.condition}`);
   if (article.dimensions_cm) meta.push(`Dimensioni: ${article.dimensions_cm} cm`);
   if (article.weight_kg) meta.push(`Peso: ${article.weight_kg} kg`);
   if (meta.length > 0) {
@@ -220,6 +222,12 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
     const vintedCarta = config.key === "vinted" && article.vinted_title;
     if (field === "title") {
       text = vintedCarta ? article.vinted_title! : article.title;
+      // Su Vinted chi cerca carte in ottimo stato scrive "near mint".
+      const cond = article.card_condition;
+      if (config.key === "vinted" && !vintedCarta && (cond === "Near Mint" || cond === "Mint")
+          && !text.toLowerCase().includes(cond.toLowerCase())) {
+        text = `${text} ${cond.toLowerCase()}`;
+      }
     } else if (field === "description") {
       text = vintedCarta
         ? [article.vinted_description, footer].filter(Boolean).join("\n")

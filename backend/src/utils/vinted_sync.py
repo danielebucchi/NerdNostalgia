@@ -263,8 +263,9 @@ def _norm_titolo(t: Optional[str]) -> str:
 
 def _carta_del_sito(db: Session, item: VintedItem) -> Optional[Article]:
     """L'articolo di una carta dello scanner il cui titolo Vinted (quello
-    copiato dal pannello, card_listing.vinted_title) e' il titolo di
-    questo annuncio. Solo se ce n'e' uno: due copie della stessa carta
+    copiato dal pannello, card_listing.vinted_title, anche nella versione
+    senza condizione degli annunci piu' vecchi) e' il titolo di questo
+    annuncio. Solo se ce n'e' uno: due copie della stessa carta
     avrebbero lo stesso titolo, e meglio non agganciare che sbagliare."""
     from models.db import PersonalCard
     from utils.card_listing import vinted_title
@@ -276,7 +277,8 @@ def _carta_del_sito(db: Session, item: VintedItem) -> Optional[Article]:
                  .filter(PersonalCard.article_id.isnot(None), PersonalCard.status != "SOLD").all()):
         art = card.article
         if (art is not None and art.vinted_item_id is None and art.status == ArticleStatus.PUBLISHED
-                and _norm_titolo(vinted_title(card)) == cercato):
+                and cercato in (_norm_titolo(vinted_title(card)),
+                                _norm_titolo(vinted_title(card, con_condizione=False)))):
             trovati.append(art)
     return trovati[0] if len(trovati) == 1 else None
 

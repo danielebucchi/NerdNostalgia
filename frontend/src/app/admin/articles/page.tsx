@@ -11,6 +11,7 @@ import { SwipeRow } from "@/components/admin/SwipeRow";
 import { useUndo } from "@/components/admin/useUndo";
 import { adminApi } from "@/lib/admin-api";
 import { formatPrice } from "@/lib/api";
+import { CT_CONDITIONS } from "@/lib/cardtrader-options";
 import type { Article, ArticleListResponse } from "@/lib/types";
 
 const STATUS_OPTIONS = ["PUBLISHED", "DRAFT", "SOLD", "ARCHIVED", ""] as const;
@@ -36,6 +37,12 @@ const UNLINKED_OPTIONS: { value: string; label: string }[] = [
   { value: "cardtrader", label: "Senza CardTrader" },
 ];
 
+// Le sigle di CardTrader, come nei titoli delle carte sul sito.
+const SIGLE_CONDIZIONE: Record<string, string> = {
+  Mint: "M", "Near Mint": "NM", "Slightly Played": "SP",
+  "Moderately Played": "MP", Played: "PL", Poor: "PO",
+};
+
 const STATUS_CHIP: Record<string, string> = {
   DRAFT: "chip-lilac",
   PUBLISHED: "chip-mint",
@@ -50,6 +57,9 @@ function ArticlesListContent() {
   const [sort, setSort] = useState<string>(search.get("sort") ?? "manual");
   const [query, setQuery] = useState<string>(search.get("search") ?? "");
   const [unlinked, setUnlinked] = useState<string>(search.get("unlinked") ?? "");
+  // Filtri carte: es. solo le Near Mint da mettere su Vinted.
+  const [cardCondition, setCardCondition] = useState<string>(search.get("card_condition") ?? "");
+  const [firstEdition, setFirstEdition] = useState<boolean>(search.get("first_edition") === "true");
   const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
@@ -63,6 +73,8 @@ function ArticlesListContent() {
     if (debouncedQuery) qs.set("search", debouncedQuery);
     if (unlinked) qs.set("unlinked", unlinked);
     if (sort !== "manual") qs.set("sort", sort);
+    if (cardCondition) qs.set("card_condition", cardCondition);
+    if (firstEdition) qs.set("first_edition", "true");
     return qs;
   }
 
@@ -119,7 +131,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -160,7 +172,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -325,6 +337,36 @@ function ArticlesListContent() {
         {unlinked && !loading && (
           <span className="text-xs text-ink-soft">
             {total} articol{total === 1 ? "o" : "i"}
+            {total > items.length ? ` (ne vedi ${items.length})` : ""}
+          </span>
+        )}
+      </div>
+
+      <div className="flex gap-2 mb-6 -mt-3 flex-wrap items-center">
+        <span className="text-xs text-ink-soft font-semibold">Carte:</span>
+        {["", ...CT_CONDITIONS].map((c) => (
+          <button
+            key={c || "all-conditions"}
+            type="button"
+            onClick={() => setCardCondition(c)}
+            className={`chip cursor-pointer ${cardCondition === c ? "chip-pink" : ""}`}
+            title={c || "Qualsiasi condizione"}
+            aria-pressed={cardCondition === c}
+          >
+            {c ? SIGLE_CONDIZIONE[c] : "Tutte"}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setFirstEdition((v) => !v)}
+          className={`chip cursor-pointer ${firstEdition ? "chip-pink" : ""}`}
+          aria-pressed={firstEdition}
+        >
+          1ª ed.
+        </button>
+        {(cardCondition || firstEdition) && !loading && (
+          <span className="text-xs text-ink-soft">
+            {total} cart{total === 1 ? "a" : "e"}
             {total > items.length ? ` (ne vedi ${items.length})` : ""}
           </span>
         )}

@@ -41,15 +41,26 @@ def test_vinted_title_is_short_lowercase_and_italian():
     from utils.card_listing import vinted_description, vinted_title
     c = _carta(name="Spearow", name_it="Spearow", collection="EX Crystal Guardians",
                collection_it="EX Guardiani dei Cristalli", printed_code="061/100")
-    assert vinted_title(c) == "Spearow 61 ex guardiani dei cristalli IT pokemon"
-    assert vinted_description(c) == "Spearow 61 ex guardiani dei cristalli IT pokemon\nLingua italiano"
+    assert vinted_title(c) == "Spearow 61 ex guardiani dei cristalli IT pokemon near mint"
+    assert vinted_description(c) == (
+        "Spearow 61 ex guardiani dei cristalli IT pokemon near mint\n"
+        "Condizione: Near Mint (come nuova)\nLingua italiano")
+
+
+def test_vinted_title_says_only_the_top_conditions_the_description_all():
+    from utils.card_listing import vinted_description, vinted_title
+    c = _carta(condition="Slightly Played")
+    assert "played" not in vinted_title(c).lower()
+    assert "Condizione: Slightly Played (lievi segni d'uso)" in vinted_description(c)
+    assert vinted_title(_carta(condition="Mint")).endswith("pokemon mint")
+    assert not vinted_title(_carta(), con_condizione=False).endswith("near mint")
 
 
 def test_vinted_title_keeps_letter_codes_and_flags():
     from utils.card_listing import vinted_title
     c = _carta(name="Mago Nero", printed_code="LOB-IT005", collection="Legend of Blue Eyes",
                game_id=4, reverse=True)
-    assert vinted_title(c) == "Mago Nero LOB-IT005 reverse legend of blue eyes IT yu-gi-oh"
+    assert vinted_title(c) == "Mago Nero LOB-IT005 reverse legend of blue eyes IT yu-gi-oh near mint"
 
 
 def test_vinted_price_is_cardtrader_minimum_plus_two_rounded_up():

@@ -302,6 +302,10 @@ def list_articles(
         description="Ordinamento: 'manual' = ordine del catalogo; prezzo, data di "
                     "creazione, ultima modifica o titolo.",
     ),
+    card_condition: Optional[str] = Query(
+        None, max_length=30, description="Solo le carte in questa condizione, es. 'Near Mint'.",
+    ),
+    first_edition: Optional[bool] = Query(None, description="Solo le carte (non) prima edizione."),
     article_helper: ArticleHelper = Depends(get_article_helper),
     category_helper: CategoryHelper = Depends(get_category_helper),
 ):
@@ -327,6 +331,8 @@ def list_articles(
         include_reserved=include_reserved,
         unlinked=unlinked,
         sort=sort,
+        card_condition=card_condition,
+        first_edition=first_edition,
     )
 
     return ArticleListResponse(
