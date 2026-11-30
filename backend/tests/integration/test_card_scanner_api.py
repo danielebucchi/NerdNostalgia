@@ -1116,6 +1116,15 @@ def test_article_page_says_it_costs_less_here(client, admin_headers, db_session)
     +2 €) costano di piu', e la pagina lo sa."""
     carta = _carta_confermata(client, admin_headers)
     art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    # Finche' non e' in vendita altrove non c'e' niente da confrontare
+    assert client.get(f"/api/articles/{art_id}").json()["prices_elsewhere"] == {}
+
+    from models.db import Article, PersonalCard
+    from models.db.articles import VintedStatus
+    db_session.get(PersonalCard, carta["id"]).ebay_listing_id = "777"
+    db_session.get(PersonalCard, carta["id"]).cardtrader_product_id = 555
+    db_session.get(Article, art_id).vinted_status = VintedStatus.LISTED
+    db_session.commit()
     altrove = client.get(f"/api/articles/{art_id}").json()["prices_elsewhere"]
     assert altrove["ebay"] > 4.40 and altrove["vinted"] >= 6.0
     assert "cardtrader" not in altrove   # stesso prezzo del sito: niente da dire

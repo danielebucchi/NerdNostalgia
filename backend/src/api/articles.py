@@ -106,16 +106,21 @@ def _carta_collegata(article: Article):
 
 def _prezzi_altrove(article: Article, carta) -> dict:
     """Il prezzo dello stesso pezzo su eBay, Vinted e CardTrader, quando e'
-    piu' alto che qui. Per le carte dello scanner lo si calcola (commissioni
-    eBay, regola Vinted); per gli altri articoli si usa quello registrato
-    nei riquadri marketplace, se l'annuncio e' online."""
+    piu' alto che qui e l'annuncio c'e' davvero: "qui lo paghi meno" su un
+    marketplace dove il pezzo non e' in vendita non ha senso. Per le carte
+    dello scanner lo si calcola (commissioni eBay, regola Vinted); per gli
+    altri articoli si usa quello registrato nei riquadri marketplace."""
     prezzi = {}
     if carta is not None:
         from utils import card_listing as cl
         db = object_session(article)
-        for nome, calcola in (("ebay", lambda: cl.ebay_price(db, carta)),
-                              ("vinted", lambda: cl.vinted_price(carta)),
-                              ("cardtrader", lambda: cl.cardtrader_price(carta))):
+        in_vendita = carta.status != "SOLD"
+        canali = (("ebay", bool(carta.ebay_listing_id), lambda: cl.ebay_price(db, carta)),
+                  ("vinted", article.vinted_status == VintedStatus.LISTED, lambda: cl.vinted_price(carta)),
+                  ("cardtrader", bool(carta.cardtrader_product_id), lambda: cl.cardtrader_price(carta)))
+        for nome, online, calcola in canali:
+            if not (in_vendita and online):
+                continue
             try:
                 prezzi[nome] = calcola()
             except Exception:  # noqa: BLE001 — senza prezzo non si confronta
