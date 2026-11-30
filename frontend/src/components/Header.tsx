@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { datiVenditore } from "@/lib/azienda";
 import { PreferenzeCookie } from "@/components/legal/PreferenzeCookie";
 import { getPublicSettings } from "@/lib/api";
 import { CartNavLink } from "@/components/CartNavLink";
@@ -196,6 +197,13 @@ export async function Footer() {
           © {new Date().getFullYear()} NerdNostalgia · made with{" "}
           <span className="text-pink-ink">♥</span>
         </div>
+      </div>
+      {/* Dati del venditore su ogni pagina (art. 7 D.Lgs. 70/2003, art. 35
+          DPR 633/1972 per la partita IVA): da lib/azienda.ts. */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-6 -mt-2">
+        <address className="not-italic text-xs text-ink-soft leading-relaxed">
+          {datiVenditore().join(" · ")}
+        </address>
       </div>
     </footer>
   );

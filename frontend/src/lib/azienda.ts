@@ -30,3 +30,16 @@ export const ePlaceholder = (v: string) => v.startsWith("[");
 export function segnaposto(): string[] {
   return Object.entries(AZIENDA).filter(([, v]) => ePlaceholder(v)).map(([k]) => k);
 }
+
+/** Le voci del footer: ragione sociale, sede, P.IVA, REA, PEC, email. Il REA
+ * si toglie lasciandolo vuoto. */
+export function datiVenditore(): string[] {
+  return [
+    AZIENDA.ragioneSociale,
+    `Sede: ${AZIENDA.sede}`,
+    `P.IVA ${AZIENDA.piva}`,
+    AZIENDA.rea ? `REA ${AZIENDA.rea}` : "",
+    `PEC ${AZIENDA.pec}`,
+    AZIENDA.email,
+  ].filter(Boolean);
+}

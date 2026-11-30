@@ -89,6 +89,7 @@ TELEGRAM_URL = "https://t.me/NerdNostalgia"
 
 
 def _corpo(articoli: List[Article], link_revoca: str) -> Dict[str, str]:
+    from utils.azienda import firma
     from utils.email import _h, _site_url
     site = _site_url()
     righe_txt, celle = [], []
@@ -109,7 +110,7 @@ def _corpo(articoli: List[Article], link_revoca: str) -> Dict[str, str]:
              + f"\n\nTutto il catalogo: {site}\n"
              f"I nuovi arrivi in tempo reale, scambi e domande sul gruppo Telegram: {TELEGRAM_URL}\n\n"
              f"Ricevi questa email perche' hai acconsentito alle comunicazioni promozionali.\n"
-             f"Per non riceverle piu': {link_revoca}\n")
+             f"Per non riceverle piu': {link_revoca}\n\n{firma()}\n")
     html = f"""<html><body style="font-family:sans-serif;max-width:640px;margin:auto;color:#3d2a5c">
   <h2 style="color:#e879a8">Nuovi arrivi della settimana</h2>
   <table style="width:100%;border-collapse:collapse">{tabella}</table>
@@ -119,6 +120,7 @@ def _corpo(articoli: List[Article], link_revoca: str) -> Dict[str, str]:
   nuovi arrivi in tempo reale, scambi e domande.</p>
   <p style="color:#888;font-size:0.85em">Ricevi questa email perche' hai acconsentito alle comunicazioni promozionali.
   <a href="{_h(link_revoca)}" style="color:#888">Revoca il consenso</a>.</p>
+  <p style="color:#888;font-size:0.8em">{_h(firma())}</p>
 </body></html>"""
     return {"text": testo, "html": html}
 

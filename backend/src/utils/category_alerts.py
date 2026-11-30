@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 from models.db import Article, CategoryAlert
 from utils.email import _h, send_email
 
+from utils.azienda import firma
+
 LOGGER = logging.getLogger("category_alerts")
 
 
@@ -116,6 +118,8 @@ def notify_new_article(db: Session, article: Article) -> int:
             "",
             "--",
             f"Per non ricevere piu' queste comunicazioni: {unsub_url}",
+            "",
+            firma(),
         ]
         html = f"""
         <div style="font-family:sans-serif;max-width:560px">
@@ -132,6 +136,7 @@ def notify_new_article(db: Session, article: Article) -> int:
             Nerd Nostalgia.<br>
             <a href="{_h(unsub_url)}" style="color:#888">Revoca il consenso</a>
           </p>
+          <p style="font-size:11px;color:#888">{_h(firma())}</p>
         </div>
         """
         try:

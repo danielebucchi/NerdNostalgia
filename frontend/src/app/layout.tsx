@@ -13,6 +13,7 @@ import "@fontsource/manrope/latin-800.css";
 import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
 import { SettingsProvider } from "@/lib/settings-context";
+import { AZIENDA, ePlaceholder } from "@/lib/azienda";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -85,6 +86,10 @@ const organizationJsonLd = {
   logo: `${SITE_URL}/logo.png`,
   description: SITE_DESCRIPTION,
   areaServed: "IT",
+  // Dati legali solo quando sono compilati: a Google non vanno i segnaposto.
+  ...(!ePlaceholder(AZIENDA.ragioneSociale) && { legalName: AZIENDA.ragioneSociale }),
+  ...(!ePlaceholder(AZIENDA.piva) && { vatID: AZIENDA.piva }),
+  ...(!ePlaceholder(AZIENDA.sede) && { address: AZIENDA.sede }),
   contactPoint: {
     "@type": "ContactPoint",
     contactType: "customer service",

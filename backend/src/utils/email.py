@@ -427,6 +427,7 @@ Email:     {_h(order.buyer_email)}</pre>
 
 
 def send_order_confirmation(order) -> bool:
+    from utils.azienda import firma
     """Conferma d'ordine al COMPRATORE, mandata quando il pagamento risulta
     incassato.
 
@@ -494,6 +495,8 @@ Nota: qualora questa comunicazione fosse stata recapitata fra la posta
 indesiderata, La invitiamo a contrassegnare il mittente come attendibile,
 affinché anche l'avviso di spedizione Le venga consegnato regolarmente.
 
+{firma()}
+
 Cordiali saluti
 Nerd Nostalgia
 {_site_url()}
@@ -543,7 +546,7 @@ Nerd Nostalgia
     anche l&apos;avviso di spedizione Le venga consegnato regolarmente.
   </p>
   <p style="color:#888; font-size:0.9em;">
-    Nerd Nostalgia · <a href="{_site_url()}">{_site_url()}</a>
+    Nerd Nostalgia · <a href="{_site_url()}">{_site_url()}</a><br>{_h(firma())}
   </p>
 </body></html>"""
 
@@ -560,6 +563,7 @@ Nerd Nostalgia
 def send_withdrawal_receipt(order, nome: str, articoli: str, quando) -> bool:
     """Conferma di ricezione del recesso fatto dal sito, su supporto
     durevole: contenuto della dichiarazione, data e ora."""
+    from utils.azienda import firma
     quando_txt = f"{quando:%d/%m/%Y alle %H:%M} (UTC)"
     text_body = f"""Gentile {nome},
 
@@ -579,6 +583,7 @@ Come proseguire:
 Per qualsiasi domanda può rispondere a questo messaggio.
 
 Nerd Nostalgia · {_site_url()}
+{firma()}
 """
     html_body = f"""<html><body style="font-family:Arial,sans-serif; color:#3d2a5c; max-width:600px;">
   <p>Gentile {_h(nome)},</p>
@@ -595,7 +600,7 @@ Nerd Nostalgia · {_site_url()}
       spedizione, prima del rimborso.</li>
   </ul>
   <p>Per qualsiasi domanda può rispondere a questo messaggio.</p>
-  <p style="color:#666; font-size:0.9em;">Nerd Nostalgia · <a href="{_site_url()}">{_site_url()}</a></p>
+  <p style="color:#666; font-size:0.9em;">Nerd Nostalgia · <a href="{_site_url()}">{_site_url()}</a><br>{_h(firma())}</p>
 </body></html>"""
     return send_email(
         to=order.buyer_email,
