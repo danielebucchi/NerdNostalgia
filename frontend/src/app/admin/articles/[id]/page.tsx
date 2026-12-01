@@ -8,6 +8,7 @@ import { ArticleForm } from "@/components/admin/ArticleForm";
 import { CardTraderBox } from "@/components/admin/CardTraderBox";
 import { EbayPublishBox } from "@/components/admin/EbayPublishBox";
 import { MarketplaceSyncBox } from "@/components/admin/MarketplaceSyncBox";
+import { conDettagli } from "@/lib/articleDetail";
 import { Sortable } from "@/components/admin/Sortable";
 import { adminApi } from "@/lib/admin-api";
 import { prefetchImages, shareOrDownloadAll } from "@/lib/download";
@@ -22,7 +23,10 @@ interface PageProps {
 export default function AdminArticleEditPage({ params }: PageProps) {
   const { id } = use(params);
   const router = useRouter();
-  const [article, setArticle] = useState<Article | null>(null);
+  const [article, setArticleGrezzo] = useState<Article | null>(null);
+  // Le risposte delle azioni non hanno i campi di dettaglio (titolo per
+  // Vinted, link ai marketplace...): restano quelli caricati all'apertura.
+  const setArticle = (a: Article) => setArticleGrezzo((prima) => conDettagli(a, prima));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
