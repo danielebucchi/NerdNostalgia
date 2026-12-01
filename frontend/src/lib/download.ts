@@ -47,8 +47,23 @@ function fetchBlob(url: string): Promise<Blob> {
  * un gesto dell'utente.
  */
 export function prefetchImages(urls: string[]): void {
-  if (typeof navigator === "undefined" || !navigator.canShare) return;
+  if (!usaCondivisione()) return;
   for (const u of urls) fetchBlob(u).catch(() => {});
+}
+
+/**
+ * Lo share sheet solo su telefono/tablet (dito, non mouse): li' serve per
+ * "Salva in galleria" e Vinted. Sul computer Chrome e Safari lo supportano
+ * ma aprono il pannello "Condividi" del sistema, e nella cartella Download
+ * non arrivava niente: li' si scaricano i file.
+ */
+function usaCondivisione(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    !!navigator.canShare &&
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse)").matches
+  );
 }
 
 /** Lo share sheet chiuso dall'utente non e' un errore; il resto si'. */
@@ -70,7 +85,7 @@ async function share(files: File[]): Promise<void> {
  * il browser non supporta la condivisione di file.
  */
 export async function shareImageUrl(url: string, filename: string): Promise<boolean> {
-  if (typeof navigator === "undefined" || !navigator.canShare) return false;
+  if (!usaCondivisione()) return false;
   const blob = await fetchBlob(url);
   const file = new File([blob], filename, { type: blob.type || "image/webp" });
   if (!navigator.canShare({ files: [file] })) return false;
@@ -100,11 +115,7 @@ export async function shareOrDownloadAll(
       }),
     );
   }
-  if (
-    typeof navigator !== "undefined" &&
-    navigator.canShare &&
-    navigator.canShare({ files })
-  ) {
+  if (usaCondivisione() && navigator.canShare({ files })) {
     await share(files);
     return;
   }
