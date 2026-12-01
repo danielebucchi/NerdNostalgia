@@ -667,14 +667,26 @@ def vinted_price(card: PersonalCard) -> Optional[float]:
 
 
 def vinted_description(card: PersonalCard) -> str:
-    """Titolo, condizione e lingua; il footer Vinted lo aggiunge chi copia
-    (impostazioni)."""
+    """Corta, come la scrive chi vende su Vinted:
+
+        Quilava di Armonio Rivali Predestinati 033
+        Lingua: Italiano
+        Condizione: Near mint
+
+    Il footer Vinted (impostazioni, es. "Spedizione Veloce") lo aggiunge il
+    pannello quando si copia."""
+    nome = " ".join(p for p in (nome_vetrina(card), set_vetrina(card),
+                                card.printed_code or card.card_number) if p)
+    if card.first_edition:
+        nome += " 1ª edizione"
+    if card.reverse:
+        nome += " reverse"
+    righe = [nome]
     lingua = LINGUE_EBAY.get((card.language or "").lower(), card.language or "")
-    righe = [vinted_title(card)]
-    if card.condition:
-        righe.append(f"Condizione: {CONDIZIONI_IT.get(card.condition, card.condition)}")
     if lingua:
-        righe.append(f"Lingua {lingua.lower()}")
+        righe.append(f"Lingua: {lingua}")
+    if card.condition:
+        righe.append(f"Condizione: {card.condition.capitalize()}")
     return "\n".join(righe)
 
 
