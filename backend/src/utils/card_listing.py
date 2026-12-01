@@ -700,9 +700,9 @@ def _copia_foto(card: PersonalCard, article: Article) -> list:
         path = storage.path_from_internal_url(u)
         if not path or not path.exists():
             continue
-        with open(path, "rb") as fh:
-            url, _ = storage.save_upload("articles", article.id, io.BytesIO(fh.read()), "image/webp")
-        urls.append(url)
+        # Con la carta nuda accanto: serve a riconoscerla come scan.
+        from utils import card_sfondo
+        urls.append(card_sfondo.copia(path, "articles", article.id))
     return urls
 
 

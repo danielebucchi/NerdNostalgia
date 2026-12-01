@@ -236,9 +236,8 @@ def _immagine_salvata(url: Optional[str]):
     path = storage.path_from_internal_url(url) if url else None
     if not path or not path.exists():
         return None
-    with open(path, "rb") as fh:
-        # Senza lo sfondo nero: chi analizza vuole i bordi della carta.
-        return card_sfondo.solo_carta(card_ocr.load_image(fh.read()))
+    # La carta nuda, senza tappetino: chi analizza vuole i bordi della carta.
+    return card_sfondo.leggi_carta(path)
 
 
 def _analizza(db: Session, scan: CardScan, blueprint_id: int, card_img=None) -> None:
@@ -331,11 +330,8 @@ def upload_scan(
     db.add(scan)
     db.commit()
 
-    buf = io.BytesIO()
-    # Salvata sullo sfondo nero: e' la foto della vetrina e delle inserzioni.
-    card_sfondo.su_sfondo_nero(card_img).save(buf, format="JPEG", quality=92)
-    buf.seek(0)
-    scan.image_url, _ = storage.save_upload("scans", scan.id, buf, "image/jpeg")
+    # Sul tappetino: e' la foto della vetrina e delle inserzioni.
+    scan.image_url = card_sfondo.salva("scans", scan.id, card_img)
     db.commit()
 
     _riconosci(db, scan, card_img, lettura)
@@ -449,12 +445,9 @@ def upload_back(
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, f"Immagine non leggibile: {exc}") from exc
-    buf = io.BytesIO()
-    card_sfondo.su_sfondo_nero(retro).save(buf, format="JPEG", quality=92)
-    buf.seek(0)
     if scan.back_image_url:
         storage.delete_file_for_url(scan.back_image_url)
-    scan.back_image_url, _ = storage.save_upload("scans", scan.id, buf, "image/jpeg")
+    scan.back_image_url = card_sfondo.salva("scans", scan.id, retro)
     # Retro arrivato dopo la conferma (lo script giornaliero, un giorno
     # dopo il fronte): va anche fra le foto della carta.
     if scan.personal_card_id:

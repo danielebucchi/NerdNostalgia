@@ -1,79 +1,76 @@
-"""Unit: le foto delle carte dello scanner sullo sfondo nero."""
+"""Unit: le foto delle carte dello scanner appoggiate sul tappetino."""
+import io
+
 from PIL import Image
 
 from utils import card_sfondo as sf
 from utils import storage
 
+GIALLO = (230, 190, 100)
 
-def _scan(w=200, h=280, piano=(0, 0, 0)):
-    """Una carta gialla ritagliata dallo scanner: negli angoli tondi resta
-    un po' del piano."""
-    img = Image.new("RGB", (w, h), (230, 190, 100))
-    for x, y in ((0, 0), (w - 3, 0), (0, h - 3), (w - 3, h - 3)):
-        for dx in range(3):
-            for dy in range(3):
-                img.putpixel((x + dx, y + dy), piano)
+
+def _scan():
+    """Una carta 500x700 su un po' di piano nero dello scanner."""
+    img = Image.new("RGB", (520, 720), (0, 0, 0))
+    img.paste(Image.new("RGB", (500, 700), GIALLO), (10, 10))
     return img
 
 
-def test_card_ends_up_in_the_middle_of_a_black_border():
-    out = sf.su_sfondo_nero(_scan())
-    bordo = round(280 * sf.MARGINE)
-    assert out.size == (200 + 2 * bordo, 280 + 2 * bordo)
-    assert out.getpixel((2, 2)) == (0, 0, 0)
-    assert out.getpixel((out.width // 2, out.height // 2)) == (230, 190, 100)
+def _vicino(a, b, tolleranza=12):
+    return all(abs(x - y) <= tolleranza for x, y in zip(a, b))
 
 
-def test_doing_it_twice_does_not_add_a_second_border():
-    una = sf.su_sfondo_nero(_scan())
-    assert sf.su_sfondo_nero(una).size == una.size
+def test_card_sits_in_the_middle_of_the_mat():
+    out = sf.componi(Image.new("RGB", (500, 700), GIALLO))
+    bordo = round(700 * sf.MARGINE)
+    assert out.size == (500 + 2 * bordo, 700 + 2 * bordo)
+    assert _vicino(out.getpixel((out.width // 2, out.height // 2)), GIALLO)
+    # Attorno il tappetino (grigio scuro), non il nero e non la carta
+    angolo = out.getpixel((3, 3))
+    assert 25 < max(angolo) < 140 and not _vicino(angolo, GIALLO)
+    # Angoli della carta arrotondati: lo spigolo esatto e' tappetino
+    assert not _vicino(out.getpixel((bordo, bordo)), GIALLO)
 
 
-def test_analysis_gets_the_card_without_the_border():
-    assert sf.solo_carta(sf.su_sfondo_nero(_scan())).size == (200, 280)
+def test_saved_scan_keeps_the_bare_card_for_the_analysis():
+    url = sf.salva("scans", 1, Image.new("RGB", (500, 700), GIALLO))
+    path = storage.path_from_internal_url(url)
+    assert sf.percorso_carta(path).exists()
+    assert sf.leggi_carta(path).size == (500, 700)
+    with Image.open(path) as im:
+        assert im.width > 500
+
+
+def test_retroactive_puts_old_scans_on_the_mat_once(tmp_path):
+    scan = tmp_path / "a.webp"
+    _scan().save(scan, format="WEBP")
+    assert sf._riscrivi(scan, scan=False) is True          # scan vecchio: angoli neri
+    assert (tmp_path / "a.thumb.webp").exists()
+    assert sf.leggi_carta(scan).size == (500, 700)          # ritagliato sulla carta
+    assert sf._riscrivi(scan, scan=False) is False          # gia' fatto: non si rifa'
 
 
 def test_photo_on_a_table_in_an_article_is_left_alone(tmp_path):
-    tavolo = Image.new("RGB", (300, 300), (150, 100, 60))
-    tavolo.paste(_scan(100, 140), (100, 80))
-    path = tmp_path / "foto.webp"
-    tavolo.save(path, format="WEBP")
-    assert sf._riscrivi(path, scan=False) is False
+    foto = tmp_path / "tavolo.webp"
+    Image.new("RGB", (600, 800), (150, 110, 70)).save(foto, format="WEBP")
+    assert sf._riscrivi(foto, scan=False) is False
+    with Image.open(foto) as im:
+        assert im.size == (600, 800)
 
 
-def test_retroactive_rewrites_scans_once_and_in_batches(tmp_path, monkeypatch, db_session):
-    monkeypatch.setattr(storage, "SCANS_UPLOADS_DIR", tmp_path)
-    for i in range(3):
-        (tmp_path / str(i)).mkdir()
-        _scan().save(tmp_path / str(i) / "a.webp", format="WEBP", lossless=True)
-    primo = sf.applica_a_tutto(db_session, limite=2)
-    assert primo["scan"] == 2 and primo["finito"] is False
-    secondo = sf.applica_a_tutto(db_session, limite=2)
-    assert secondo["scan"] == 1 and secondo["finito"] is True
-    # Rifatto: niente da riscrivere, e la miniatura c'e'
-    terzo = sf.applica_a_tutto(db_session, limite=2)
-    assert terzo["scan"] == 0 and terzo["gia_fatti"] == 3
-    with Image.open(tmp_path / "0" / "a.webp") as im:
-        assert im.size[0] > 200 and max(im.convert("RGB").getpixel((1, 1))) < sf.SOGLIA_NERO
-    assert (tmp_path / "0" / "a.thumb.webp").exists()
-
-
-def test_scan_uploaded_by_hand_in_an_article_goes_on_black_too():
-    import io
+def test_scan_uploaded_by_hand_in_an_article_goes_on_the_mat():
     buf = io.BytesIO()
     _scan().save(buf, format="PNG")
     buf.seek(0)
-    file_obj, tipo = sf.prepara_upload(buf, "image/png")
-    assert tipo == "image/jpeg"
-    with Image.open(file_obj) as im:
-        assert im.width > 200
+    path = storage.path_from_internal_url(sf.carica_in_articolo(1, buf, "image/png"))
+    assert sf.leggi_carta(path).size == (500, 700)
 
 
-def test_photo_on_a_table_uploaded_in_an_article_is_left_alone():
-    import io
-    tavolo = Image.new("RGB", (300, 300), (150, 100, 60))
+def test_photo_uploaded_in_an_article_is_saved_as_it_is():
     buf = io.BytesIO()
-    tavolo.save(buf, format="PNG")
-    raw = buf.getvalue()
-    file_obj, tipo = sf.prepara_upload(io.BytesIO(raw), "image/png")
-    assert tipo == "image/png" and file_obj.read() == raw
+    Image.new("RGB", (300, 300), (150, 100, 60)).save(buf, format="PNG")
+    buf.seek(0)
+    path = storage.path_from_internal_url(sf.carica_in_articolo(1, buf, "image/png"))
+    assert not sf.percorso_carta(path).exists()
+    with Image.open(path) as im:
+        assert im.size == (300, 300)

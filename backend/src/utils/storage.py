@@ -228,15 +228,17 @@ def delete_file_for_url(url: str) -> bool:
         except OSError:
             pass
 
-    # Best-effort: rimuove anche il .thumb.webp gemello
+    # Best-effort: rimuove anche i gemelli .thumb.webp e .carta.webp (la
+    # carta nuda delle foto sul tappetino, vedi card_sfondo)
     if path is not None and path.name.endswith(".webp") and not path.name.endswith(".thumb.webp"):
-        thumb_path = path.with_name(path.stem + ".thumb.webp")
-        if thumb_path.exists():
-            try:
-                thumb_path.unlink()
-                removed = True
-            except OSError:
-                pass
+        for suffisso in (".thumb.webp", ".carta.webp"):
+            gemello = path.with_name(path.stem + suffisso)
+            if gemello.exists():
+                try:
+                    gemello.unlink()
+                    removed = True
+                except OSError:
+                    pass
 
     return removed
 

@@ -1189,16 +1189,19 @@ def test_group_that_does_not_exist_leaves_the_article_as_it_was(client, admin_he
     assert db_session.query(PersonalCard).filter(PersonalCard.article_id == art.id).count() == 0
 
 
-def test_scan_is_saved_on_a_black_background_and_retroactive_is_idempotent(client, admin_headers):
-    from utils import storage
+def test_scan_is_saved_on_the_mat_and_retroactive_is_idempotent(client, admin_headers):
+    from utils import card_sfondo, storage
     scan = _carica(client, admin_headers).json()
     path = storage.path_from_internal_url(scan["image_url"])
     with Image.open(path) as im:
-        assert im.getpixel((2, 2))[:3] == (0, 0, 0)      # bordo nero attorno alla carta
+        assert max(im.getpixel((3, 3))[:3]) < 140                    # tappetino attorno alla carta
         assert max(im.getpixel((im.width // 2, im.height // 2))[:3]) > 200
+        composta = im.size
+    nuda = card_sfondo.leggi_carta(path).size                        # la carta nuda, per l'analisi
+    assert nuda[0] < composta[0] and nuda[1] < composta[1]
     r = client.post("/api/card-scanner/sfondo-nero", headers=admin_headers)
     assert r.status_code == 200, r.text
     assert r.json()["errori"] == 0
-    # Quelli gia' sullo sfondo nero non si toccano
+    # Quelli gia' sul tappetino non si toccano
     assert client.post("/api/card-scanner/sfondo-nero", headers=admin_headers).json()["scan"] == 0
     assert client.post("/api/card-scanner/sfondo-nero").status_code == 401

@@ -230,7 +230,7 @@ def test_filter_cards_by_condition_and_first_edition(client, db_session, admin_u
     assert titoli("card_condition=Near%20Mint&first_edition=true") == {"NM 1a"}
 
 
-def test_scan_uploaded_in_an_article_goes_on_a_black_background(client, admin_headers, seed_articles):
+def test_scan_uploaded_in_an_article_goes_on_the_mat(client, admin_headers, seed_articles):
     """Le foto fatte con lo scanner caricate a mano: come nello scanner."""
     import io
     from PIL import Image
@@ -250,5 +250,5 @@ def test_scan_uploaded_in_an_article_goes_on_a_black_background(client, admin_he
         for dx in range(3):
             for dy in range(3):
                 scan.putpixel((x + dx, y + dy), (0, 0, 0))
-    assert carica(scan)[0] > 200                                  # bordo nero aggiunto
+    assert carica(scan)[0] > 200                                  # sul tappetino
     assert carica(Image.new("RGB", (300, 300), (150, 100, 60))) == (300, 300)  # foto normale

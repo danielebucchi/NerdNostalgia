@@ -933,13 +933,8 @@ def upload_article_image(
         )
 
     try:
-        # Scan della carta (angoli neri): sullo sfondo nero come nello scanner.
-        file_obj, content_type = card_sfondo.prepara_upload(file.file, file.content_type or "")
-        url, _ = save_article_image(
-            article_id=article_id,
-            file_obj=file_obj,
-            content_type=content_type,
-        )
+        # Scan della carta (angoli neri): sul tappetino come nello scanner.
+        url = card_sfondo.carica_in_articolo(article_id, file.file, file.content_type or "")
     except UploadValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
