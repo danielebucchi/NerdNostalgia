@@ -518,3 +518,49 @@ def test_paying_needs_the_order_token(client, published_article, monkeypatch):
     assert client.post(f"/api/paypal/orders/{oid}?token=sbagliato123").status_code == 404
     assert client.post(f"/api/paypal/orders/{oid}/capture?token=sbagliato123").status_code == 404
     assert client.post(f"/api/paypal/orders/{oid}?token={tok}").json() == {"id": "PP1"}
+
+
+def test_unpaid_orders_expire_and_free_the_items(client, db_session, published_article):
+    """Non pagato entro 2 ore (+ margine): l'ordine si annulla e il pezzo torna
+    in vendita. Un pagamento Stripe arrivato dopo lo riprende se il pezzo e'
+    ancora libero."""
+    from datetime import datetime, timedelta
+    from models.db import Article, Order, OrderStatus
+    from helpers.reservation import scadi_non_pagati
+    from api.stripe import _mark_paid
+
+    oid = client.post("/api/orders/", json=_payload(published_article["id"])).json()["id"]
+    assert scadi_non_pagati(db_session) == 0                       # appena creato: resta
+    order = db_session.get(Order, oid)
+    order.created_at = datetime.utcnow() - timedelta(hours=3)
+    db_session.commit()
+    assert scadi_non_pagati(db_session) == 1
+    db_session.expire_all()
+    assert db_session.get(Order, oid).status == OrderStatus.CANCELLED
+    assert db_session.get(Article, published_article["id"]).reserved_order_id is None
+
+    _mark_paid(db_session, oid, "pi_tardivo")                      # pagato in ritardo, pezzo libero
+    db_session.expire_all()
+    assert db_session.get(Order, oid).status == OrderStatus.PAID
+
+
+def test_late_payment_on_a_resold_item_alerts_the_owner(client, db_session, published_article, monkeypatch):
+    from datetime import datetime, timedelta
+    from models.db import Order, OrderStatus
+    from helpers.reservation import scadi_non_pagati
+    from api.stripe import _mark_paid
+    from utils import email as em
+    inviate = []
+    monkeypatch.setattr(em, "send_email", lambda **kw: inviate.append(kw) or True)
+
+    primo = client.post("/api/orders/", json=_payload(published_article["id"])).json()["id"]
+    db_session.get(Order, primo).created_at = datetime.utcnow() - timedelta(hours=3)
+    db_session.commit()
+    scadi_non_pagati(db_session)
+    secondo = client.post("/api/orders/", json=_payload(published_article["id"], buyer_email="b@test.it")).json()["id"]
+    assert secondo                                                   # il pezzo e' di nuovo in un ordine
+
+    _mark_paid(db_session, primo, "pi_tardivo")
+    db_session.expire_all()
+    assert db_session.get(Order, primo).status == OrderStatus.CANCELLED
+    assert any("Da rimborsare" in m["subject"] for m in inviate)

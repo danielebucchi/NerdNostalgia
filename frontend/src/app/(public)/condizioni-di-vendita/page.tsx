@@ -103,7 +103,10 @@ export default function CondizioniPage() {
             Vede il riepilogo con prezzo degli articoli, spese di spedizione, assicurazione e{" "}
             <strong>totale da pagare</strong>, e può correggere i dati prima di pagare.
           </li>
-          <li>Paga con PayPal o carta. Durante il pagamento gli articoli sono riservati a Lei.</li>
+          <li>
+            Paga con PayPal o carta. Gli articoli restano riservati a Lei per 2 ore: se il pagamento non arriva entro
+            questo tempo l&apos;ordine si annulla da solo, senza costi, e gli articoli tornano in vendita.
+          </li>
           <li>
             Il contratto è concluso quando il pagamento va a buon fine. Riceve subito una{" "}
             <strong>email di conferma</strong> con il riepilogo dell&apos;ordine e il link a queste condizioni.

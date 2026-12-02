@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
 from models.db import VintedSettings
 from utils.backup import run_backup
@@ -224,6 +225,17 @@ def _price_guide_abbina_job():
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         LOGGER.warning("Yu-Gi-Oh!, abbinamento articoli fallito: %s", exc)
+    finally:
+        db.close()
+
+
+def _ordini_scaduti_job():
+    from helpers.reservation import scadi_non_pagati
+    db = SessionLocal()
+    try:
+        scadi_non_pagati(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Annullamento ordini non pagati fallito: %s", exc)
     finally:
         db.close()
 
@@ -457,6 +469,16 @@ def start_scheduler() -> None:
         _cardtrader_collega_job,
         CronTrigger(minute=35),
         id="cardtrader_link_products",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Ogni 10 minuti: gli ordini non pagati in tempo si annullano e i pezzi
+    # tornano in vendita.
+    _scheduler.add_job(
+        _ordini_scaduti_job,
+        IntervalTrigger(minutes=10),
+        id="unpaid_orders_expiry",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

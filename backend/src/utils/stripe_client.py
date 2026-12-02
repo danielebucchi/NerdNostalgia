@@ -13,10 +13,13 @@ Env:
 """
 import logging
 import os
+import time
 from decimal import Decimal
 from typing import Any, Optional
 
 import stripe
+
+from helpers.reservation import PAGAMENTO_ENTRO
 
 LOGGER = logging.getLogger("stripe_client")
 
@@ -85,6 +88,10 @@ def create_checkout_session(order) -> Any:
             customer_email=order.buyer_email or None,
             client_reference_id=str(order.id),
             metadata={"order_id": str(order.id)},
+            # Dopo, l'ordine si annulla e i pezzi tornano in vendita
+            # (helpers.reservation): pagare deve diventare impossibile.
+            # Stripe vuole almeno 30 minuti.
+            expires_at=int(time.time()) + max(1800, int(PAGAMENTO_ENTRO.total_seconds())),
             success_url=f"{site}/ordine/grazie?order={order.id}&session_id={{CHECKOUT_SESSION_ID}}",
             cancel_url=f"{site}/carrello?pagamento=annullato",
         )

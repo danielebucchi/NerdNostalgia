@@ -6,13 +6,15 @@ nessun altro puo' ordinarlo mentre si aspetta il pagamento. Poi:
 
   ordine PAGATO     → articolo VENDUTO (prenotazione sciolta)
   ordine ANNULLATO  → prenotazione sciolta, l'articolo torna in vendita
-  ordine in attesa  → resta prenotato
+  ordine in attesa  → resta prenotato, ma al massimo PAGAMENTO_ENTRO (+ un
+                      margine): poi si annulla da solo (scadi_non_pagati) e
+                      il pezzo torna in vendita
 
 Teniamo la prenotazione separata dallo stato: annullando, l'articolo torna
 esattamente com'era (anche se era in bozza) senza doverci ricordare nulla.
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from sqlalchemy.orm import Session
@@ -20,6 +22,13 @@ from sqlalchemy.orm import Session
 from models.db import Article, ArticleStatus, Order
 
 LOGGER = logging.getLogger("reservation")
+
+# Tempo per pagare: la sessione Stripe scade cosi' (stripe_client), e PayPal
+# incassa solo ordini ancora in attesa. Il margine copre chi ha aperto il
+# pagamento all'ultimo minuto: la sessione Stripe e' gia' scaduta quando
+# l'ordine si annulla.
+PAGAMENTO_ENTRO = timedelta(hours=2)
+MARGINE = timedelta(minutes=30)
 
 
 def _articles_of(db: Session, order: Order) -> List[Article]:
@@ -81,3 +90,36 @@ def mark_sold(db: Session, order: Order) -> None:
     for article in _articles_of(db, order):
         if article.status == ArticleStatus.SOLD:
             cts.auto_unpublish_on_sold(db, article)
+
+
+def scadi_non_pagati(db: Session) -> int:
+    """Annulla gli ordini rimasti in attesa oltre il tempo per pagare e
+    rimette in vendita i loro pezzi. Torna quanti ne ha annullati."""
+    from models.db import OrderStatus
+    adesso = datetime.now(timezone.utc).replace(tzinfo=None)
+    scaduti = (db.query(Order)
+               .filter(Order.status == OrderStatus.PENDING,
+                       Order.created_at < adesso - PAGAMENTO_ENTRO - MARGINE).all())
+    for order in scaduti:
+        order.status = OrderStatus.CANCELLED
+        order.cancelled_at = adesso
+        nota = f"Annullato in automatico: non pagato entro {int(PAGAMENTO_ENTRO.total_seconds() // 3600)} ore."
+        order.admin_notes = f"{order.admin_notes}\n{nota}" if order.admin_notes else nota
+        release_order(db, order)  # fa il commit
+        LOGGER.info("Ordine %s annullato: non pagato in tempo", order.id)
+    return len(scaduti)
+
+
+def riprendi_se_libero(db: Session, order: Order) -> bool:
+    """Pagamento arrivato su un ordine gia' annullato (scaduto): se i pezzi
+    sono ancora liberi l'ordine torna valido, altrimenti no e va rimborsato."""
+    from models.db import OrderStatus
+    pezzi = _articles_of(db, order)
+    liberi = all(a.status == ArticleStatus.PUBLISHED and a.reserved_order_id is None for a in pezzi)
+    if not pezzi or not liberi:
+        return False
+    order.status = OrderStatus.PENDING
+    order.cancelled_at = None
+    reserve_for_order(db, order)
+    db.commit()
+    return True

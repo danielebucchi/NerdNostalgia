@@ -58,6 +58,19 @@ def _mark_paid(db: Session, order_id: int, payment_intent) -> None:
         return
     if order.status == OrderStatus.PAID:
         return  # idempotente: gia' pagato
+    if order.status == OrderStatus.CANCELLED:
+        # Pagato dopo che l'ordine era scaduto (o annullato a mano): se i
+        # pezzi sono ancora liberi va bene, se no va rimborsato a mano.
+        from helpers.reservation import riprendi_se_libero
+        if not riprendi_se_libero(db, order):
+            LOGGER.warning("Pagamento Stripe su ordine annullato %s: pezzi non piu' liberi", order_id)
+            from utils.email import _config, send_email
+            send_email(to=_config()["to_admin"], critica=True,
+                       subject=f"Da rimborsare: pagamento su ordine annullato #{order.id}",
+                       text_body=(f"Stripe ha incassato l'ordine #{order.id} ({order.buyer_email}) dopo che "
+                                  f"era stato annullato, e i pezzi non sono piu' disponibili. "
+                                  f"Rimborsalo dalla dashboard Stripe (payment intent {payment_intent})."))
+            return
     order.status = OrderStatus.PAID
     order.paid_at = datetime.now(timezone.utc).replace(tzinfo=None)
     if payment_intent:
