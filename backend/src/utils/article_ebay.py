@@ -58,6 +58,9 @@ ID_CONDIZIONI_EBAY = {
 # Item specifics obbligatori di cui non si sa niente: eBay accetta questi.
 SENZA_MARCA = "Senza marca"
 NON_APPLICABILE = "Non applicabile"
+# Caratteristiche obbligatorie per cui eBay non accetta "Non applicabile":
+# vanno scritte nell'articolo (il Set e' card_collection).
+DA_COMPILARE = {"set"}
 
 
 def _now() -> datetime:
@@ -247,22 +250,46 @@ def _aspetti(article: Article, categoria_id: str) -> Dict[str, List[str]]:
     except eb.EbayError as exc:
         LOGGER.info("Caratteristiche della categoria eBay %s non lette: %s", categoria_id, exc)
         return aspetti
-    testo = f"{article.title or ''} {article.description or ''}".lower()
+    testo = _norm(f"{article.title or ''} {article.description or ''}")
+    parole = set(testo.split())
+    mancanti = []
     for a in info.get("aspects") or []:
         vincoli = a.get("aspectConstraint") or {}
         nome = a.get("localizedAspectName")
         if not nome or not vincoli.get("aspectRequired") or nome in aspetti:
             continue
         ammessi = [v.get("localizedValue") for v in a.get("aspectValues") or [] if v.get("localizedValue")]
-        nel_titolo = [v for v in ammessi if len(v) >= 3 and v.lower() in testo]
+        nel_titolo = [v for v in ammessi if len(v) >= 3 and _norm(v) in testo]
+        if not nel_titolo and len(ammessi) <= 300:
+            # "pokemon" nel titolo vale "Pokémon TCG": basta la prima parola,
+            # se e' lunga abbastanza da non essere generica e porta a un solo
+            # valore ("nintendo" non sceglie fra Nintendo 64 e Game Boy). Non
+            # sulle liste enormi (i Set), dove troverebbe sempre qualcosa.
+            candidati = [v for v in ammessi if len(_norm(v).split()[0] if _norm(v) else "") >= 4
+                         and _norm(v).split()[0] in parole]
+            nel_titolo = candidati if len(candidati) == 1 else []
         if nel_titolo:
             aspetti[nome] = [max(nel_titolo, key=len)]
         elif nome.lower() in ("marca", "brand"):
             aspetti[nome] = [SENZA_MARCA]
+        elif nome.lower() in DA_COMPILARE:
+            # "Non applicabile" qui eBay lo tratta come mancante: meglio
+            # dirlo subito, e chiaro, che girare il suo errore.
+            mancanti.append(nome)
         elif vincoli.get("aspectMode") == "FREE_TEXT" or NON_APPLICABILE in ammessi:
             aspetti[nome] = [NON_APPLICABILE]
         # Altrimenti resta fuori: eBay dira' quale manca.
+    if mancanti:
+        raise ValueError(
+            f"Per questa categoria eBay serve: {', '.join(mancanti)}. Compila il campo «Set» "
+            f"dell'articolo (es. «Luce Nera e Fuoco Bianco») e riprova.")
     return aspetti
+
+
+def _norm(testo: str) -> str:
+    """Minuscolo e senza accenti: "Pokémon" e "pokemon" sono la stessa parola."""
+    import unicodedata
+    return unicodedata.normalize("NFKD", testo or "").encode("ascii", "ignore").decode().lower()
 
 
 def _articolo_ebay(db: Session, article: Article, categoria_id: str) -> Dict[str, Any]:

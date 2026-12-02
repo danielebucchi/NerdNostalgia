@@ -263,3 +263,26 @@ def test_link_that_is_not_an_ebay_listing_is_refused(client, admin_headers, db_s
     r = client.put(f"/api/articles/{art.id}/ebay/link", headers=admin_headers,
                    json={"url": "https://www.vinted.it/items/123456789"})
     assert r.status_code == 400
+
+
+def test_sealed_category_needs_the_set_and_finds_the_game(db_session, admin_user, ebay_finto, monkeypatch):
+    """Categoria dei prodotti sigillati: "Gioco" obbligatorio si trova dal
+    titolo anche senza accento, "Set" obbligatorio non si inventa ("Non
+    applicabile" eBay lo rifiuta): o c'e' nell'articolo o un errore chiaro."""
+    from utils import article_ebay
+    from utils import ebay_client as eb
+    monkeypatch.setattr(eb, "item_aspects_for_category", lambda tree, cid: {"aspects": [
+        {"localizedAspectName": "Gioco",
+         "aspectConstraint": {"aspectRequired": True, "aspectMode": "FREE_TEXT"},
+         "aspectValues": [{"localizedValue": "Pokémon TCG"}, {"localizedValue": "Yu-Gi-Oh! TCG"}]},
+        {"localizedAspectName": "Set",
+         "aspectConstraint": {"aspectRequired": True, "aspectMode": "FREE_TEXT"},
+         "aspectValues": [{"localizedValue": "Generazioni"}]},
+    ]})
+    art = _articolo(db_session, admin_user, title="Regular set luce nera e fuoco bianco pokemon")
+    import pytest
+    with pytest.raises(ValueError, match="Set"):
+        article_ebay._aspetti(art, "183456")
+    art.card_collection = "Luce Nera e Fuoco Bianco"
+    aspetti = article_ebay._aspetti(art, "183456")
+    assert aspetti["Gioco"] == ["Pokémon TCG"] and aspetti["Set"] == ["Luce Nera e Fuoco Bianco"]
