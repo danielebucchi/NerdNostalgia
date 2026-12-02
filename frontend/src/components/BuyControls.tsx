@@ -14,8 +14,8 @@ interface Props {
  * Controlli di acquisto inline accanto al prezzo articolo:
  *  (Vinted / eBay non qui: sono link piccoli in "Lo trovi anche su".)
  *  - bottone WhatsApp (se contact_whatsapp e' configurato nelle settings)
- *  - bottone "Paga con PayPal" → apre PurchaseDialog (raccoglie dati,
- *    crea ordine PENDING, manda email, apre paypal.me)
+ *  - bottone "Acquista" → apre PurchaseDialog (raccoglie i dati, crea
+ *    l'ordine PENDING, paga con PayPal o carta)
  *  - bottone "Aggiungi al carrello" → toggle articolo nel carrello
  */
 export function BuyControls({ article }: Props) {
