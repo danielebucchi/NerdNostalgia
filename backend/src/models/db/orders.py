@@ -1,8 +1,9 @@
 """
 Modelli Order + OrderItem per SQLAlchemy.
 
-Pagamento out-of-band (paypal.me): l'ordine parte come PENDING quando
-il compratore compila il form e diventa PAID solo via conferma admin.
+L'ordine parte PENDING quando il compratore conferma il checkout e diventa
+PAID quando PayPal o Stripe confermano l'incasso (webhook o capture), oppure
+quando l'admin lo segna pagato a mano (pagamento arrivato per altra via).
 """
 import enum
 

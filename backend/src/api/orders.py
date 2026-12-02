@@ -2,9 +2,11 @@
 API ordini di acquisto.
 
 Pubblici:
-  POST /api/orders                 → crea un ordine PENDING + email all'admin
-                                     (destinazione: un locker InPost)
+  POST /api/orders                 → crea un ordine PENDING e prenota gli articoli
+                                     (a domicilio o a un locker InPost)
   GET  /api/orders/{id}/status     → stato dell'ordine, serve (id + token)
+  POST /api/orders/{id}/checkout   → sessione di pagamento Stripe
+  POST /api/orders/withdrawal      → recesso online (numero ed email dell'ordine)
 
 Admin:
   GET   /api/orders         → lista ordini con filtri
@@ -12,8 +14,10 @@ Admin:
   PATCH /api/orders/{id}    → cambia status / admin_notes
   DELETE /api/orders/{id}   → cancella
 
-Il pagamento PayPal e' out-of-band: l'admin conferma manualmente quando
-riceve il bonifico (PATCH status=PAID).
+Il pagamento avviene dopo, su PayPal (api/paypal.py) o Stripe: l'ordine
+diventa PAID alla conferma dell'incasso, e solo allora partono le email.
+L'admin puo' anche segnarlo PAID a mano (PATCH) se l'incasso e' arrivato
+per altra via.
 
 Rate-limit: 3/min, 20/h per IP. Honeypot anti-bot via campo 'website'.
 
@@ -201,10 +205,11 @@ def create_order(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Crea un ordine PENDING e manda email all'admin.
+    """Crea un ordine PENDING e prenota gli articoli.
 
-    NB: il pagamento PayPal e' un secondo step out-of-band. Questo endpoint
-    NON aspetta il pagamento, registra solo l'intent del compratore.
+    Il pagamento (PayPal o Stripe) e' il passo successivo: questo endpoint
+    registra solo l'intenzione del compratore e non manda email, che partono
+    a incasso confermato.
     """
     # Honeypot: se il bot riempie 'website', simuliamo successo senza salvare
     if payload.website:
