@@ -352,7 +352,7 @@ export function PurchaseDialog({
     setError(null);
     try {
       const order = await buildOrder();
-      const url = await createStripeCheckout(order.id);
+      const url = await createStripeCheckout(order.id, order.public_token ?? "");
       window.location.href = url;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -361,10 +361,10 @@ export function PurchaseDialog({
   }
 
   /** PayPal: il bottone ufficiale chiama questa per avere l'ordine da pagare. */
-  async function handlePaypalCreate(): Promise<number> {
+  async function handlePaypalCreate(): Promise<{ id: number; token: string }> {
     setError(null);
     const order = await buildOrder();
-    return order.id;
+    return { id: order.id, token: order.public_token ?? "" };
   }
 
   function handlePaypalPaid(orderId: number) {

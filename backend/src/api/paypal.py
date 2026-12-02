@@ -11,7 +11,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -37,10 +37,9 @@ def config():
     return pp.public_config()
 
 
-def _payable_order(order_id: int, db: Session) -> Order:
-    order = db.query(Order).filter(Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Ordine non trovato")
+def _payable_order(order_id: int, token: str, db: Session) -> Order:
+    from api.orders import ordine_del_compratore
+    order = ordine_del_compratore(db, order_id, token)
     if order.status != OrderStatus.PENDING:
         raise HTTPException(
             status_code=400, detail="Ordine non pagabile (già processato)"
@@ -53,12 +52,13 @@ def _payable_order(order_id: int, db: Session) -> Order:
 def create_paypal_order(
     order_id: int,
     request: Request,
+    token: str = Query(..., min_length=8, max_length=64),
     db: Session = Depends(get_db),
 ):
     """Crea l'ordine su PayPal e restituisce il suo id al bottone."""
     if not pp.is_configured():
         raise HTTPException(status_code=503, detail="PayPal non disponibile")
-    order = _payable_order(order_id, db)
+    order = _payable_order(order_id, token, db)
     try:
         created = pp.create_order(order, _site_url())
     except pp.PaypalError as exc:
@@ -75,15 +75,15 @@ def create_paypal_order(
 def capture_paypal_order(
     order_id: int,
     request: Request,
+    token: str = Query(..., min_length=8, max_length=64),
     db: Session = Depends(get_db),
 ):
     """Incassa dopo l'approvazione nel popup e porta l'ordine a PAID."""
     if not pp.is_configured():
         raise HTTPException(status_code=503, detail="PayPal non disponibile")
 
-    order = db.query(Order).filter(Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    from api.orders import ordine_del_compratore
+    order = ordine_del_compratore(db, order_id, token)
     # Gia' pagato: la cattura e' arrivata prima per webhook. Non e' un errore,
     # il compratore deve vedere comunque la conferma.
     if order.status == OrderStatus.PAID:

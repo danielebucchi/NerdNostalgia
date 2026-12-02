@@ -495,3 +495,26 @@ def test_buying_needs_the_adult_declaration(client, db_session, published_articl
     assert client.post("/api/orders/", json=_payload(published_article["id"])).status_code == 201
     riga = db_session.query(ConsentRecord).filter(ConsentRecord.finalita == "eta").one()
     assert (riga.email, riga.fonte, riga.testo) == ("mario@test.it", "checkout", "Dichiaro di essere maggiorenne.")
+
+
+def test_paying_needs_the_order_token(client, published_article, monkeypatch):
+    """Stripe e PayPal si avviano solo con il token pubblico dell'ordine: il
+    numero d'ordine da solo non basta (si indovina)."""
+    from types import SimpleNamespace
+    from utils import paypal_client as pp
+    from utils import stripe_client as sc
+    monkeypatch.setattr(sc, "is_configured", lambda: True)
+    monkeypatch.setattr(sc, "create_checkout_session", lambda o: SimpleNamespace(id="cs_1", url="https://stripe/x"))
+    monkeypatch.setattr(pp, "is_configured", lambda: True)
+    monkeypatch.setattr(pp, "create_order", lambda o, site: {"id": "PP1"})
+
+    order = client.post("/api/orders/", json=_payload(published_article["id"])).json()
+    oid, tok = order["id"], order["public_token"]
+
+    assert client.post(f"/api/orders/{oid}/checkout").status_code == 422                 # senza token
+    assert client.post(f"/api/orders/{oid}/checkout?token=sbagliato123").status_code == 404
+    assert client.post(f"/api/orders/{oid}/checkout?token={tok}").json() == {"url": "https://stripe/x"}
+
+    assert client.post(f"/api/paypal/orders/{oid}?token=sbagliato123").status_code == 404
+    assert client.post(f"/api/paypal/orders/{oid}/capture?token=sbagliato123").status_code == 404
+    assert client.post(f"/api/paypal/orders/{oid}?token={tok}").json() == {"id": "PP1"}

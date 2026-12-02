@@ -284,8 +284,8 @@ export async function createOrder(payload: OrderCreateInput): Promise<OrderConfi
 }
 
 /** Crea una Checkout Session Stripe per un ordine e ritorna l'URL a cui redirigere. */
-export async function createStripeCheckout(orderId: number): Promise<string> {
-  const res = await fetch(`${API_BASE}/api/orders/${orderId}/checkout`, {
+export async function createStripeCheckout(orderId: number, token: string): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/orders/${orderId}/checkout?token=${encodeURIComponent(token)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
   });
@@ -407,14 +407,14 @@ async function postOrThrow(url: string): Promise<Record<string, unknown>> {
 }
 
 /** Crea l'ordine su PayPal per un nostro ordine PENDING. Ritorna l'id PayPal. */
-export async function createPaypalOrder(orderId: number): Promise<string> {
-  const data = await postOrThrow(`${API_BASE}/api/paypal/orders/${orderId}`);
+export async function createPaypalOrder(orderId: number, token: string): Promise<string> {
+  const data = await postOrThrow(`${API_BASE}/api/paypal/orders/${orderId}?token=${encodeURIComponent(token)}`);
   return data.id as string;
 }
 
 /** Incassa dopo l'approvazione nel popup: il backend porta l'ordine a PAGATO. */
-export async function capturePaypalOrder(orderId: number): Promise<void> {
-  await postOrThrow(`${API_BASE}/api/paypal/orders/${orderId}/capture`);
+export async function capturePaypalOrder(orderId: number, token: string): Promise<void> {
+  await postOrThrow(`${API_BASE}/api/paypal/orders/${orderId}/capture?token=${encodeURIComponent(token)}`);
 }
 
 export interface InpostConfig {

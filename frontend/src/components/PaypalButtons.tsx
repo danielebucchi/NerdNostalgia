@@ -11,7 +11,8 @@ import {
 interface Props {
   /** Crea il NOSTRO ordine (validando il form) e ne ritorna l'id.
    *  Deve lanciare se i dati non sono validi: il popup non si apre. */
-  createOurOrder: () => Promise<number>;
+  /** Crea il nostro ordine: id e token pubblico (serve a pagarlo). */
+  createOurOrder: () => Promise<{ id: number; token: string }>;
   /** Pagamento incassato e ordine marcato PAGATO dal backend. */
   onPaid: (orderId: number) => void;
   onError: (message: string) => void;
@@ -67,7 +68,7 @@ export function PaypalButtons({
   const [failed, setFailed] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   // L'id del nostro ordine nasce in createOrder e serve in onApprove.
-  const ourOrderId = useRef<number | null>(null);
+  const ourOrderId = useRef<{ id: number; token: string } | null>(null);
   // I callback cambiano a ogni render; i bottoni PayPal si montano una volta
   // sola, quindi legge sempre l'ultima versione da qui.
   const handlers = useRef({ createOurOrder, onPaid, onError, disabled });
@@ -112,15 +113,15 @@ export function PaypalButtons({
             onClick: (_data: unknown, actions: { resolve: () => void; reject: () => void }) =>
               handlers.current.disabled ? actions.reject() : actions.resolve(),
             createOrder: async () => {
-              const id = await handlers.current.createOurOrder();
-              ourOrderId.current = id;
-              return createPaypalOrder(id);
+              const ordine = await handlers.current.createOurOrder();
+              ourOrderId.current = ordine;
+              return createPaypalOrder(ordine.id, ordine.token);
             },
             onApprove: async () => {
-              const id = ourOrderId.current;
-              if (id == null) throw new Error("Ordine mancante");
-              await capturePaypalOrder(id);
-              handlers.current.onPaid(id);
+              const ordine = ourOrderId.current;
+              if (ordine == null) throw new Error("Ordine mancante");
+              await capturePaypalOrder(ordine.id, ordine.token);
+              handlers.current.onPaid(ordine.id);
             },
             onError: (err: unknown) => {
               handlers.current.onError(

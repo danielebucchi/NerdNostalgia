@@ -443,21 +443,31 @@ def withdraw(payload: WithdrawalIn, request: Request, db: Session = Depends(get_
     return {"received_at": adesso.isoformat(), "order_id": order.id}
 
 
+def ordine_del_compratore(db: Session, order_id: int, token: str) -> Order:
+    """L'ordine, solo se chi chiama ha il suo token pubblico (lo riceve chi
+    l'ha creato): senza, chiunque conosca un numero d'ordine potrebbe avviare
+    pagamenti sugli ordini degli altri. Stessa risposta se l'ordine non
+    esiste o il token e' sbagliato."""
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if (order is None or not order.public_token
+            or not secrets.compare_digest(str(order.public_token), token or "")):
+        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    return order
+
+
 @router.post("/{order_id}/checkout")
 @limiter.limit("10/minute;60/hour")
 def create_checkout(
     order_id: int,
     request: Request,
+    token: str = Query(..., min_length=8, max_length=64),
     db: Session = Depends(get_db),
 ):
     """Crea una Checkout Session Stripe per un ordine PENDING e restituisce
-    l'URL a cui redirigere il compratore. Pubblico: l'ordine e' appena stato
-    creato dal compratore."""
+    l'URL a cui redirigere il compratore. Serve il token dell'ordine."""
     from utils import stripe_client as sc
 
-    order = db.query(Order).filter(Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    order = ordine_del_compratore(db, order_id, token)
     if order.status != OrderStatus.PENDING:
         raise HTTPException(status_code=400, detail="Ordine non pagabile (gia' processato)")
     if not sc.is_configured():
