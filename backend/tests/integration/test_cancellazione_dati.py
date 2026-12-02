@@ -69,3 +69,20 @@ def test_profile_deletion_also_clears_the_newsletter_and_messages(client, db_ses
     assert db_session.query(User).filter_by(email="p@x.it").count() == 0
     assert _conta(db_session, "p@x.it") == {"avvisi": 0, "newsletter": 0, "messaggi": 0, "recensioni": 0}
     assert db_session.query(ConsentRecord).filter_by(email="p@x.it", concesso=False).count() == 1
+
+
+def test_export_has_everything_linked_to_the_customer(client, db_session, posta):
+    r = client.post("/api/auth/register", json={"email": "q@x.it", "password": "password123",
+                                                "age_confirmed": True, "marketing_consent": True})
+    token = r.json()["access_token"]
+    _tracce(db_session, "q@x.it")               # ordine da ospite, avviso, newsletter, messaggio, recensione
+    _tracce(db_session, "altro@x.it")
+    r = client.get("/api/auth/me/export", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    dati = r.json()
+    assert dati["profilo"]["email"] == "q@x.it"
+    assert [o["buyer_email"] for o in dati["ordini"]] == ["q@x.it"]
+    assert len(dati["recensioni"]) == len(dati["messaggi"]) == len(dati["newsletter"]) == 1
+    assert dati["avvisi_nuovi_arrivi"] == [{"categoria": "tutte", "creato_il": dati["avvisi_nuovi_arrivi"][0]["creato_il"]}]
+    assert {c["finalita"] for c in dati["registro_consensi"]} == {"eta", "newsletter"}
+    assert client.get("/api/auth/me/export").status_code == 401

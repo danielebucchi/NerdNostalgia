@@ -307,6 +307,17 @@ def unsubscribe_one_click(t: str, request: Request, db: Session = Depends(get_db
     return unsubscribe(UnsubscribeRequest(token=t, marketing_consent=False), request, db)
 
 
+@router.get("/me/export")
+@limiter.limit("10/hour")
+def export_me(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """"Scarica i miei dati" dal profilo (artt. 15 e 20 GDPR): un JSON con
+    profilo, indirizzi, ordini, recensioni, messaggi, iscrizioni e consensi."""
+    from fastapi.responses import JSONResponse
+    from utils.esporta_dati import esporta
+    return JSONResponse(esporta(db, current_user), headers={
+        "Content-Disposition": 'attachment; filename="nerdnostalgia-miei-dati.json"'})
+
+
 @router.get("/me/marketing-consent", response_model=ConsentResponse)
 def get_marketing_consent(current_user: User = Depends(get_current_user)):
     return ConsentResponse(

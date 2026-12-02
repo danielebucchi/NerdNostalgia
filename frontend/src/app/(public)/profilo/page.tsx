@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AddressBook } from "@/components/AddressBook";
 import { DeleteAccount } from "@/components/DeleteAccount";
+import { ScaricaDati } from "@/components/ScaricaDati";
 import {
   customerFetch,
   getMarketingConsent,
@@ -131,6 +132,8 @@ export default function ProfiloPage() {
       <AddressBook />
 
       <ConsensoPromozionale />
+
+      <ScaricaDati />
 
       <DeleteAccount />
     </article>

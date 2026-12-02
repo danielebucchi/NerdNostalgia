@@ -223,7 +223,11 @@ export default function PrivacyPage() {
           <li>la rettifica di quelli inesatti (art. 16);</li>
           <li>la cancellazione (art. 17), salvo i dati che la legge ci obbliga a conservare;</li>
           <li>la limitazione del trattamento (art. 18);</li>
-          <li>la portabilità dei dati che ci ha fornito, in formato leggibile da una macchina (art. 20);</li>
+          <li>
+            la portabilità dei dati che ci ha fornito, in formato leggibile da una macchina (art. 20): con un
+            profilo può scaricarli da solo dal{" "}
+            <Link href="/profilo" className="text-ink font-semibold underline">profilo</Link> («Scarica i miei dati»);
+          </li>
           <li>l&apos;opposizione ai trattamenti basati sul legittimo interesse (art. 21);</li>
           <li>la revoca di un consenso dato, con la stessa facilità con cui l&apos;ha dato (art. 7.3).</li>
         </ul>
