@@ -218,6 +218,12 @@ def _price_guide_abbina_job():
         price_guide.abbina_articoli(db)
     except Exception as exc:  # noqa: BLE001
         LOGGER.warning("Guida prezzi, abbinamento articoli fallito: %s", exc)
+    try:
+        from utils import abbina_yugioh
+        abbina_yugioh.abbina_articoli(db)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        LOGGER.warning("Yu-Gi-Oh!, abbinamento articoli fallito: %s", exc)
     finally:
         db.close()
 
