@@ -196,6 +196,8 @@ def segna_articolo_venduto(db: Session, article: Article, piattaforma: str) -> L
     if article.vinted_status == VintedStatus.LISTED:
         rimasti.append("vinted")  # niente API: l'annuncio va tolto a mano
         article.vinted_status = VintedStatus.SOLD
+        from utils import vinted_da_togliere
+        vinted_da_togliere.segna(article)
         db.commit()
     return rimasti
 

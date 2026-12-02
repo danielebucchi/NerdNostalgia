@@ -450,6 +450,9 @@ def _venduto_anche_su_vinted(db, article: Article) -> None:
     from models.db import VintedStatus
     if article.vinted_status == VintedStatus.LISTED:
         article.vinted_status = VintedStatus.SOLD
+        # L'annuncio pero' e' ancora online: va tolto a mano.
+        from utils import vinted_da_togliere
+        vinted_da_togliere.segna(article)
         db.commit()
 
 

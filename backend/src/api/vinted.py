@@ -257,3 +257,36 @@ def reconcile(
         triggered_by=payload.triggered_by,
         sold_item_ids=payload.sold_item_ids,
     )
+
+
+# ─── Annunci da togliere a mano (venduti altrove) ─────────────────────────
+
+class DaTogliere(BaseModel):
+    id: int
+    title: str
+    vinted_url: Optional[str]
+    image: Optional[str]
+    sold_at: Optional[datetime]
+    segnato_il: str
+
+
+@router.get("/da-togliere", response_model=List[DaTogliere])
+def da_togliere(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Venduti sul sito, eBay o CardTrader con l'annuncio Vinted ancora online."""
+    from utils import vinted_da_togliere
+    return [DaTogliere(id=a.id, title=a.title, vinted_url=a.vinted_url, image=(a.images or [None])[0],
+                       sold_at=a.sold_at, segnato_il=a.article_metadata[vinted_da_togliere.CHIAVE])
+            for a in vinted_da_togliere.elenco(db)]
+
+
+@router.post("/da-togliere/{article_id}/fatto")
+def da_togliere_fatto(article_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """L'annuncio e' stato tolto (o segnato venduto) su Vinted."""
+    from models.db import Article
+    from utils import vinted_da_togliere
+    article = db.get(Article, article_id)
+    if article is None:
+        raise HTTPException(status_code=404, detail="Articolo non trovato")
+    vinted_da_togliere.togli(article)
+    db.commit()
+    return {"ok": True}

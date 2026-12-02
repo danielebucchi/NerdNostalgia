@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { CollapsibleSection } from "@/components/admin/CollapsibleSection";
+import { VintedDaTogliere } from "@/components/admin/VintedDaTogliere";
 import { adminApi } from "@/lib/admin-api";
 import type {
   ArticleListResponse,
@@ -140,6 +141,8 @@ export default function AdminDashboardPage() {
       {error && (
         <div className="card p-4 mt-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
+
+      <VintedDaTogliere />
 
       {/* Quick-stats operative */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5">

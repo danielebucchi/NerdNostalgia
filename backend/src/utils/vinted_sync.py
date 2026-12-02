@@ -345,6 +345,10 @@ def _apply_item_to_article(
         if existing.status == ArticleStatus.SOLD and existing.vinted_status == VintedStatus.SOLD:
             # Venduto altrove e segnato venduto anche qui: l'annuncio ancora
             # online su Vinted non lo rimette in vendita.
+            if new_status == VintedStatus.SOLD:
+                # ...e se su Vinted risulta venduto, non c'e' piu' da toglierlo.
+                from utils import vinted_da_togliere
+                changed = vinted_da_togliere.togli(existing) or changed
             new_status = VintedStatus.SOLD
         if existing.vinted_status != new_status:
             existing.vinted_status = new_status
