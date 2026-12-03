@@ -299,6 +299,9 @@ def start_scheduler() -> None:
     if os.getenv("DISABLE_SCHEDULER") == "1":
         LOGGER.info("Scheduler disabilitato da env DISABLE_SCHEDULER=1")
         return
+    # Un job che fallisce manda un'email al titolare (utils/avvisi_job.py).
+    from utils import avvisi_job
+    avvisi_job.attiva()
     if _scheduler is not None:
         return
     _scheduler = BackgroundScheduler(timezone=APP_TZ)
@@ -508,3 +511,5 @@ def stop_scheduler() -> None:
     if _scheduler is not None:
         _scheduler.shutdown(wait=False)
         _scheduler = None
+    from utils import avvisi_job
+    avvisi_job.disattiva()
