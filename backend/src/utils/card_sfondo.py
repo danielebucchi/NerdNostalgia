@@ -12,7 +12,7 @@ dallo sfondo con la grana la carta non si stacca in modo affidabile, dal
 file a parte si'. Servira' anche per ricomporre, se cambiera' lo sfondo.
 
 La copertina e' un'altra foto: la carta appoggiata sul cavalletto della
-foto assets/cavalletto_carte.jpg, fra i pupazzi. Va per prima fra le foto
+foto assets/cavalletto_carte.jpg. Va per prima fra le foto
 della carta (e quindi dell'articolo e delle inserzioni); fronte e retro
 sul tappetino vengono dopo.
 """
@@ -40,13 +40,13 @@ RAGGIO = 0.045
 SOGLIA_NERO = 40
 
 CAVALLETTO = Path(__file__).resolve().parent.parent / "assets" / "cavalletto_carte.jpg"
-# Il ripiano del cavalletto nella foto (pixel): da sinistra a destra e il
-# suo bordo di sopra, dove si appoggia la carta.
-RIPIANO_X0, RIPIANO_X1, RIPIANO_Y = 335, 705, 786
-# La carta larga quanto il 79% del ripiano, come nelle foto vere; il bordo
-# davanti del ripiano ne copre il fondo per qualche pixel.
+# Il ripiano del cavalletto nella foto (pixel): da sinistra a destra, il
+# bordo di sopra (dove si appoggia la carta) e quello di sotto.
+RIPIANO_X0, RIPIANO_X1, RIPIANO_Y, RIPIANO_Y_FINE = 88, 815, 941, 1045
+# La carta larga quanto il 79% del ripiano, come nelle foto vere; il fondo
+# entra nella scanalatura, dietro al ripiano.
 CARTA_SU_RIPIANO = 0.79
-INCASSO = 7
+INCASSO = 15
 
 _sfondo: Optional[Image.Image] = None
 _scena: Optional[Image.Image] = None
@@ -129,18 +129,19 @@ def componi_copertina(carta: Image.Image) -> Image.Image:
     w = round((RIPIANO_X1 - RIPIANO_X0) * CARTA_SU_RIPIANO)
     h = round(w * carta.height / carta.width)
     carta = carta.resize((w, h), Image.LANCZOS)
-    x = round((RIPIANO_X0 + RIPIANO_X1) / 2 - w / 2) + 5  # l'asta e' un filo a destra
+    x = round((RIPIANO_X0 + RIPIANO_X1) / 2 - w / 2)
     y = RIPIANO_Y + INCASSO - h
 
     forma = Image.new("L", (w, h), 0)
     ImageDraw.Draw(forma).rounded_rectangle((0, 0, w - 1, h - 1), radius=round(w * RAGGIO), fill=255)
+    # Ombra dietro la carta, in proporzione alla sua larghezza.
     ombra = Image.new("L", scena.size, 0)
-    ombra.paste(forma, (x + 10, y + 6))
-    ombra = ombra.filter(ImageFilter.GaussianBlur(9)).point(lambda p: int(p * 0.55))
+    ombra.paste(forma, (x + round(w * 0.035), y + round(w * 0.02)))
+    ombra = ombra.filter(ImageFilter.GaussianBlur(w * 0.03)).point(lambda p: int(p * 0.55))
     out = Image.composite(Image.new("RGB", scena.size, (0, 0, 0)), scena, ombra)
     out.paste(carta, (x, y), forma)
-    # Il bordo davanti del ripiano passa sopra il fondo della carta.
-    out.paste(scena.crop((RIPIANO_X0, RIPIANO_Y, RIPIANO_X1, RIPIANO_Y + INCASSO)), (RIPIANO_X0, RIPIANO_Y))
+    # Il ripiano sta davanti: copre il fondo della carta e la sua ombra.
+    out.paste(scena.crop((RIPIANO_X0, RIPIANO_Y, RIPIANO_X1, RIPIANO_Y_FINE)), (RIPIANO_X0, RIPIANO_Y))
     return out
 
 
