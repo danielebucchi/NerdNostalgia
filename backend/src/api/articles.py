@@ -211,6 +211,7 @@ def _to_response(article: Article) -> ArticleResponse:
         ebay_price=article.ebay_price,
         cardtrader_blueprint_id=article.cardtrader_blueprint_id,
         cardtrader_product_id=article.cardtrader_product_id,
+        cardmarket_listed=bool(article.cardmarket_listed),
         cardtrader_synced_at=article.cardtrader_synced_at.isoformat() if article.cardtrader_synced_at else None,
         created_at=article.created_at.isoformat() if article.created_at else None,
         updated_at=article.updated_at.isoformat() if article.updated_at else None,
@@ -300,7 +301,7 @@ def list_articles(
         description="Includi gli articoli prenotati da un ordine in attesa "
                     "(serve all'admin; il catalogo pubblico li nasconde).",
     ),
-    unlinked: Optional[Literal["all", "vinted", "ebay", "cardtrader"]] = Query(
+    unlinked: Optional[Literal["all", "vinted", "ebay", "cardtrader", "cardmarket"]] = Query(
         None,
         description="Solo gli articoli NON collegati a quel marketplace; "
                     "'all' = non collegati a nessuno dei tre (Vinted, eBay, CardTrader).",
@@ -814,6 +815,29 @@ def ebay_add_to_group(
 
 class EbayLinkRequest(BaseModel):
     url: str = Field(..., min_length=10, max_length=500)
+
+
+class CardmarketRequest(BaseModel):
+    listed: bool
+
+
+@router.put("/{article_id}/cardmarket", response_model=ArticleResponse)
+def set_cardmarket(
+    article_id: int,
+    payload: CardmarketRequest,
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Segno a mano "messo anche su Cardmarket" (niente API): serve a sapere
+    dov'e' il pezzo e, se si vende altrove, a ricordarsi di toglierlo."""
+    article = _article_or_404(article_helper, article_id)
+    article.cardmarket_listed = payload.listed
+    if not payload.listed:
+        from utils import vinted_da_togliere
+        vinted_da_togliere.togli(article, "cardmarket")
+    article_helper.db.commit()
+    article_helper.db.refresh(article)
+    return _to_response(article)
 
 
 @router.put("/{article_id}/ebay/link")

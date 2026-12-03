@@ -163,6 +163,8 @@ class Article(BaseModel):
     # CardTrader sync (solo carte abbinate a un blueprint)
     cardtrader_blueprint_id = Column(BigInteger)
     cardtrader_product_id = Column(BigInteger)
+    # Messo anche su Cardmarket (segno a mano: niente API).
+    cardmarket_listed = Column(Boolean, nullable=False, default=False)
     cardtrader_synced_at = Column(DateTime)
 
     # eBay sync (Inventory API). ebay_synced_at riusato da sopra.

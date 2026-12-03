@@ -29,7 +29,7 @@ def vinted_item_id_from_url(url: Optional[str]) -> Optional[int]:
     return int(m.group(1)) if m else None
 
 
-MARKETPLACE = ("vinted", "ebay", "cardtrader")
+MARKETPLACE = ("vinted", "ebay", "cardtrader", "cardmarket")
 
 
 def _collegato_a(unlinked: str) -> list:
@@ -52,6 +52,8 @@ def _collegato_a(unlinked: str) -> list:
         condizioni += [Article.cardtrader_product_id.isnot(None),
                        Article.id.in_(select(PersonalCard.article_id).where(
                            PersonalCard.cardtrader_product_id.isnot(None)))]
+    if "cardmarket" in piattaforme:
+        condizioni += [Article.cardmarket_listed.is_(True)]
     return condizioni
 
 

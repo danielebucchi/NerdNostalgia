@@ -199,6 +199,11 @@ def segna_articolo_venduto(db: Session, article: Article, piattaforma: str) -> L
         from utils import vinted_da_togliere
         vinted_da_togliere.segna(article)
         db.commit()
+    if article.cardmarket_listed:
+        rimasti.append("cardmarket")  # niente API: va tolto a mano
+        from utils import vinted_da_togliere
+        vinted_da_togliere.segna_cardmarket(article)
+        db.commit()
     return rimasti
 
 

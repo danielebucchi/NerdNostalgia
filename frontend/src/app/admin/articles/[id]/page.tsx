@@ -8,6 +8,7 @@ import { ArticleForm } from "@/components/admin/ArticleForm";
 import { CardTraderBox } from "@/components/admin/CardTraderBox";
 import { EbayPublishBox } from "@/components/admin/EbayPublishBox";
 import { MarketplaceSyncBox } from "@/components/admin/MarketplaceSyncBox";
+import { CardmarketBox } from "@/components/admin/CardmarketBox";
 import { conDettagli } from "@/lib/articleDetail";
 import { Sortable } from "@/components/admin/Sortable";
 import { adminApi } from "@/lib/admin-api";
@@ -346,6 +347,7 @@ export default function AdminArticleEditPage({ params }: PageProps) {
             />
             <EbayPublishBox article={article} onUpdated={reload} />
             <CardTraderBox article={article} onUpdated={(a) => setArticle(a)} />
+            <CardmarketBox article={article} onUpdated={(a) => setArticle(a)} />
           </div>
         </>
       )}

@@ -6,15 +6,21 @@ all'annuncio e il tasto "Fatto".
 
 Il segno sta in article_metadata["vinted_da_togliere"] (data ISO). Si toglie
 con "Fatto" o da solo, quando la sync vede l'annuncio venduto su Vinted.
+
+Lo stesso per Cardmarket (article.cardmarket_listed, segno messo a mano):
+venduto altrove, "cardmarket_da_togliere"; con "Fatto" il segno se ne va
+insieme a cardmarket_listed.
 """
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Tuple
 
 from sqlalchemy.orm import Session
 
 from models.db import Article, ArticleStatus
 
 CHIAVE = "vinted_da_togliere"
+CHIAVE_CM = "cardmarket_da_togliere"
+CHIAVI = {"vinted": CHIAVE, "cardmarket": CHIAVE_CM}
 
 
 def segna(article: Article) -> None:
@@ -27,20 +33,33 @@ def segna(article: Article) -> None:
     article.article_metadata = meta  # nuovo dict: SQLAlchemy vede il cambio del JSON
 
 
-def togli(article: Article) -> bool:
+def segna_cardmarket(article: Article) -> None:
+    """Venduto altrove con il segno "su Cardmarket": va tolto anche li'."""
+    if not article.cardmarket_listed:
+        return
     meta = dict(article.article_metadata or {})
-    if CHIAVE not in meta:
+    meta.setdefault(CHIAVE_CM, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
+    article.article_metadata = meta
+
+
+def togli(article: Article, piattaforma: str = "vinted") -> bool:
+    chiave = CHIAVI[piattaforma]
+    meta = dict(article.article_metadata or {})
+    if piattaforma == "cardmarket":
+        article.cardmarket_listed = False
+    if chiave not in meta:
         return False
-    meta.pop(CHIAVE)
+    meta.pop(chiave)
     article.article_metadata = meta
     return True
 
 
-def elenco(db: Session) -> List[Article]:
-    # Il JSON non si filtra bene in SQLite: pochi articoli venduti con
-    # annuncio Vinted, si filtra qui.
-    candidati = (db.query(Article)
-                 .filter(Article.status == ArticleStatus.SOLD, Article.vinted_url.isnot(None))
-                 .all())
-    con_segno = [a for a in candidati if (a.article_metadata or {}).get(CHIAVE)]
-    return sorted(con_segno, key=lambda a: a.article_metadata[CHIAVE], reverse=True)
+def elenco(db: Session) -> List[Tuple[Article, str, str]]:
+    """(articolo, piattaforma, segnato il), dal piu' recente."""
+    # Il JSON non si filtra bene in SQLite: pochi articoli venduti, si
+    # filtra qui.
+    candidati = db.query(Article).filter(Article.status == ArticleStatus.SOLD).all()
+    voci = [(a, piattaforma, (a.article_metadata or {})[chiave])
+            for a in candidati for piattaforma, chiave in CHIAVI.items()
+            if (a.article_metadata or {}).get(chiave)]
+    return sorted(voci, key=lambda v: v[2], reverse=True)

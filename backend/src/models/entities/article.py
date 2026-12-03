@@ -159,6 +159,7 @@ class ArticleResponse(BaseModel):
     ebay_price: Optional[Decimal] = None
     cardtrader_blueprint_id: Optional[int] = None
     cardtrader_product_id: Optional[int] = None
+    cardmarket_listed: bool = False
     cardtrader_synced_at: Optional[str] = None
     # Dove si compra anche fuori dal sito, per la pagina pubblica:
     # {"cardtrader": url, "ebay": url}, solo gli annunci attivi.

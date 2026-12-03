@@ -263,6 +263,7 @@ def reconcile(
 
 class DaTogliere(BaseModel):
     id: int
+    piattaforma: str  # vinted | cardmarket
     title: str
     vinted_url: Optional[str]
     image: Optional[str]
@@ -272,21 +273,23 @@ class DaTogliere(BaseModel):
 
 @router.get("/da-togliere", response_model=List[DaTogliere])
 def da_togliere(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
-    """Venduti sul sito, eBay o CardTrader con l'annuncio Vinted ancora online."""
+    """Venduti altrove con l'annuncio su Vinted o Cardmarket ancora online."""
     from utils import vinted_da_togliere
-    return [DaTogliere(id=a.id, title=a.title, vinted_url=a.vinted_url, image=(a.images or [None])[0],
-                       sold_at=a.sold_at, segnato_il=a.article_metadata[vinted_da_togliere.CHIAVE])
-            for a in vinted_da_togliere.elenco(db)]
+    return [DaTogliere(id=a.id, piattaforma=p, title=a.title,
+                       vinted_url=a.vinted_url if p == "vinted" else None,
+                       image=(a.images or [None])[0], sold_at=a.sold_at, segnato_il=quando)
+            for a, p, quando in vinted_da_togliere.elenco(db)]
 
 
 @router.post("/da-togliere/{article_id}/fatto")
-def da_togliere_fatto(article_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
-    """L'annuncio e' stato tolto (o segnato venduto) su Vinted."""
+def da_togliere_fatto(article_id: int, piattaforma: str = Query("vinted", pattern="^(vinted|cardmarket)$"),
+                      db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """L'annuncio e' stato tolto (o segnato venduto) su Vinted o Cardmarket."""
     from models.db import Article
     from utils import vinted_da_togliere
     article = db.get(Article, article_id)
     if article is None:
         raise HTTPException(status_code=404, detail="Articolo non trovato")
-    vinted_da_togliere.togli(article)
+    vinted_da_togliere.togli(article, piattaforma)
     db.commit()
     return {"ok": True}

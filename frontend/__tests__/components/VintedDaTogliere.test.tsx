@@ -16,7 +16,7 @@ describe("VintedDaTogliere", () => {
   });
 
   it("mostra il link all'annuncio e toglie la riga con Fatto", async () => {
-    get.mockResolvedValueOnce([{ id: 823, title: "Venusaur Set Base", vinted_url: "https://www.vinted.it/items/1-v",
+    get.mockResolvedValueOnce([{ id: 823, piattaforma: "vinted", title: "Venusaur Set Base", vinted_url: "https://www.vinted.it/items/1-v",
                                  image: null, sold_at: null, segnato_il: "2026-12-02T10:00:00" }]);
     post.mockResolvedValueOnce({ ok: true });
     render(<VintedDaTogliere />);
@@ -24,6 +24,6 @@ describe("VintedDaTogliere", () => {
     expect(screen.getByRole("link", { name: /Vai su Vinted/ })).toHaveAttribute("href", "https://www.vinted.it/items/1-v");
     fireEvent.click(screen.getByRole("button", { name: /Fatto/ }));
     await vi.waitFor(() => expect(screen.queryByText("Venusaur Set Base")).not.toBeInTheDocument());
-    expect(post).toHaveBeenCalledWith("/api/vinted/da-togliere/823/fatto");
+    expect(post).toHaveBeenCalledWith("/api/vinted/da-togliere/823/fatto?piattaforma=vinted");
   });
 });

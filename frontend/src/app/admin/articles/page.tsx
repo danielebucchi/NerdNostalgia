@@ -35,6 +35,7 @@ const UNLINKED_OPTIONS: { value: string; label: string }[] = [
   { value: "vinted", label: "Senza Vinted" },
   { value: "ebay", label: "Senza eBay" },
   { value: "cardtrader", label: "Senza CardTrader" },
+  { value: "cardmarket", label: "Senza Cardmarket" },
 ];
 
 // Le sigle di CardTrader, come nei titoli delle carte sul sito.
@@ -515,7 +516,7 @@ function ArticleRow({
           {a.sku ? ` · ${a.sku}` : ""}
         </p>
       </div>
-      {(a.ebay_status === "LISTED" || a.cardtrader_product_id || a.vinted_url) && (
+      {(a.ebay_status === "LISTED" || a.cardtrader_product_id || a.vinted_url || a.cardmarket_listed) && (
         <span className="hidden sm:inline-flex gap-1 text-[10px] font-semibold">
           {a.vinted_url && (
             // Dentro il link alla scheda: un bottone che apre l'annuncio senza aprire la scheda.
@@ -534,6 +535,7 @@ function ArticleRow({
           )}
           {a.ebay_status === "LISTED" && <span className="chip chip-sky" title="In vendita su eBay">eBay</span>}
           {a.cardtrader_product_id && <span className="chip chip-sky" title="In vendita su CardTrader">CT</span>}
+          {a.cardmarket_listed && <span className="chip chip-sky" title="In vendita su Cardmarket">CM</span>}
         </span>
       )}
       {a.reserved && (

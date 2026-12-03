@@ -38,3 +38,24 @@ def test_sold_on_vinted_never_goes_on_the_list(client, admin_headers, db_session
         "vinted_status": "LISTED", "vinted_url": "https://www.vinted.it/items/5123456793-carta"})
     _sync(client, admin_headers, _annuncio(5123456793, "qualsiasi", stato="sold"))
     assert client.get("/api/vinted/da-togliere", headers=admin_headers).json() == []
+
+
+def test_cardmarket_flag_filter_and_reminder(client, admin_headers, db_session, mondo_finto):
+    """Segno a mano "su Cardmarket": si mette e si toglie, filtra la lista,
+    e se l'articolo si vende altrove finisce tra quelli da togliere."""
+    _, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    r = client.put(f"/api/articles/{art_id}/cardmarket", headers=admin_headers, json={"listed": True})
+    assert r.status_code == 200 and r.json()["cardmarket_listed"] is True
+    assert client.put(f"/api/articles/{art_id}/cardmarket", json={"listed": True}).status_code == 401
+
+    senza = client.get("/api/articles/?unlinked=cardmarket&status=PUBLISHED&include_reserved=true",
+                       headers=admin_headers).json()
+    assert art_id not in [a["id"] for a in senza["items"]]
+
+    client.post(f"/api/articles/{art_id}/sell", headers=admin_headers)
+    lista = client.get("/api/vinted/da-togliere", headers=admin_headers).json()
+    assert [(x["id"], x["piattaforma"]) for x in lista] == [(art_id, "cardmarket")]
+    client.post(f"/api/vinted/da-togliere/{art_id}/fatto?piattaforma=cardmarket", headers=admin_headers)
+    assert client.get("/api/vinted/da-togliere", headers=admin_headers).json() == []
+    db_session.expire_all()
+    assert db_session.get(Article, art_id).cardmarket_listed is False

@@ -460,6 +460,10 @@ def auto_unpublish_on_sold(db, article: Article, piattaforma: str = "sito") -> N
     """Hook alla vendita: toglie la carta da CardTrader per non venderla
     due volte. Best-effort."""
     _venduto_anche_su_vinted(db, article)
+    if article.cardmarket_listed:
+        from utils import vinted_da_togliere
+        vinted_da_togliere.segna_cardmarket(article)
+        db.commit()
     try:
         if (not article.cardtrader_product_id and article.cardtrader_blueprint_id
                 and ct.is_configured()):

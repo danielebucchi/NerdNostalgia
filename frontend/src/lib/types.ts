@@ -91,6 +91,8 @@ export interface Article {
   ebay_price: string | null;
   cardtrader_blueprint_id: number | null;
   cardtrader_product_id: number | null;
+  /** Segno a mano: messo anche su Cardmarket. */
+  cardmarket_listed?: boolean;
   /** Dove si compra anche fuori dal sito (solo nella pagina del singolo articolo). */
   marketplace_links?: { cardtrader?: string; ebay?: string; vinted?: string };
   /** Prezzo dello stesso pezzo sui marketplace, solo dove costa di piu'. */
