@@ -10,6 +10,11 @@ Accanto a ogni foto composta resta la carta nuda, "{uuid}.carta.webp":
 chi rianalizza lo scan (condizione dai bordi, riconoscimento) legge quella:
 dallo sfondo con la grana la carta non si stacca in modo affidabile, dal
 file a parte si'. Servira' anche per ricomporre, se cambiera' lo sfondo.
+
+La copertina e' un'altra foto: la carta appoggiata sul cavalletto della
+foto assets/cavalletto_carte.jpg, fra i pupazzi. Va per prima fra le foto
+della carta (e quindi dell'articolo e delle inserzioni); fronte e retro
+sul tappetino vengono dopo.
 """
 import io
 import logging
@@ -34,7 +39,17 @@ RAGGIO = 0.045
 # canale sotto questa soglia.
 SOGLIA_NERO = 40
 
+CAVALLETTO = Path(__file__).resolve().parent.parent / "assets" / "cavalletto_carte.jpg"
+# Il ripiano del cavalletto nella foto (pixel): da sinistra a destra e il
+# suo bordo di sopra, dove si appoggia la carta.
+RIPIANO_X0, RIPIANO_X1, RIPIANO_Y = 335, 705, 786
+# La carta larga quanto il 79% del ripiano, come nelle foto vere; il bordo
+# davanti del ripiano ne copre il fondo per qualche pixel.
+CARTA_SU_RIPIANO = 0.79
+INCASSO = 7
+
 _sfondo: Optional[Image.Image] = None
+_scena: Optional[Image.Image] = None
 
 
 def _tappetino() -> Image.Image:
@@ -95,6 +110,59 @@ def salva(scope: str, entity_id: int, carta: Image.Image) -> str:
     buf.seek(0)
     url, path = storage.save_upload(scope, entity_id, buf, "image/jpeg")
     _scrivi(path, carta.convert("RGB"))
+    return url
+
+
+def _foto_cavalletto() -> Image.Image:
+    global _scena
+    if _scena is None:
+        with Image.open(CAVALLETTO) as im:
+            _scena = im.convert("RGB")
+    return _scena
+
+
+def componi_copertina(carta: Image.Image) -> Image.Image:
+    """La carta appoggiata sul cavalletto: sul ripiano, centrata sull'asta,
+    con l'ombra dietro e il bordo del ripiano davanti."""
+    scena = _foto_cavalletto()
+    carta = carta.convert("RGB")
+    w = round((RIPIANO_X1 - RIPIANO_X0) * CARTA_SU_RIPIANO)
+    h = round(w * carta.height / carta.width)
+    carta = carta.resize((w, h), Image.LANCZOS)
+    x = round((RIPIANO_X0 + RIPIANO_X1) / 2 - w / 2) + 5  # l'asta e' un filo a destra
+    y = RIPIANO_Y + INCASSO - h
+
+    forma = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(forma).rounded_rectangle((0, 0, w - 1, h - 1), radius=round(w * RAGGIO), fill=255)
+    ombra = Image.new("L", scena.size, 0)
+    ombra.paste(forma, (x + 10, y + 6))
+    ombra = ombra.filter(ImageFilter.GaussianBlur(9)).point(lambda p: int(p * 0.55))
+    out = Image.composite(Image.new("RGB", scena.size, (0, 0, 0)), scena, ombra)
+    out.paste(carta, (x, y), forma)
+    # Il bordo davanti del ripiano passa sopra il fondo della carta.
+    out.paste(scena.crop((RIPIANO_X0, RIPIANO_Y, RIPIANO_X1, RIPIANO_Y + INCASSO)), (RIPIANO_X0, RIPIANO_Y))
+    return out
+
+
+def e_copertina(path: Path) -> bool:
+    """La foto e' una copertina sul cavalletto (ha le misure della scena)."""
+    with Image.open(path) as im:
+        return im.size == _foto_cavalletto().size
+
+
+def salva_copertina(scope: str, entity_id: int, fronte_url: str) -> Optional[str]:
+    """La copertina dal fronte gia' salvato: ritorna il suo URL, None se il
+    fronte non c'e'. Accanto resta la carta nuda, come per le altre foto:
+    cosi' il retroattivo del tappetino la riconosce e non la tocca."""
+    fronte = storage.path_from_internal_url(fronte_url) if fronte_url else None
+    if fronte is None or not fronte.exists():
+        return None
+    carta = leggi_carta(fronte)
+    buf = io.BytesIO()
+    componi_copertina(carta).save(buf, format="JPEG", quality=92)
+    buf.seek(0)
+    url, path = storage.save_upload(scope, entity_id, buf, "image/jpeg")
+    percorso_carta(path).write_bytes(_webp(carta, storage.LARGE_MAX_WIDTH))
     return url
 
 
@@ -181,3 +249,43 @@ def applica_a_tutto(db: Session, limite: int = 200) -> Dict[str, Any]:
             if path is not None and path.exists() and "/articles/" in str(path):
                 fai(path, "articoli", scan=False)
     return conteggio
+
+
+def copertine_retroattive(db: Session, limite: int = 100) -> Dict[str, Any]:
+    """Le carte della collezione caricate prima della copertina: la si fa
+    dal fronte e la si mette prima fra le foto della carta e del suo
+    articolo. Le carte vendute no. Al massimo `limite` per volta; `finito`
+    dice se ne restano."""
+    from models.db import Article, PersonalCard
+    esito: Dict[str, Any] = {"carte": 0, "articoli": 0, "gia_fatte": 0, "errori": 0, "finito": True}
+    carte = (db.query(PersonalCard).filter(PersonalCard.status != "SOLD")
+             .order_by(PersonalCard.id).all())
+    for card in carte:
+        foto = [u for u in (card.images or []) if isinstance(u, str) and u]
+        fronte = storage.path_from_internal_url(foto[0]) if foto else None
+        if fronte is None or not fronte.exists():
+            continue
+        try:
+            if e_copertina(fronte):
+                esito["gia_fatte"] += 1
+                continue
+            if esito["carte"] >= limite:
+                esito["finito"] = False
+                break
+            url = salva_copertina(fronte.parent.parent.name, int(fronte.parent.name), foto[0])
+            if not url:
+                continue
+            card.images = [url] + foto
+            esito["carte"] += 1
+            art = db.get(Article, card.article_id) if card.article_id else None
+            prima = storage.path_from_internal_url(art.images[0]) if art and art.images else None
+            if prima is not None and prima.exists() and not e_copertina(prima):
+                nuova = copia(storage.path_from_internal_url(url), "articles", art.id)
+                art.images = [nuova] + list(art.images)
+                esito["articoli"] += 1
+            db.commit()
+        except Exception as exc:  # noqa: BLE001 — una carta rotta non ferma le altre
+            db.rollback()
+            esito["errori"] += 1
+            LOGGER.warning("Copertina della carta %s non fatta: %s", card.id, exc)
+    return esito

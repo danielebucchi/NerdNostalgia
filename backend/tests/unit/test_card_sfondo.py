@@ -74,3 +74,11 @@ def test_photo_uploaded_in_an_article_is_saved_as_it_is():
     assert not sf.percorso_carta(path).exists()
     with Image.open(path) as im:
         assert im.size == (300, 300)
+
+
+def test_cover_puts_the_card_on_the_easel():
+    out = sf.componi_copertina(Image.new("RGB", (500, 700), GIALLO))
+    assert out.size == sf._foto_cavalletto().size
+    centro_x = (sf.RIPIANO_X0 + sf.RIPIANO_X1) // 2
+    assert _vicino(out.getpixel((centro_x, sf.RIPIANO_Y - 150)), GIALLO)     # carta sopra il ripiano
+    assert not _vicino(out.getpixel((centro_x, sf.RIPIANO_Y + 30)), GIALLO)  # sotto il ripiano no

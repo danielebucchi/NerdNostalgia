@@ -200,7 +200,11 @@ def test_back_scan_joins_the_photos(client, admin_headers):
     assert r.json()["back_image_url"]
     carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
                         json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
-    assert len(carta["images"]) == 2
+    # Copertina sul cavalletto, poi fronte e retro sul tappetino
+    from utils import card_sfondo, storage
+    assert len(carta["images"]) == 3
+    assert card_sfondo.e_copertina(storage.path_from_internal_url(carta["images"][0]))
+    assert carta["images"][1:] == [scan["image_url"], r.json()["back_image_url"]]
 
 
 def test_scan_cannot_be_confirmed_twice(client, admin_headers):
@@ -357,7 +361,8 @@ def test_card_goes_on_the_site_with_the_scan_photos(client, admin_headers, db_se
     assert art.status == ArticleStatus.PUBLISHED
     assert float(art.price) == 4.40
     assert "Durant ex" in art.title and "004/191" in art.title
-    assert len(art.images) == 1 and "/static/articles/" in art.images[0]
+    # La copertina sul cavalletto e il fronte
+    assert len(art.images) == 2 and all("/static/articles/" in u for u in art.images)
     assert art.card_language == "it"
 
     card = client.get("/api/card-scanner/cards", headers=admin_headers).json()[0]
@@ -1207,3 +1212,21 @@ def test_scan_is_saved_on_the_mat_and_retroactive_is_idempotent(client, admin_he
     # Quelli gia' sul tappetino non si toccano
     assert client.post("/api/card-scanner/sfondo-nero", headers=admin_headers).json()["scan"] == 0
     assert client.post("/api/card-scanner/sfondo-nero").status_code == 401
+
+
+def test_cards_from_before_get_the_cover_once(client, admin_headers, db_session):
+    """Carte caricate prima della copertina: la si aggiunge, una volta sola."""
+    from utils import card_sfondo, storage
+    carta = _carta_confermata(client, admin_headers)
+    card = db_session.get(PersonalCard, carta["id"])
+    db_session.refresh(card)
+    card.images = card.images[1:]                     # com'erano prima
+    db_session.commit()
+    r = client.post("/api/card-scanner/copertine", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["carte"] >= 1 and r.json()["errori"] == 0
+    db_session.refresh(card)
+    assert card_sfondo.e_copertina(storage.path_from_internal_url(card.images[0]))
+    assert len(card.images) == len(carta["images"])
+    assert client.post("/api/card-scanner/copertine", headers=admin_headers).json()["carte"] == 0
+    assert client.post("/api/card-scanner/copertine").status_code == 401

@@ -240,6 +240,16 @@ def _immagine_salvata(url: Optional[str]):
     return card_sfondo.leggi_carta(path)
 
 
+def _copertina(scan: CardScan) -> Optional[str]:
+    """La copertina della carta (sul cavalletto) dal fronte. Best effort:
+    senza, la carta ha comunque fronte e retro."""
+    try:
+        return card_sfondo.salva_copertina("scans", scan.id, scan.image_url)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Copertina dello scan %s non fatta: %s", scan.id, exc)
+        return None
+
+
 def _analizza(db: Session, scan: CardScan, blueprint_id: int, card_img=None) -> None:
     """Reverse, prima edizione e condizione per la carta scelta. Best
     effort: se fallisce lo scan resta confermabile a mano."""
@@ -550,7 +560,8 @@ def confirm_scan(
         condition=condizione,
         quantity=payload.quantity,
         status=PersonalCardStatus.IN_STOCK,
-        images=[u for u in (scan.image_url, scan.back_image_url) if u],
+        # Prima la copertina sul cavalletto, poi fronte e retro sul tappetino.
+        images=[u for u in (_copertina(scan), scan.image_url, scan.back_image_url) if u],
         game_id=bp.game_id,
         cardtrader_blueprint_id=bp.id,
         cardtrader_expansion_id=bp.expansion_id,
@@ -931,6 +942,15 @@ def sfondo_nero_retroattivo(limite: int = Query(200, ge=1, le=1000), db: Session
     e le loro copie negli articoli, `limite` per volta: si richiama finche'
     `finito` e' vero. Rifarlo non cambia quelle gia' fatte."""
     return card_sfondo.applica_a_tutto(db, limite)
+
+
+@router.post("/copertine")
+def copertine_retroattive(limite: int = Query(100, ge=1, le=1000), db: Session = Depends(get_db),
+                          _admin: User = Depends(require_admin)):
+    """La copertina sul cavalletto per le carte caricate prima: prima fra
+    le foto della carta e del suo articolo. Si richiama finche' `finito` e'
+    vero; rifarlo non ne aggiunge una seconda."""
+    return card_sfondo.copertine_retroattive(db, limite)
 
 
 @router.get("/ebay-groups")
