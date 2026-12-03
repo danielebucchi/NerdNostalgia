@@ -22,7 +22,7 @@ SRC = ROOT / "src"
 sys.path.insert(0, str(SRC))
 
 # Env coerenti coi test (JWT secret deterministica, niente email, niente cron)
-os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key")
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-lunga-almeno-32-byte-per-hs256")
 
 # Email: di norma spente, e qui si IMPONE invece di usare setdefault.
 #

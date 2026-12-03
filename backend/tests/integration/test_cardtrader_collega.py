@@ -1,5 +1,5 @@
 """Articoli messi a mano su CardTrader: collegati al prodotto, ritirati alla vendita."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 
@@ -13,7 +13,7 @@ def articolo(db_session, admin_user):
     def crea(blueprint, **extra):
         a = Article(user_id=admin_user.id, title=f"Carta {blueprint}", price=10, condition=ArticleCondition.USED,
                     status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"],
-                    published_at=datetime.utcnow(), cardtrader_blueprint_id=blueprint, **extra)
+                    published_at=datetime.now(timezone.utc).replace(tzinfo=None), cardtrader_blueprint_id=blueprint, **extra)
         db_session.add(a)
         db_session.commit()
         return a

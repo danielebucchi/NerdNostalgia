@@ -524,7 +524,7 @@ def test_unpaid_orders_expire_and_free_the_items(client, db_session, published_a
     """Non pagato entro 2 ore (+ margine): l'ordine si annulla e il pezzo torna
     in vendita. Un pagamento Stripe arrivato dopo lo riprende se il pezzo e'
     ancora libero."""
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
     from models.db import Article, Order, OrderStatus
     from helpers.reservation import scadi_non_pagati
     from api.stripe import _mark_paid
@@ -532,7 +532,7 @@ def test_unpaid_orders_expire_and_free_the_items(client, db_session, published_a
     oid = client.post("/api/orders/", json=_payload(published_article["id"])).json()["id"]
     assert scadi_non_pagati(db_session) == 0                       # appena creato: resta
     order = db_session.get(Order, oid)
-    order.created_at = datetime.utcnow() - timedelta(hours=3)
+    order.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=3)
     db_session.commit()
     assert scadi_non_pagati(db_session) == 1
     db_session.expire_all()
@@ -545,7 +545,7 @@ def test_unpaid_orders_expire_and_free_the_items(client, db_session, published_a
 
 
 def test_late_payment_on_a_resold_item_alerts_the_owner(client, db_session, published_article, monkeypatch):
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
     from models.db import Order, OrderStatus
     from helpers.reservation import scadi_non_pagati
     from api.stripe import _mark_paid
@@ -554,7 +554,7 @@ def test_late_payment_on_a_resold_item_alerts_the_owner(client, db_session, publ
     monkeypatch.setattr(em, "send_email", lambda **kw: inviate.append(kw) or True)
 
     primo = client.post("/api/orders/", json=_payload(published_article["id"])).json()["id"]
-    db_session.get(Order, primo).created_at = datetime.utcnow() - timedelta(hours=3)
+    db_session.get(Order, primo).created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=3)
     db_session.commit()
     scadi_non_pagati(db_session)
     secondo = client.post("/api/orders/", json=_payload(published_article["id"], buyer_email="b@test.it")).json()["id"]

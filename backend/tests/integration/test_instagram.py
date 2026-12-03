@@ -1,6 +1,6 @@
 """Instagram: immagini nel formato giusto, carosello e Storie una volta sola."""
 import io
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from PIL import Image
@@ -38,7 +38,7 @@ def _foto(articolo_id):
 def _articolo(db, admin_user, titolo="Charizard Set Base", prezzo=12.3, giorni_fa=0):
     a = Article(user_id=admin_user.id, title=titolo, price=prezzo, condition=ArticleCondition.USED,
                 status=ArticleStatus.PUBLISHED, quantity=1,
-                published_at=datetime.utcnow() - timedelta(days=giorni_fa))
+                published_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=giorni_fa))
     db.add(a)
     db.commit()
     a.images = [_foto(a.id)]

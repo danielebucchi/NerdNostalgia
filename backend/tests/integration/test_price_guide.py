@@ -1,5 +1,5 @@
 """Guida prezzi: dati da CardTrader e TCGdex, pagine pubbliche, ricerca."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 
@@ -48,7 +48,7 @@ def test_weekly_refresh_builds_sets_and_cards(db_session, fonti):
 def test_public_pages_and_search(client, db_session, admin_user, fonti):
     price_guide.aggiorna(db_session, pausa=0)
     a = Article(user_id=admin_user.id, title="Charizard Set Base", price=150, condition=ArticleCondition.USED,
-                status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.utcnow())
+                status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.now(timezone.utc).replace(tzinfo=None))
     db_session.add(a)
     db_session.commit()
     db_session.add(PersonalCard(name="Charizard", article_id=a.id, cardtrader_blueprint_id=11))
@@ -152,7 +152,7 @@ def test_available_also_for_articles_made_by_hand(client, db_session, admin_user
     price_guide.aggiorna(db_session, pausa=0)
     a = Article(user_id=admin_user.id, title="Blastoise 2 base set", price=30, condition=ArticleCondition.USED,
                 status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"],
-                published_at=datetime.utcnow(), cardtrader_blueprint_id=12)          # niente carta dello scanner
+                published_at=datetime.now(timezone.utc).replace(tzinfo=None), cardtrader_blueprint_id=12)          # niente carta dello scanner
     db_session.add(a)
     db_session.commit()
     assert client.get("/api/price-guide/cards/set-base/2-blastoise").json()["available"]["id"] == a.id
@@ -168,7 +168,7 @@ def test_titles_without_blueprint_are_matched(client, db_session, admin_user, fo
     def art(titolo):
         a = Article(user_id=admin_user.id, title=titolo, price=40, condition=ArticleCondition.USED,
                     status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], category_id=cat.id,
-                    published_at=datetime.utcnow())
+                    published_at=datetime.now(timezone.utc).replace(tzinfo=None))
         db_session.add(a)
         db_session.commit()
         return a
@@ -254,7 +254,7 @@ def test_all_our_copies_are_listed(client, db_session, admin_user, fonti):
     copie = []
     for cond, prezzo in (("Poor", 0.5), ("Near Mint", 0.5), ("Slightly Played", 0.8)):
         a = Article(user_id=admin_user.id, title=f"Blastoise ({cond})", price=prezzo, condition=ArticleCondition.USED,
-                    status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.utcnow())
+                    status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.now(timezone.utc).replace(tzinfo=None))
         db_session.add(a)
         db_session.commit()
         db_session.add(PersonalCard(name="Blastoise", article_id=a.id, cardtrader_blueprint_id=12,

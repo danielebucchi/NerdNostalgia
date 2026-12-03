@@ -61,11 +61,11 @@ def test_topic_of_a_group_with_topics(monkeypatch):
 
 
 def test_no_news_today_two_older_articles_a_day(db_session, admin_user, canale):
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
     vecchio = _articolo(db_session, admin_user, "Vecchio")
-    vecchio.published_at = datetime.utcnow() - timedelta(days=30)
+    vecchio.published_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=30)
     recente = _articolo(db_session, admin_user, "Recente")
-    recente.published_at = datetime.utcnow() - timedelta(days=5)
+    recente.published_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=5)
     db_session.commit()
     assert telegram_channel.ripesca(db_session) == recente.id
     assert telegram_channel.ripesca(db_session) == vecchio.id

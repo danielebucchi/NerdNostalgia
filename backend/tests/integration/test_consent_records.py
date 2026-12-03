@@ -82,7 +82,7 @@ def test_one_click_unsubscribe_from_the_mail_client(client, db_session, posta, m
     client.post("/api/alerts/", json={"email": "g@x.it", "consent": True})
     user = db_session.query(User).filter(User.email == "f@x.it").one()
     art = Article(user_id=user.id, title="Game Boy", price=40, condition=ArticleCondition.USED,
-                  status=ArticleStatus.PUBLISHED, quantity=1, images=[], published_at=__import__("datetime").datetime.utcnow())
+                  status=ArticleStatus.PUBLISHED, quantity=1, images=[], published_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc).replace(tzinfo=None))
     db_session.add(art)
     db_session.commit()
     posta.clear()

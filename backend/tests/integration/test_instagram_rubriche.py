@@ -1,5 +1,5 @@
 """Rubriche Instagram: una al giorno, ripiego se manca materiale, LISTA in DM."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -37,7 +37,7 @@ def ig(monkeypatch, db_session):
 def _art(db, admin_user, titolo, prezzo, giorni_fa=30, carta=None):
     a = Article(user_id=admin_user.id, title=titolo, price=prezzo, condition=ArticleCondition.USED,
                 status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"],
-                published_at=datetime.utcnow() - timedelta(days=giorni_fa))
+                published_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=giorni_fa))
     db.add(a)
     db.commit()
     if carta:

@@ -1,12 +1,12 @@
 """Pulizia giornaliera: i dati scaduti spariscono, gli altri restano."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from models.db import Inquiry, NewsletterSubscriber, Order, OrderStatus, User
 from utils import pulizia
 
 
 def _giorni_fa(n):
-    return datetime.utcnow() - timedelta(days=n)
+    return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=n)
 
 
 def _ordine(db, giorni_fa):

@@ -1,6 +1,6 @@
 """Newsletter dei nuovi arrivi: solo a chi ha il consenso, solo se accesa,
 una volta a settimana, sempre con il link per revocare."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -27,7 +27,7 @@ def _cliente(db, email, consenso):
 def _novita(db, admin_user, titolo="Charizard", giorni_fa=1):
     a = Article(user_id=admin_user.id, title=titolo, price=12.3, condition=ArticleCondition.USED,
                 status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/a.webp"],
-                published_at=datetime.utcnow() - timedelta(days=giorni_fa))
+                published_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=giorni_fa))
     db.add(a)
     db.commit()
     return a

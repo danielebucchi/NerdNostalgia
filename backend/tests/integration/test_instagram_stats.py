@@ -1,5 +1,5 @@
 """Statistiche Instagram: orario e hashtag scelti dai dati, report, Reel del mese."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -62,7 +62,7 @@ def test_slot_tries_every_hour_then_keeps_the_best(db_session):
 
 def test_daily_post_only_in_the_chosen_slot_and_once(db_session, admin_user, ig, monkeypatch):
     a = Article(user_id=admin_user.id, title="Pikachu", price=3, condition=ArticleCondition.USED,
-                status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.utcnow())
+                status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.now(timezone.utc).replace(tzinfo=None))
     db_session.add(a)
     db_session.commit()
     monkeypatch.setattr(instagram_stats, "slot_di_oggi", lambda db: "21:00")

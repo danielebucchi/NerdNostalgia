@@ -16,7 +16,7 @@ import logging
 import re
 import time
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -160,7 +160,7 @@ def aggiorna_set(db: Session, espansione: dict, set_id: str) -> int:
     en, it = _tcgdex("en", set_id), _tcgdex("it", set_id)
     if not en:
         return 0
-    adesso = datetime.utcnow()
+    adesso = datetime.now(timezone.utc).replace(tzinfo=None)
     blueprint = [bp for bp in ct.blueprints_cached(espansione["id"]) if _numero(bp.get("fixed_properties"))]
     carte_en = {(c.get("localId") or "").lstrip("0") or c.get("localId"): c for c in en.get("cards") or []}
     # Il set TCGdex e' quello giusto solo se le carte tornano per numero:
