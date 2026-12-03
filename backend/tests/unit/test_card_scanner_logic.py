@@ -391,3 +391,14 @@ def test_calibrated_foil_threshold_changes_the_answer():
     tarate = {"foil": {"pokemon": {"si": misura - 0.01, "no": misura - 0.2}}}
     r = cf.foil(rev, ref, "pokemon", tarate)
     assert r["value"] is True and r["calibrated"] is True
+
+
+def test_orientation_without_tesseract_leaves_the_photo_as_is(monkeypatch):
+    """Tesseract mancante (come in CI) o rotto: niente rotazione, niente errore."""
+    import subprocess
+    from utils import card_ocr
+
+    def manca(*a, **kw):
+        raise FileNotFoundError("tesseract")
+    monkeypatch.setattr(subprocess, "run", manca)
+    assert card_ocr.orientation(Image.new("RGB", (630, 880), "navy")) == 0

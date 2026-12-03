@@ -26,6 +26,8 @@ def mondo_finto(monkeypatch, tmp_path, db_session):
 
     monkeypatch.setattr(ct, "is_configured", lambda: True)
     monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    # Niente Tesseract vero (in CI non c'e'): la carta finta e' gia' dritta.
+    monkeypatch.setattr(card_ocr, "orientation", lambda card: 0)
     monkeypatch.setattr(ct, "expansions_cached", lambda ttl=3600: [
         {"id": 1, "game_id": 5, "code": "ssp", "name": "Surging Sparks"},
     ])

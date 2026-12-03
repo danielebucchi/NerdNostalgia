@@ -145,7 +145,9 @@ def orientation(card: Image.Image) -> int:
             ["tesseract", "stdin", "stdout", "--psm", "0"],
             input=buf.getvalue(), capture_output=True, timeout=OCR_TIMEOUT,
         )
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, OSError):
+        # Tesseract lento, mancante o rotto: la foto resta com'e', ma il
+        # caricamento non deve fallire per questo.
         return 0
     m = RE_OSD.search(res.stdout.decode("utf-8", errors="ignore"))
     if not m or float(m.group(2)) < 0.5:
