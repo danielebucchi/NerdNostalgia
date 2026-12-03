@@ -55,6 +55,7 @@ class ArticleInventoryFields(BaseModel):
     card_language: Optional[str] = Field(None, max_length=5)
     card_reverse: Optional[bool] = None
     card_first_edition: Optional[bool] = None
+    carta_luca: Optional[bool] = None
 
 
 class ArticleCreate(ArticleInventoryFields):
@@ -127,6 +128,7 @@ class ArticleResponse(BaseModel):
     card_language: Optional[str] = None
     card_reverse: bool = False
     card_first_edition: bool = False
+    carta_luca: bool = False
     # Derived (calcolati in _to_response)
     net_revenue: Optional[Decimal] = None
     profit: Optional[Decimal] = None

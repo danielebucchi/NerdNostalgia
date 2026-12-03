@@ -184,6 +184,7 @@ def _to_response(article: Article) -> ArticleResponse:
         card_language=article.card_language,
         card_reverse=bool(article.card_reverse),
         card_first_edition=bool(article.card_first_edition),
+        carta_luca=bool(article.carta_luca),
         net_revenue=metrics["net_revenue"],
         profit=metrics["profit"],
         immobilizzato=metrics["immobilizzato"],
@@ -265,6 +266,7 @@ def create_article(
         card_language=article_data.card_language,
         card_reverse=bool(article_data.card_reverse),
         card_first_edition=bool(article_data.card_first_edition),
+        carta_luca=bool(article_data.carta_luca),
         category_id=article_data.category_id,
         condition=ArticleCondition(article_data.condition.value),
         status=ArticleStatus(article_data.status.value),
@@ -315,6 +317,7 @@ def list_articles(
         None, max_length=30, description="Solo le carte in questa condizione, es. 'Near Mint'.",
     ),
     first_edition: Optional[bool] = Query(None, description="Solo le carte (non) prima edizione."),
+    carta_luca: Optional[bool] = Query(None, description="Solo le carte (non) di Luca."),
     article_helper: ArticleHelper = Depends(get_article_helper),
     category_helper: CategoryHelper = Depends(get_category_helper),
 ):
@@ -342,6 +345,7 @@ def list_articles(
         sort=sort,
         card_condition=card_condition,
         first_edition=first_edition,
+        carta_luca=carta_luca,
     )
 
     return ArticleListResponse(

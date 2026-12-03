@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS articles (
     cardtrader_blueprint_id BIGINT,
     cardtrader_product_id BIGINT,
     cardmarket_listed BOOLEAN NOT NULL DEFAULT 0,
+    carta_luca BOOLEAN NOT NULL DEFAULT 0,
     cardtrader_synced_at TIMESTAMP,
     ebay_sku VARCHAR(50),
     ebay_offer_id VARCHAR(30),

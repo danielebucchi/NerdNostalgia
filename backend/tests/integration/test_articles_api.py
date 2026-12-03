@@ -252,3 +252,24 @@ def test_scan_uploaded_in_an_article_goes_on_the_mat(client, admin_headers, seed
                 scan.putpixel((x + dx, y + dy), (0, 0, 0))
     assert carica(scan)[0] > 200                                  # sul tappetino
     assert carica(Image.new("RGB", (300, 300), (150, 100, 60))) == (300, 300)  # foto normale
+
+
+def test_luca_cards_are_flagged_and_filtered(client, admin_headers, db_session, admin_user):
+    """Le carte di Luca: il segno si mette dalla scheda e si filtra la lista."""
+    def art(title, luca):
+        r = client.post("/api/articles/", headers=admin_headers, json={
+            "user_id": admin_user.id, "title": title, "price": 5, "status": "PUBLISHED", "carta_luca": luca})
+        assert r.status_code in (200, 201), r.text
+        return r.json()["id"]
+    sua = art("Pikachu di Luca", True)
+    mia = art("Pikachu mio", False)
+    assert client.get(f"/api/articles/{sua}").json()["carta_luca"] is True
+
+    def titoli(qs):
+        return {a["title"] for a in client.get(f"/api/articles/?{qs}").json()["items"]}
+    assert titoli("carta_luca=true") == {"Pikachu di Luca"}
+    assert "Pikachu di Luca" not in titoli("carta_luca=false")
+
+    r = client.patch(f"/api/articles/{mia}", headers=admin_headers, json={"carta_luca": True})
+    assert r.status_code == 200 and r.json()["carta_luca"] is True
+    assert titoli("carta_luca=true") == {"Pikachu di Luca", "Pikachu mio"}

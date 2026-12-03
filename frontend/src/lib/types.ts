@@ -63,6 +63,8 @@ export interface Article {
   card_language: string | null;
   card_reverse: boolean;
   card_first_edition: boolean;
+  /** Carta di Luca: segno a mano, con filtro nella lista articoli. */
+  carta_luca?: boolean;
   // Derived
   net_revenue: string | null;
   profit: string | null;

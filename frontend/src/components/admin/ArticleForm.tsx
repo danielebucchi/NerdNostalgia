@@ -102,6 +102,7 @@ interface FormState {
   card_collection: string;
   card_number: string;
   card_finish: string;
+  carta_luca: boolean;
 }
 
 const empty: FormState = {
@@ -130,6 +131,7 @@ const empty: FormState = {
   card_collection: "",
   card_number: "",
   card_finish: "",
+  carta_luca: false,
 };
 
 function toForm(article: Article): FormState {
@@ -159,6 +161,7 @@ function toForm(article: Article): FormState {
     card_collection: article.card_collection ?? "",
     card_number: article.card_number ?? "",
     card_finish: article.card_finish ?? "",
+    carta_luca: !!article.carta_luca,
   };
 }
 
@@ -248,6 +251,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         card_collection: state.card_collection.trim() || null,
         card_number: state.card_number.trim() || null,
         card_finish: state.card_finish.trim() || null,
+        carta_luca: state.carta_luca,
       };
       if (!isEdit) {
         payload.user_id = 1; // admin id
@@ -406,6 +410,17 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
           </select>
         </Field>
       </Row>
+
+      {/* Le carte di Luca: per tenerle separate nella lista articoli */}
+      <label className="flex items-center gap-2 text-sm text-ink cursor-pointer w-fit">
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-lilac-deep"
+          checked={state.carta_luca}
+          onChange={(e) => set("carta_luca", e.target.checked)}
+        />
+        🃏 Carta di Luca
+      </label>
 
       <Row cols={3}>
         <Field label="Marca">

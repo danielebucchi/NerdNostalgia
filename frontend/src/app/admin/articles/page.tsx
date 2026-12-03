@@ -61,6 +61,7 @@ function ArticlesListContent() {
   // Filtri carte: es. solo le Near Mint da mettere su Vinted.
   const [cardCondition, setCardCondition] = useState<string>(search.get("card_condition") ?? "");
   const [firstEdition, setFirstEdition] = useState<boolean>(search.get("first_edition") === "true");
+  const [cartaLuca, setCartaLuca] = useState<boolean>(search.get("carta_luca") === "true");
   const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
@@ -76,6 +77,7 @@ function ArticlesListContent() {
     if (sort !== "manual") qs.set("sort", sort);
     if (cardCondition) qs.set("card_condition", cardCondition);
     if (firstEdition) qs.set("first_edition", "true");
+    if (cartaLuca) qs.set("carta_luca", "true");
     return qs;
   }
 
@@ -132,7 +134,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -173,7 +175,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -365,7 +367,15 @@ function ArticlesListContent() {
         >
           1ª ed.
         </button>
-        {(cardCondition || firstEdition) && !loading && (
+        <button
+          type="button"
+          onClick={() => setCartaLuca((v) => !v)}
+          className={`chip cursor-pointer ${cartaLuca ? "chip-pink" : ""}`}
+          aria-pressed={cartaLuca}
+        >
+          🃏 Luca
+        </button>
+        {(cardCondition || firstEdition || cartaLuca) && !loading && (
           <span className="text-xs text-ink-soft">
             {total} cart{total === 1 ? "a" : "e"}
             {total > items.length ? ` (ne vedi ${items.length})` : ""}
@@ -537,6 +547,9 @@ function ArticleRow({
           {a.cardtrader_product_id && <span className="chip chip-sky" title="In vendita su CardTrader">CT</span>}
           {a.cardmarket_listed && <span className="chip chip-sky" title="In vendita su Cardmarket">CM</span>}
         </span>
+      )}
+      {a.carta_luca && (
+        <span className="chip chip-lilac whitespace-nowrap" title="Carta di Luca">🃏 Luca</span>
       )}
       {a.reserved && (
         <span

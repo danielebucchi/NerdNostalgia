@@ -96,6 +96,7 @@ class ArticleHelper(BaseHelper):
         sort: Optional[str] = None,
         card_condition: Optional[str] = None,
         first_edition: Optional[bool] = None,
+        carta_luca: Optional[bool] = None,
     ) -> Tuple[List[Article], int]:
         query = self.db.query(Article)
 
@@ -130,6 +131,8 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.card_condition == card_condition)
         if first_edition is not None:
             query = query.filter(Article.card_first_edition.is_(first_edition))
+        if carta_luca is not None:
+            query = query.filter(Article.carta_luca.is_(carta_luca))
 
         total = query.count()
         items = (
