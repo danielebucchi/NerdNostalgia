@@ -197,9 +197,16 @@ def cerca_categorie(testo: str) -> List[Dict[str, Any]]:
     return esito
 
 
+# La categoria la sceglie chi pubblica: quella proposta da eBay dal titolo
+# sbagliava spesso, e cambiarla dopo non sempre riesce (eBay chiede altre
+# caratteristiche, o non la cambia su un'inserzione viva).
+CATEGORIA_SCELTA = "ebay_category_scelta"
+
+
 def imposta_categoria(db: Session, article: Article, categoria_id: str, nome: Optional[str]) -> None:
     meta = dict(article.article_metadata or {})
     meta["ebay_category_id"], meta["ebay_category_name"] = str(categoria_id), nome
+    meta[CATEGORIA_SCELTA] = True
     article.article_metadata = meta
     db.commit()
 
@@ -392,6 +399,8 @@ def anteprima(db: Session, article: Article) -> Dict[str, Any]:
         "price_manual": article.ebay_price is not None and float(article.ebay_price) > 0,
         "category_id": meta.get("ebay_category_id"),
         "category_name": meta.get("ebay_category_name"),
+        # Scelta da una persona: senza, la prima pubblicazione non parte.
+        "category_chosen": bool(meta.get(CATEGORIA_SCELTA)) or bool(article.ebay_listing_id),
         "title": _titolo(article),
         "title_custom": bool(meta.get("ebay_title")),
         "listing_id": article.ebay_listing_id,
@@ -414,6 +423,8 @@ def imposta_prezzo(db: Session, article: Article, prezzo: Optional[Decimal]) -> 
 def publish(db: Session, article: Article) -> Dict[str, Any]:
     """Mette l'articolo su eBay, o aggiorna l'inserzione che ha gia'."""
     _controlli(db, article)
+    if not article.ebay_listing_id and not (article.article_metadata or {}).get(CATEGORIA_SCELTA):
+        raise ValueError("Prima di pubblicare scegli la categoria eBay (riquadro eBay → Categoria).")
     conf = cl._ebay_config(db)
     categoria_id, categoria_nome = categoria(db, article)
     prezzo = ebay_price(db, article)

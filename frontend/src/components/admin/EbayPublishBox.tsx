@@ -5,7 +5,7 @@
  * carte dello scanner. Prezzo, titolo e categoria si vedono (e si cambiano)
  * prima di pubblicare.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { Article } from "@/lib/types";
 
@@ -15,6 +15,8 @@ interface Anteprima {
   price_manual: boolean;
   category_id: string | null;
   category_name: string | null;
+  /** Scelta da una persona: senza, la prima pubblicazione non parte. */
+  category_chosen: boolean;
   /** Titolo per eBay: quello scritto nel box, se no quello del sito. */
   title: string;
   title_custom: boolean;
@@ -127,11 +129,11 @@ export function EbayPublishBox({
     };
   }
 
-  async function cercaCategorie() {
-    if (cercaCategoria.trim().length < 2) return;
+  async function cercaCategorie(testo: string = cercaCategoria) {
+    if (testo.trim().length < 2) return;
     setError(null);
     try {
-      const q = encodeURIComponent(cercaCategoria.trim());
+      const q = encodeURIComponent(testo.trim());
       setCategorie(await adminApi.get<Categoria[]>(`/api/articles/${article.id}/ebay/categories?q=${q}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -148,6 +150,18 @@ export function EbayPublishBox({
   }
 
   const online = !!info?.listing_id;
+  // Prima pubblicazione: la categoria si sceglie per forza, e la ricerca
+  // parte gia' aperta con le proposte di eBay per il titolo.
+  const daScegliere = !!info && !online && !info.collection_card && !info.category_chosen;
+  const propostePartite = useRef(false);
+  useEffect(() => {
+    if (!daScegliere || propostePartite.current) return;
+    propostePartite.current = true;
+    setCambiaCategoria(true);
+    const t = article.title.split(/\s+/).slice(0, 8).join(" ");
+    setCercaCategoria(t);
+    void cercaCategorie(t);
+  }, [daScegliere]); // eslint-disable-line react-hooks/exhaustive-deps
   const venduto = article.status === "SOLD" || article.status === "ARCHIVED";
 
   return (
@@ -216,11 +230,13 @@ export function EbayPublishBox({
             </label>
             <div>
               <span className="block text-xs font-bold uppercase tracking-wider text-ink-soft">Categoria eBay</span>
-              <span className="text-ink">
-                {info?.category_id ? `${info.category_name ?? ""} (${info.category_id})` : "la propone eBay dal titolo"}
-              </span>{" "}
+              {info?.category_chosen && info.category_id ? (
+                <span className="text-ink">✓ {info.category_name ?? ""} ({info.category_id})</span>
+              ) : (
+                <span className="text-pink-ink font-semibold">da scegliere qui sotto</span>
+              )}{" "}
               <button type="button" className="underline text-xs text-lilac-ink" onClick={() => setCambiaCategoria((v) => !v)}>
-                cambia
+                {info?.category_chosen ? "cambia" : "cerca"}
               </button>
             </div>
           </div>
@@ -230,7 +246,7 @@ export function EbayPublishBox({
                 <input className="input py-1 text-sm flex-1" placeholder="es. Nintendo 64 giochi, carte Pokémon"
                   value={cercaCategoria} onChange={(e) => setCercaCategoria(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && cercaCategorie()} aria-label="Cerca categoria eBay" />
-                <button type="button" className="btn btn-ghost text-xs" onClick={cercaCategorie}
+                <button type="button" className="btn btn-ghost text-xs" onClick={() => cercaCategorie()}
                   disabled={cercaCategoria.trim().length < 2}>
                   🔎 Cerca
                 </button>
@@ -285,9 +301,11 @@ export function EbayPublishBox({
               </button>
             </div>
           ) : (
-            <button type="button" className="btn btn-primary text-sm w-full" disabled={busy || venduto || info?.price_eur == null}
+            <button type="button" className="btn btn-primary text-sm w-full"
+              disabled={busy || venduto || info?.price_eur == null || daScegliere}
+              title={daScegliere ? "Scegli prima la categoria eBay" : undefined}
               onClick={() => esegui(() => adminApi.post(`/api/articles/${article.id}/ebay/publish`, corpo()), "in vendita su eBay")}>
-              {busy ? "Pubblico…" : "Pubblica su eBay"}
+              {busy ? "Pubblico…" : daScegliere ? "Scegli la categoria per pubblicare" : "Pubblica su eBay"}
             </button>
           )}
           {!online && (

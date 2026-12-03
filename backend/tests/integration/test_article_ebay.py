@@ -51,6 +51,9 @@ def _articolo(db_session, admin_user, **kw):
         description="Cartuccia originale, testata.\nScrivimi su www.nerdnostalgia.store",
         price=20, condition=ArticleCondition.USED, status=ArticleStatus.PUBLISHED,
         images=["https://api.example.test/static/articles/1/a.webp"],
+        # La categoria la sceglie chi pubblica: qui e' come se l'avesse
+        # confermata (id assente = quella proposta da eBay dal titolo).
+        article_metadata={"ebay_category_scelta": True},
     )
     art = Article(**{**dati, **kw})
     db_session.add(art)
@@ -181,7 +184,8 @@ def test_saving_without_changes_for_ebay_leaves_the_listing_alone(client, admin_
 
 def _come_carta_singola(db_session, art):
     from utils import card_listing as cl
-    art.article_metadata = {"ebay_category_id": cl.EBAY_CATEGORIA_CARTE, "ebay_category_name": "GCC: carte singole"}
+    art.article_metadata = {"ebay_category_id": cl.EBAY_CATEGORIA_CARTE, "ebay_category_name": "GCC: carte singole",
+                            "ebay_category_scelta": True}
     db_session.commit()
 
 
@@ -286,3 +290,19 @@ def test_sealed_category_needs_the_set_and_finds_the_game(db_session, admin_user
     art.card_collection = "Luce Nera e Fuoco Bianco"
     aspetti = article_ebay._aspetti(art, "183456")
     assert aspetti["Gioco"] == ["Pokémon TCG"] and aspetti["Set"] == ["Luce Nera e Fuoco Bianco"]
+
+
+def test_first_publication_needs_a_chosen_category(client, admin_headers, db_session, admin_user, ebay_finto):
+    """Prima pubblicazione: senza categoria scelta a mano non parte (quella
+    proposta da eBay dal titolo sbagliava); scelta, si pubblica in quella."""
+    art = _articolo(db_session, admin_user, article_metadata={})
+    r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
+    assert r.status_code == 400 and "categoria" in r.json()["detail"]
+    assert client.get(f"/api/articles/{art.id}/ebay/preview", headers=admin_headers).json()["category_chosen"] is False
+
+    client.put(f"/api/articles/{art.id}/ebay/category", headers=admin_headers,
+               json={"category_id": "139973", "category_name": "Videogiochi"})
+    assert client.get(f"/api/articles/{art.id}/ebay/preview", headers=admin_headers).json()["category_chosen"] is True
+    r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert ebay_finto["offers"][-1]["categoryId"] == "139973"
