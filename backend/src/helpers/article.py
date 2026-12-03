@@ -15,6 +15,7 @@ from helpers import BaseHelper
 from models.db import (
     Article,
     ArticleCondition,
+    Category,
     ArticleStatus,
     EbayStatus,
     VintedStatus,
@@ -97,6 +98,8 @@ class ArticleHelper(BaseHelper):
         card_condition: Optional[str] = None,
         first_edition: Optional[bool] = None,
         carta_luca: Optional[bool] = None,
+        solo_carte: bool = False,
+        card_collection: Optional[str] = None,
     ) -> Tuple[List[Article], int]:
         query = self.db.query(Article)
 
@@ -133,6 +136,11 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.card_first_edition.is_(first_edition))
         if carta_luca is not None:
             query = query.filter(Article.carta_luca.is_(carta_luca))
+        if solo_carte:
+            query = query.filter(or_(Article.category_id.in_(self._categorie_carte()),
+                                     Article.card_collection.isnot(None)))
+        if card_collection:
+            query = query.filter(Article.card_collection == card_collection)
 
         total = query.count()
         items = (
@@ -142,6 +150,22 @@ class ArticleHelper(BaseHelper):
             .all()
         )
         return items, total
+
+    def _categorie_carte(self) -> List[int]:
+        """Le categorie delle carte: "Carte" e le sue sottocategorie
+        (Pokemon, Magic, Yu-Gi-Oh!...)."""
+        radici = [c.id for c in self.db.query(Category).filter(Category.slug.in_(("carte", "cards"))).all()]
+        figlie = [c.id for c in self.db.query(Category).filter(Category.parent_id.in_(radici)).all()] if radici else []
+        return radici + figlie
+
+    def espansioni(self) -> List[Tuple[str, int]]:
+        """Le espansioni delle carte in catalogo, col numero di articoli."""
+        righe = (self.db.query(Article.card_collection, func.count(Article.id))
+                 .filter(Article.card_collection.isnot(None), Article.card_collection != "")
+                 .group_by(Article.card_collection)
+                 .order_by(func.lower(Article.card_collection))
+                 .all())
+        return [(nome, n) for nome, n in righe]
 
     def set_vinted(
         self,

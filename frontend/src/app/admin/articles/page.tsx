@@ -62,6 +62,16 @@ function ArticlesListContent() {
   const [cardCondition, setCardCondition] = useState<string>(search.get("card_condition") ?? "");
   const [firstEdition, setFirstEdition] = useState<boolean>(search.get("first_edition") === "true");
   const [cartaLuca, setCartaLuca] = useState<boolean>(search.get("carta_luca") === "true");
+  const [soloCarte, setSoloCarte] = useState<boolean>(search.get("solo_carte") === "true");
+  const [espansione, setEspansione] = useState<string>(search.get("card_collection") ?? "");
+  // Le espansioni delle carte in catalogo, per il menu.
+  const [espansioni, setEspansioni] = useState<{ name: string; count: number }[]>([]);
+  useEffect(() => {
+    adminApi
+      .get<{ name: string; count: number }[]>("/api/articles/card-collections")
+      .then(setEspansioni)
+      .catch(() => setEspansioni([]));
+  }, []);
   const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
@@ -78,6 +88,8 @@ function ArticlesListContent() {
     if (cardCondition) qs.set("card_condition", cardCondition);
     if (firstEdition) qs.set("first_edition", "true");
     if (cartaLuca) qs.set("carta_luca", "true");
+    if (soloCarte) qs.set("solo_carte", "true");
+    if (espansione) qs.set("card_collection", espansione);
     return qs;
   }
 
@@ -134,7 +146,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, soloCarte, espansione, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -175,7 +187,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !soloCarte && !espansione && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -347,6 +359,30 @@ function ArticlesListContent() {
 
       <div className="flex gap-2 mb-6 -mt-3 flex-wrap items-center">
         <span className="text-xs text-ink-soft font-semibold">Carte:</span>
+        <button
+          type="button"
+          onClick={() => setSoloCarte((v) => !v)}
+          className={`chip cursor-pointer ${soloCarte ? "chip-pink" : ""}`}
+          aria-pressed={soloCarte}
+          title="Solo gli articoli che sono carte"
+        >
+          🃏 Solo carte
+        </button>
+        {espansioni.length > 0 && (
+          <select
+            value={espansione}
+            onChange={(e) => setEspansione(e.target.value)}
+            className={`chip cursor-pointer max-w-[14rem] ${espansione ? "chip-pink" : ""}`}
+            aria-label="Espansione"
+          >
+            <option value="">Tutte le espansioni</option>
+            {espansioni.map((e) => (
+              <option key={e.name} value={e.name}>
+                {e.name} ({e.count})
+              </option>
+            ))}
+          </select>
+        )}
         {["", ...CT_CONDITIONS].map((c) => (
           <button
             key={c || "all-conditions"}
@@ -375,7 +411,7 @@ function ArticlesListContent() {
         >
           🃏 Luca
         </button>
-        {(cardCondition || firstEdition || cartaLuca) && !loading && (
+        {(cardCondition || firstEdition || cartaLuca || soloCarte || espansione) && !loading && (
           <span className="text-xs text-ink-soft">
             {total} cart{total === 1 ? "a" : "e"}
             {total > items.length ? ` (ne vedi ${items.length})` : ""}

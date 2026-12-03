@@ -318,6 +318,9 @@ def list_articles(
     ),
     first_edition: Optional[bool] = Query(None, description="Solo le carte (non) prima edizione."),
     carta_luca: Optional[bool] = Query(None, description="Solo le carte (non) di Luca."),
+    solo_carte: bool = Query(False, description="Solo le carte: categoria Carte (e sottocategorie) "
+                                                "o con l'espansione scritta."),
+    card_collection: Optional[str] = Query(None, max_length=100, description="Solo le carte di questa espansione."),
     article_helper: ArticleHelper = Depends(get_article_helper),
     category_helper: CategoryHelper = Depends(get_category_helper),
 ):
@@ -346,6 +349,8 @@ def list_articles(
         card_condition=card_condition,
         first_edition=first_edition,
         carta_luca=carta_luca,
+        solo_carte=solo_carte,
+        card_collection=card_collection,
     )
 
     return ArticleListResponse(
@@ -458,6 +463,16 @@ def catalog(
     )
     return CatalogResponse(items=[_to_response(a) for a in esito["items"]],
                            total=esito["total"], facets=esito["facets"])
+
+
+@router.get("/card-collections")
+def list_card_collections(
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Le espansioni delle carte in catalogo, col numero di articoli: le
+    voci del filtro per espansione nella lista dell'admin."""
+    return [{"name": nome, "count": n} for nome, n in article_helper.espansioni()]
 
 
 @router.get("/{article_id}", response_model=ArticleResponse)

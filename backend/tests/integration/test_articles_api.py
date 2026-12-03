@@ -273,3 +273,37 @@ def test_luca_cards_are_flagged_and_filtered(client, admin_headers, db_session, 
     r = client.patch(f"/api/articles/{mia}", headers=admin_headers, json={"carta_luca": True})
     assert r.status_code == 200 and r.json()["carta_luca"] is True
     assert titoli("carta_luca=true") == {"Pikachu di Luca", "Pikachu mio"}
+
+
+def test_filter_only_cards_and_by_expansion(client, admin_headers, db_session, admin_user):
+    from models.db import Category
+    carte = Category(name="Carte", slug="carte")
+    db_session.add(carte)
+    db_session.commit()
+    pokemon = Category(name="Pokémon", slug="pokemon", parent_id=carte.id)
+    giochi = Category(name="Videogiochi", slug="videogiochi")
+    db_session.add_all([pokemon, giochi])
+    db_session.commit()
+
+    def art(title, **kw):
+        db_session.add(Article(user_id=admin_user.id, title=title, price=5, status=ArticleStatus.PUBLISHED, **kw))
+    art("Goldeen", category_id=pokemon.id, card_collection="Jungle")
+    art("Vaporeon", category_id=pokemon.id, card_collection="Jungle")
+    art("Charizard", category_id=pokemon.id, card_collection="Base Set")
+    art("Carta senza set", category_id=carte.id)
+    art("Carta senza categoria", card_collection="Fossil")
+    art("Zelda", category_id=giochi.id)
+    db_session.commit()
+
+    def titoli(qs):
+        r = client.get(f"/api/articles/?limit=100&{qs}")
+        assert r.status_code == 200
+        return {a["title"] for a in r.json()["items"]}
+
+    assert titoli("solo_carte=true") == {"Goldeen", "Vaporeon", "Charizard", "Carta senza set", "Carta senza categoria"}
+    assert titoli("card_collection=Jungle") == {"Goldeen", "Vaporeon"}
+
+    r = client.get("/api/articles/card-collections", headers=admin_headers)
+    assert r.status_code == 200
+    assert r.json() == [{"name": "Base Set", "count": 1}, {"name": "Fossil", "count": 1}, {"name": "Jungle", "count": 2}]
+    assert client.get("/api/articles/card-collections").status_code == 401
