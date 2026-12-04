@@ -157,53 +157,39 @@ export default function AdminArticleEditPage({ params }: PageProps) {
 
       {article && (
         <>
-          <div className="flex items-start justify-between gap-4 mb-6">
-            <div>
-              <h1 className="display text-3xl text-ink">{article.title}</h1>
-              <p className="text-ink-soft text-sm">#{article.id} · {article.status}</p>
+          {/* Intestazione: titolo, stato e azioni sull'articolo in poco spazio */}
+          <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
+            <div className="min-w-0">
+              <h1 className="display text-2xl text-ink leading-tight">{article.title}</h1>
+              <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-xs">
+                <span className="text-ink-soft mr-1">#{article.id} · {article.status}</span>
+                {article.status !== "PUBLISHED" && (
+                  <button type="button" className="btn btn-primary text-xs px-3 py-1"
+                    onClick={() => doAction("publish")} disabled={busy}>
+                    Pubblica
+                  </button>
+                )}
+                {article.status !== "SOLD" && (
+                  <button type="button" className="btn btn-ghost text-xs px-3 py-1"
+                    onClick={() => doAction("sell")} disabled={busy}>
+                    Marca venduto
+                  </button>
+                )}
+                {article.status !== "ARCHIVED" && (
+                  <button type="button" className="btn btn-ghost text-xs px-3 py-1"
+                    onClick={() => doAction("archive")} disabled={busy}>
+                    Archivia
+                  </button>
+                )}
+                <button type="button" className="btn btn-ghost text-xs px-3 py-1"
+                  onClick={handleDelete} disabled={busy}>
+                  🗑 Elimina
+                </button>
+              </div>
             </div>
-            <a href={`/articles/${article.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost text-sm">
+            <a href={`/articles/${article.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost text-xs px-3 py-1">
               Vista pubblica ↗
             </a>
-          </div>
-
-          {/* Lifecycle */}
-          <div className="card p-5 mb-6">
-            <h2 className="display text-lg text-ink mb-3">Lifecycle</h2>
-            <div className="flex gap-2 flex-wrap">
-              <button
-                type="button"
-                className="btn btn-primary text-sm"
-                onClick={() => doAction("publish")}
-                disabled={busy || article.status === "PUBLISHED"}
-              >
-                Pubblica
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost text-sm"
-                onClick={() => doAction("sell")}
-                disabled={busy || article.status === "SOLD"}
-              >
-                Marca venduto
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost text-sm"
-                onClick={() => doAction("archive")}
-                disabled={busy || article.status === "ARCHIVED"}
-              >
-                Archivia
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost text-sm ml-auto"
-                onClick={handleDelete}
-                disabled={busy}
-              >
-                🗑 Elimina
-              </button>
-            </div>
           </div>
 
           {/* Images */}
