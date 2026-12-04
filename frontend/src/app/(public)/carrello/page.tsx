@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PurchaseDialog } from "@/components/PurchaseDialog";
-import { formatPrice, getArticle } from "@/lib/api";
+import { formatPrice, getArticle, PUBLIC_API_BASE } from "@/lib/api";
+import { UltimiArrivi } from "@/components/UltimiArrivi";
 import {
   BASE_SHIPPING,
   cartSubtotal,
@@ -124,15 +125,21 @@ function CartContent() {
       ) : error ? (
         <p className="text-pink-ink">⚠ {error}</p>
       ) : articles.length === 0 ? (
-        <div className="card p-8 text-center">
-          <p className="text-ink-soft mb-4">
-            Il carrello è vuoto. Aggiungi articoli dal catalogo per acquistarli
-            insieme con spedizione unica.
-          </p>
-          <Link href="/" className="btn btn-primary text-sm inline-flex">
-            Sfoglia il catalogo
-          </Link>
-        </div>
+        <>
+          <div className="card p-8 text-center">
+            <p className="text-ink-soft mb-4">
+              Il carrello è vuoto. Aggiungi articoli dal catalogo per acquistarli
+              insieme con spedizione unica.
+            </p>
+            <Link href="/" className="btn btn-primary text-sm inline-flex">
+              Sfoglia il catalogo
+            </Link>
+          </div>
+          {/* Gli ultimi arrivi sotto, invece del solo pulsante. */}
+          <div className="mt-8">
+            <NovitaPerCarrelloVuoto />
+          </div>
+        </>
       ) : (
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Lista articoli */}
@@ -285,4 +292,15 @@ function CartContent() {
       />
     </article>
   );
+}
+
+function NovitaPerCarrelloVuoto() {
+  const [recenti, setRecenti] = useState<Article[]>([]);
+  useEffect(() => {
+    fetch(`${PUBLIC_API_BASE}/api/articles/?status=PUBLISHED&sort=newest&limit=8`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { items: Article[] } | null) => d && setRecenti(d.items))
+      .catch(() => {});
+  }, []);
+  return <UltimiArrivi articoli={recenti} />;
 }
