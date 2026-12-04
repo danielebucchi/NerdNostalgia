@@ -449,43 +449,25 @@ function ArticlesListContent() {
       </div>
 
       {filtriAperti && (
-        <div className="card p-3 mb-4 -mt-2 space-y-2">
-          <div className="flex gap-2 flex-wrap items-center">
-            <span className="text-xs text-ink-soft font-semibold">Marketplace:</span>
-            {UNLINKED_OPTIONS.map((o) => (
-              <button
-                key={o.value || "all-links"}
-                type="button"
-                onClick={() => setUnlinked(o.value)}
-                className={`chip cursor-pointer ${unlinked === o.value ? "chip-pink" : ""}`}
-              >
-                {o.label}
-              </button>
-            ))}
-            {unlinked && !loading && (
-              <span className="text-xs text-ink-soft">
-                {total} articol{total === 1 ? "o" : "i"}
-                {total > items.length ? ` (ne vedi ${items.length})` : ""}
-              </span>
-            )}
-          </div>
+        <div className="card p-4 mb-4 -mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 items-center text-sm">
+          <span className="text-xs text-ink-soft">Marketplace</span>
+          <Schede
+            valore={unlinked}
+            onCambia={setUnlinked}
+            opzioni={UNLINKED_OPTIONS.map((o) => ({ valore: o.value, nome: o.label }))}
+          />
 
+          <span className="text-xs text-ink-soft">Carte</span>
           <div className="flex gap-2 flex-wrap items-center">
-            <span className="text-xs text-ink-soft font-semibold">Carte:</span>
-            <button
-              type="button"
-              onClick={() => setSoloCarte((v) => !v)}
-              className={`chip cursor-pointer ${soloCarte ? "chip-pink" : ""}`}
-              aria-pressed={soloCarte}
-              title="Solo gli articoli che sono carte"
-            >
-              🃏 Solo carte
-            </button>
+            <Interruttore attivo={soloCarte} onCambia={setSoloCarte} titolo="Solo gli articoli che sono carte">
+              Solo carte
+            </Interruttore>
             {espansioni.length > 0 && (
               <select
                 value={espansione}
                 onChange={(e) => setEspansione(e.target.value)}
-                className={`chip cursor-pointer max-w-[14rem] ${espansione ? "chip-pink" : ""}`}
+                className={`rounded-xl ring-1 px-2 py-1.5 text-sm max-w-[16rem] ${
+                  espansione ? "bg-white ring-lilac-deep/40 text-ink font-semibold" : "bg-white/70 ring-ink/10 text-ink-soft"}`}
                 aria-label="Espansione"
               >
                 <option value="">Tutte le espansioni</option>
@@ -496,49 +478,31 @@ function ArticlesListContent() {
                 ))}
               </select>
             )}
-            {["", ...CT_CONDITIONS].map((c) => (
-              <button
-                key={c || "all-conditions"}
-                type="button"
-                onClick={() => setCardCondition(c)}
-                className={`chip cursor-pointer ${cardCondition === c ? "chip-pink" : ""}`}
-                title={c || "Qualsiasi condizione"}
-                aria-pressed={cardCondition === c}
-              >
-                {c ? SIGLE_CONDIZIONE[c] : "Tutte"}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setFirstEdition((v) => !v)}
-              className={`chip cursor-pointer ${firstEdition ? "chip-pink" : ""}`}
-              aria-pressed={firstEdition}
-            >
-              1ª ed.
-            </button>
-            <button
-              type="button"
-              onClick={() => setReverse((v) => !v)}
-              className={`chip cursor-pointer ${reverse ? "chip-pink" : ""}`}
-              aria-pressed={reverse}
-            >
-              Reverse
-            </button>
-            <button
-              type="button"
-              onClick={() => setCartaLuca((v) => !v)}
-              className={`chip cursor-pointer ${cartaLuca ? "chip-pink" : ""}`}
-              aria-pressed={cartaLuca}
-            >
-              🃏 Luca
-            </button>
-            {(cardCondition || firstEdition || cartaLuca || reverse || soloCarte || espansione) && !loading && (
-              <span className="text-xs text-ink-soft">
-                {total} cart{total === 1 ? "a" : "e"}
-                {total > items.length ? ` (ne vedi ${items.length})` : ""}
-              </span>
-            )}
           </div>
+
+          <span className="text-xs text-ink-soft">Condizione</span>
+          <Schede
+            valore={cardCondition}
+            onCambia={setCardCondition}
+            opzioni={[{ valore: "", nome: "Tutte" },
+              ...CT_CONDITIONS.map((c) => ({ valore: c, nome: SIGLE_CONDIZIONE[c], titolo: c }))]}
+          />
+
+          <span className="text-xs text-ink-soft">Altro</span>
+          <div className="flex gap-2 flex-wrap items-center">
+            <Interruttore attivo={firstEdition} onCambia={setFirstEdition}>1ª edizione</Interruttore>
+            <Interruttore attivo={reverse} onCambia={setReverse}>Reverse</Interruttore>
+            <Interruttore attivo={cartaLuca} onCambia={setCartaLuca}>🃏 Carte di Luca</Interruttore>
+          </div>
+
+          {filtriAttivi > 0 && !loading && (
+            <p className="col-span-2 text-xs text-ink-soft">
+              {total} articol{total === 1 ? "o" : "i"} con questi filtri
+              {total > items.length ? ` (ne vedi ${items.length})` : ""}
+              {" · "}
+              <button type="button" className="underline" onClick={azzeraFiltri}>azzera filtri</button>
+            </p>
+          )}
         </div>
       )}
       {!filtriAperti && filtriAttivi > 0 && !loading && (
@@ -660,6 +624,53 @@ function ArticlesListContent() {
 interface DragProps {
   listeners?: React.HTMLAttributes<HTMLButtonElement>;
   attributes?: React.HTMLAttributes<HTMLButtonElement>;
+}
+
+/** Una scelta fra alternative, a schede (come lo stato in alto). */
+function Schede({ valore, onCambia, opzioni }: {
+  valore: string;
+  onCambia: (v: string) => void;
+  opzioni: { valore: string; nome: string; titolo?: string }[];
+}) {
+  return (
+    <div className="flex gap-1 flex-wrap rounded-xl bg-white/50 ring-1 ring-ink/8 p-0.5 w-fit max-w-full">
+      {opzioni.map((o) => (
+        <button
+          key={o.valore || "tutti"}
+          type="button"
+          onClick={() => onCambia(o.valore)}
+          aria-pressed={valore === o.valore}
+          title={o.titolo}
+          className={`px-2.5 py-1 rounded-lg text-sm transition-colors ${
+            valore === o.valore ? "bg-white shadow-soft text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}
+        >
+          {o.nome}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Un filtro che si accende e si spegne. */
+function Interruttore({ attivo, onCambia, titolo, children }: {
+  attivo: boolean;
+  onCambia: (v: boolean) => void;
+  titolo?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onCambia(!attivo)}
+      aria-pressed={attivo}
+      title={titolo}
+      className={`px-2.5 py-1 rounded-lg ring-1 text-sm inline-flex items-center gap-1.5 ${
+        attivo ? "bg-lilac-soft ring-lilac-deep/40 text-ink font-semibold" : "ring-ink/10 text-ink-soft hover:text-ink"}`}
+    >
+      <span className={`w-3 h-3 rounded-sm ring-1 ${attivo ? "bg-lilac-deep ring-lilac-deep" : "ring-ink/30"}`} aria-hidden="true" />
+      {children}
+    </button>
+  );
 }
 
 // Il gioco davanti al titolo delle carte ("Pokémon · ..."): nella lista
