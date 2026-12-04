@@ -393,7 +393,7 @@ function ArticlesListContent() {
             onClick={() => setStatus(s)}
             aria-pressed={status === s}
             className={`px-3 py-1.5 rounded-xl text-sm inline-flex items-center gap-1.5 transition-colors ${
-              status === s ? "bg-white shadow-soft text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}
+              status === s ? SCELTO : NON_SCELTO}`}
           >
             {s && (
               <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: STATO[s]?.colore }}
@@ -411,7 +411,7 @@ function ArticlesListContent() {
           type="button"
           onClick={() => setDaSistemare((v) => !v)}
           className={`px-3 py-1.5 rounded-xl ring-1 inline-flex items-center gap-1.5 ${
-            daSistemare ? "bg-pink-soft ring-pink-deep/40 text-ink font-semibold" : "ring-ink/10 text-ink-soft hover:text-ink"}`}
+            daSistemare ? `${SCELTO} ring-ink` : `${NON_SCELTO} ring-ink/10`}`}
           aria-pressed={daSistemare}
           title="Senza foto, prezzo o categoria, o carte rifiutate da CardTrader o eBay"
         >
@@ -422,7 +422,7 @@ function ArticlesListContent() {
           type="button"
           onClick={() => setFiltriAperti((v) => !v)}
           className={`px-3 py-1.5 rounded-xl ring-1 inline-flex items-center gap-1.5 ${
-            filtriAttivi ? "bg-lilac-soft ring-lilac-deep/40 text-ink font-semibold" : "ring-ink/10 text-ink-soft hover:text-ink"}`}
+            filtriAttivi ? `${SCELTO} ring-ink` : `${NON_SCELTO} ring-ink/10`}`}
           aria-expanded={filtriAperti}
         >
           ⚙ Filtri{filtriAttivi ? ` (${filtriAttivi})` : ""} <span className="text-xs">{filtriAperti ? "▴" : "▾"}</span>
@@ -467,7 +467,7 @@ function ArticlesListContent() {
                 value={espansione}
                 onChange={(e) => setEspansione(e.target.value)}
                 className={`rounded-xl ring-1 px-2 py-1.5 text-sm max-w-[16rem] ${
-                  espansione ? "bg-white ring-lilac-deep/40 text-ink font-semibold" : "bg-white/70 ring-ink/10 text-ink-soft"}`}
+                  espansione ? `${SCELTO} ring-ink` : "bg-white/70 ring-ink/10 text-ink-soft"}`}
                 aria-label="Espansione"
               >
                 <option value="">Tutte le espansioni</option>
@@ -626,6 +626,12 @@ interface DragProps {
   attributes?: React.HTMLAttributes<HTMLButtonElement>;
 }
 
+// Un solo modo di dire "selezionato" in tutta la barra dei filtri: pieno,
+// scuro, testo bianco (il viola chiaro col bianco non si leggeva). Il resto
+// e' grigio.
+const SCELTO = "bg-ink text-white font-semibold shadow-soft";
+const NON_SCELTO = "text-ink-soft hover:text-ink hover:bg-white/70";
+
 /** Una scelta fra alternative, a schede (come lo stato in alto). */
 function Schede({ valore, onCambia, opzioni }: {
   valore: string;
@@ -642,7 +648,7 @@ function Schede({ valore, onCambia, opzioni }: {
           aria-pressed={valore === o.valore}
           title={o.titolo}
           className={`px-2.5 py-1 rounded-lg text-sm transition-colors ${
-            valore === o.valore ? "bg-white shadow-soft text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}
+            valore === o.valore ? SCELTO : NON_SCELTO}`}
         >
           {o.nome}
         </button>
@@ -665,9 +671,10 @@ function Interruttore({ attivo, onCambia, titolo, children }: {
       aria-pressed={attivo}
       title={titolo}
       className={`px-2.5 py-1 rounded-lg ring-1 text-sm inline-flex items-center gap-1.5 ${
-        attivo ? "bg-lilac-soft ring-lilac-deep/40 text-ink font-semibold" : "ring-ink/10 text-ink-soft hover:text-ink"}`}
+        attivo ? `${SCELTO} ring-ink` : `${NON_SCELTO} ring-ink/10`}`}
     >
-      <span className={`w-3 h-3 rounded-sm ring-1 ${attivo ? "bg-lilac-deep ring-lilac-deep" : "ring-ink/30"}`} aria-hidden="true" />
+      <span className={`w-3 h-3 rounded-sm ring-1 text-[9px] leading-3 text-center ${
+        attivo ? "bg-white ring-white text-ink" : "ring-ink/30"}`} aria-hidden="true">{attivo ? "✓" : ""}</span>
       {children}
     </button>
   );
