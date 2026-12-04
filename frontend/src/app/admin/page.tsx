@@ -15,7 +15,6 @@ import type {
   ExternalSalesRecap,
   InquiryStatus,
   InventoryTotali,
-  WantedListResponse,
 } from "@/lib/types";
 import {
   Bar,
@@ -65,8 +64,6 @@ export default function AdminDashboardPage() {
     articlesPublished: number;
     articlesDraft: number;
     inquiriesNew: number;
-    inquiriesTotal: number;
-    wantedActive: number;
   } | null>(null);
   const [totali, setTotali] = useState<InventoryTotali | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,19 +71,16 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     (async () => {
       try {
-        const [pub, draft, inqList, wantedList, tot] = await Promise.all([
+        const [pub, draft, inqList, tot] = await Promise.all([
           adminApi.get<ArticleListResponse>("/api/articles/?status=PUBLISHED&limit=1"),
           adminApi.get<ArticleListResponse>("/api/articles/?status=DRAFT&limit=1"),
           adminApi.get<InquiryListLite>("/api/inquiries/?limit=100"),
-          adminApi.get<WantedListResponse>("/api/wanted/?status=ACTIVE&limit=1"),
           adminApi.get<InventoryTotali>(`/api/dashboard/totali?year=${year}`),
         ]);
         setStats({
           articlesPublished: pub.total,
           articlesDraft: draft.total,
           inquiriesNew: inqList.items.filter((i) => i.status === "NEW").length,
-          inquiriesTotal: inqList.total,
-          wantedActive: wantedList.total,
         });
         setTotali(tot);
       } catch (err) {
@@ -123,7 +117,8 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="display text-2xl sm:text-3xl text-ink">Dashboard</h1>
           <p className="text-ink-soft mt-1 text-sm">
-            Totali dall&apos;inventario (lotti + item) — clone della pagina &quot;Totali&quot; del Google Sheet.
+            Cosa c&apos;è da fare, e com&apos;è andato l&apos;anno.
+            {stats && <> · <strong className="text-ink">{stats.articlesPublished}</strong> articoli in vendita</>}
           </p>
         </div>
         <select
@@ -142,15 +137,9 @@ export default function AdminDashboardPage() {
         <div className="card p-4 mt-4 text-pink-ink font-semibold">⚠ {error}</div>
       )}
 
-      <VintedDaTogliere />
+      <DaFare richiesteNuove={stats?.inquiriesNew} bozze={stats?.articlesDraft} />
 
-      {/* Quick-stats operative */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
-        <Stat label="Pubblicati" value={stats?.articlesPublished} href="/admin/articles?status=PUBLISHED" tone="mint" icon="🎮" />
-        <Stat label="Bozze" value={stats?.articlesDraft} href="/admin/articles?status=DRAFT" tone="lilac" icon="📝" />
-        <Stat label="Richieste nuove" value={stats?.inquiriesNew} hint={stats ? `su ${stats.inquiriesTotal}` : ""} href="/admin/inquiries?status=NEW" tone="pink" icon="💬" />
-        <Stat label="Wanted attivi" value={stats?.wantedActive} href="/admin/wanted" tone="sky" icon="🔍" />
-      </div>
+      <VintedDaTogliere />
 
       {!totali && <p className="text-ink-soft mt-6">Caricamento totali…</p>}
 
@@ -816,33 +805,52 @@ function Mini({ label, value, highlight, bold }: { label: string; value: string;
   );
 }
 
-const TONE_BG: Record<string, string> = {
-  pink: "from-pink/30 to-pink-soft",
-  mint: "from-mint/30 to-mint-soft",
-  sky: "from-sky/30 to-sky-soft",
-  lilac: "from-lilac/30 to-lilac-soft",
-};
-
-function Stat({ label, value, hint, href, tone, icon }: {
-  label: string;
-  value: number | undefined;
-  hint?: string;
-  href: string;
-  tone: "pink" | "mint" | "sky" | "lilac";
-  icon: string;
-}) {
+/**
+ * In cima alla dashboard: solo quello che aspetta qualcuno, col numero e il
+ * link alla pagina dove sistemarlo. Le voci a zero non si vedono.
+ */
+function DaFare({ richiesteNuove, bozze }: { richiesteNuove?: number; bozze?: number }) {
+  const [n, setN] = useState<{ spedire: number; attesa: number; sistemare: number } | null>(null);
+  useEffect(() => {
+    (async () => {
+      const [paid, pending, conteggi] = await Promise.all([
+        adminApi.get<unknown[]>("/api/orders/?status=PAID&limit=200").catch(() => []),
+        adminApi.get<unknown[]>("/api/orders/?status=PENDING&limit=200").catch(() => []),
+        adminApi.get<Record<string, number>>("/api/articles/status-counts").catch(() => ({} as Record<string, number>)),
+      ]);
+      setN({ spedire: paid.length, attesa: pending.length, sistemare: conteggi.da_sistemare ?? 0 });
+    })();
+  }, []);
+  if (!n || richiesteNuove == null) {
+    return <div className="card p-4 mt-4 text-sm text-ink-soft">Controllo cosa c&apos;è da fare…</div>;
+  }
+  const voci = [
+    { n: n.spedire, icon: "📦", testo: (k: number) => `ordin${k === 1 ? "e pagato" : "i pagati"} da spedire`, href: "/admin/ordini?status=PAID" },
+    { n: richiesteNuove, icon: "💬", testo: (k: number) => `richiest${k === 1 ? "a nuova" : "e nuove"}`, href: "/admin/inquiries?status=NEW" },
+    { n: n.attesa, icon: "⏳", testo: (k: number) => `ordin${k === 1 ? "e" : "i"} in attesa di pagamento`, href: "/admin/ordini?status=PENDING" },
+    { n: n.sistemare, icon: "⚠", testo: (k: number) => `articol${k === 1 ? "o" : "i"} da sistemare`, href: "/admin/articles?status=&da_sistemare=true" },
+    { n: bozze ?? 0, icon: "📝", testo: (k: number) => `bozz${k === 1 ? "a" : "e"} da pubblicare`, href: "/admin/articles?status=DRAFT" },
+  ].filter((v) => v.n > 0);
   return (
-    <Link href={href} className="card card-clickable p-4 block relative overflow-hidden">
-      <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${TONE_BG[tone]} blur-xl pointer-events-none`} />
-      <div className="relative">
-        <div className="flex items-center justify-between mb-1">
-          <p className="text-xs uppercase tracking-wider text-ink-soft">{label}</p>
-          <span className="text-lg opacity-60">{icon}</span>
-        </div>
-        <p className="display text-3xl text-ink leading-none">{value ?? "…"}</p>
-        {hint && <p className="text-xs text-ink-soft mt-1">{hint}</p>}
-      </div>
-    </Link>
+    <div className="card p-4 mt-4">
+      <h2 className="display text-base text-ink mb-2">✅ Da fare</h2>
+      {voci.length === 0 ? (
+        <p className="text-sm text-ink-soft">Niente in sospeso. ✨</p>
+      ) : (
+        <ul className="divide-y divide-ink/5">
+          {voci.map((v) => (
+            <li key={v.href}>
+              <Link href={v.href} className="flex items-center gap-3 py-2 text-sm hover:bg-ink/5 rounded-lg px-1">
+                <span className="w-5 text-center">{v.icon}</span>
+                <strong className="display text-lg text-ink w-8 text-right">{v.n}</strong>
+                <span className="text-ink">{v.testo(v.n)}</span>
+                <span className="ml-auto text-ink-soft">›</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

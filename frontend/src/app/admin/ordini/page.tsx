@@ -102,6 +102,11 @@ export default function AdminOrdersPage() {
     Record<number, { carrier: string; code: string; url: string }>
   >({});
   const [filterStatus, setFilterStatus] = useState<string>("");
+  // Arrivando dalla dashboard ("ordini da spedire") il filtro e' nell'indirizzo.
+  useEffect(() => {
+    const dallIndirizzo = new URLSearchParams(window.location.search).get("status");
+    if (dallIndirizzo) setFilterStatus(dallIndirizzo);
+  }, []);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   async function reload() {
