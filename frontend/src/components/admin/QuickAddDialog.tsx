@@ -62,6 +62,9 @@ interface Props {
   onClose: () => void;
 }
 
+// Il lotto dei pezzi catalogati senza sceglierne uno.
+const SENZA_LOTTO = "Senza lotto";
+
 export function QuickAddDialog({ open, onClose }: Props) {
   const { flat: categories, byId: categoriesById } = useCategories();
   const [lots, setLots] = useState<Lot[]>([]);
@@ -164,19 +167,31 @@ export function QuickAddDialog({ open, onClose }: Props) {
     setDraftItemId(null);
   }
 
-  // Lotti OPEN alla prima apertura; preseleziona il piu' recente
+  // Lotti OPEN alla prima apertura. Il lotto e' facoltativo: senza, il
+  // pezzo va nel lotto fisso "Senza lotto" (vedi lottoSenzaLotto).
   useEffect(() => {
     if (!open) return;
     adminApi
       .get<LotListResponse>("/api/lots/?status=OPEN")
-      .then((d) => {
-        setLots(d.items);
-        if (d.items.length > 0) {
-          setLotId((curr) => curr || String(d.items[0].id));
-        }
-      })
+      .then((d) => setLots(d.items))
       .catch(() => {});
   }, [open]);
+
+  // Ogni pezzo d'inventario sta in un lotto: se non se ne sceglie uno si
+  // usa "Senza lotto", creato la prima volta che serve.
+  async function lottoSenzaLotto(): Promise<number> {
+    const esistente = lots.find((l) => l.title === SENZA_LOTTO);
+    if (esistente) return esistente.id;
+    const tutti = await adminApi.get<LotListResponse>("/api/lots/?status=OPEN");
+    const trovato = tutti.items.find((l) => l.title === SENZA_LOTTO);
+    if (trovato) return trovato.id;
+    const lot = await adminApi.post<Lot>("/api/lots/", {
+      title: SENZA_LOTTO,
+      purchase_date: new Date().toISOString().slice(0, 10),
+    });
+    setLots((curr) => [lot, ...curr]);
+    return lot.id;
+  }
 
   // Esc + scroll lock
   useEffect(() => {
@@ -222,19 +237,16 @@ export function QuickAddDialog({ open, onClose }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!lotId) {
-      setError("Scegli un lotto (o creane uno rapido).");
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
+      const lotto = lotId ? Number(lotId) : await lottoSenzaLotto();
       // 1) Item: crea SOLO se non esiste gia' da un tentativo precedente
       let itemId = draftItemId;
       if (!itemId) {
         setProgress("Creo l'item…");
         const item = await adminApi.post<{ id: number }>("/api/inventory/", {
-          lot_id: Number(lotId),
+          lot_id: lotto,
           title: title.trim(),
           description: description.trim() || null,
           quantity: 1,
@@ -286,7 +298,7 @@ export function QuickAddDialog({ open, onClose }: Props) {
         cardtrader = pub.cardtrader ?? null;
       }
 
-      setDone({ itemId, lotId: Number(lotId), cardtrader });
+      setDone({ itemId, lotId: lotto, cardtrader });
       clearDraft();
       // reset per il prossimo giro (tenendo il lotto selezionato)
       setTitle("");
@@ -373,9 +385,11 @@ export function QuickAddDialog({ open, onClose }: Props) {
               >
                 📸 Aggiungi un altro
               </button>
-              <Link href={`/admin/lotti/${done.lotId}`} className="btn btn-ghost text-sm">
-                Apri il lotto
-              </Link>
+              {lotId && (
+                <Link href={`/admin/lotti/${done.lotId}`} className="btn btn-ghost text-sm">
+                  Apri il lotto
+                </Link>
+              )}
             </div>
           </div>
         ) : (
@@ -533,7 +547,7 @@ export function QuickAddDialog({ open, onClose }: Props) {
                   className="qa-input flex-1 min-w-0"
                   aria-label="Lotto di destinazione"
                 >
-                  <option value="">— lotto * —</option>
+                  <option value="">— nessun lotto —</option>
                   {lots.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.code} {l.title ? `· ${l.title}` : ""}
@@ -640,7 +654,7 @@ export function QuickAddDialog({ open, onClose }: Props) {
 
             <button
               type="submit"
-              disabled={busy || !title.trim() || !lotId}
+              disabled={busy || !title.trim()}
               className="btn btn-primary w-full text-sm"
             >
               {busy
