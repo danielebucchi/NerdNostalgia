@@ -204,3 +204,32 @@ def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_u
     rub.pubblica(db_session, giorno=2)
     seconda = [p for _, _, p in ig if p.get("media_type") == "REELS"][1]["caption"]
     assert "Prima edizione" in seconda
+
+
+def test_guide_episodes_never_repeat_then_the_illustrator_of_the_week(db_session, admin_user, ig, monkeypatch):
+    """Finite le puntate non si ricomincia: il mercoledi' passa
+    all'illustratore della settimana, ogni volta uno diverso."""
+    from helpers.setting import SettingHelper
+    from utils import card_names_it, instagram_guida
+    SettingHelper(db=db_session).upsert(instagram_guida.CHIAVE_PUNTATA, str(len(instagram_guida.PUNTATE)))
+    carte = [{"id": f"set{i}-{i}", "name": f"Carta {i}", "image": f"https://assets/{i}"} for i in range(40)]
+
+    def tcgdex(url, params=None):
+        if url.endswith("/illustrators"):
+            return ['"Big Mama" Tagawa"', "2019 Pikachu Project", "Ken Sugimori", "Mitsuhiro Arita"]
+        if "/illustrators/" in url:
+            return {"cards": carte}
+        return {"set": {"name": "Base Set"}}
+    monkeypatch.setattr(card_names_it, "_get", tcgdex)
+    monkeypatch.setattr(card_names_it, "_in_cache", lambda chiave, carica: carica())
+    from PIL import Image
+    monkeypatch.setattr(rub, "_scarica", lambda url, tentativi=2: Image.new("RGB", (600, 840), "gold"))
+
+    primo = rub.pubblica(db_session, giorno=2)
+    assert primo["rubrica"] == "illustratore"
+    testo = [p for _, _, p in ig if p.get("media_type") == "REELS"][-1]["caption"]
+    nome = next(n for n in ("Ken Sugimori", "Mitsuhiro Arita") if n in testo)
+    assert "40 carte" in testo and "Project" not in testo
+    rub.pubblica(db_session, giorno=2)
+    secondo = [p for _, _, p in ig if p.get("media_type") == "REELS"][-1]["caption"]
+    assert nome not in secondo                                    # mai lo stesso due volte

@@ -637,6 +637,8 @@ def rara_della_settimana(db: Session) -> Optional[Contenuto]:
 
 
 def guida(db: Session) -> Optional[Contenuto]:
+    """Mercoledi': la puntata della Guida o, finite, l'illustratore della
+    settimana (che si annota a parte quale e' uscito)."""
     from utils import instagram_guida
     return instagram_guida.guida_del_collezionista(db)
 
@@ -700,9 +702,12 @@ def pubblica(db: Session, giorno: Optional[int] = None) -> Optional[Dict[str, ob
     if nome == "guida":
         from utils import instagram_guida
         instagram_guida.segna_pubblicata(db)
+    elif nome == "illustratore":
+        from utils import instagram_guida
+        instagram_guida.segna_illustratore(db, testo)
     # Come per il post del giorno, una Storia per ogni pezzo che non l'ha
     # ancora avuta. Non per il quiz: la Storia mostrerebbe il prezzo.
-    if nome not in ("quiz", "annifa", "set", "guida"):
+    if nome not in ("quiz", "annifa", "set", "guida", "illustratore"):
         instagram._storie(db, token, [a for a in articoli
                                       if not (a.article_metadata or {}).get("instagram_story")])
     LOGGER.info("Instagram: rubrica %s pubblicata (%s)", nome, media)
