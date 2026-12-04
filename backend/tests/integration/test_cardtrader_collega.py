@@ -50,3 +50,27 @@ def test_sale_unpublishes_unlinked_manual_listing(db_session, articolo, monkeypa
 
     assert tolti == [472423435]
     assert a.cardtrader_product_id is None
+
+
+def test_corrected_card_stays_on_cardtrader_if_the_new_product_is_refused(db_session, monkeypatch):
+    """Correggendo la carta serve un prodotto nuovo: se CardTrader lo
+    rifiuta, resta in vendita col vecchio invece di sparire."""
+    from utils import card_listing as cl
+    card = PersonalCard(name="Snorlax", cardtrader_blueprint_id=121493, cardtrader_product_id=111,
+                        condition="Near Mint", language="it", status="IN_STOCK", list_price=16)
+    db_session.add(card)
+    db_session.commit()
+    tolti = []
+    monkeypatch.setattr(ct, "delete_product", lambda pid: tolti.append(pid))
+
+    def rifiuta(**kw):
+        raise ct.CardTraderError("condizione non valida", 422)
+    monkeypatch.setattr(ct, "create_product", rifiuta)
+    avvisi = cl.riallinea_canali(db_session, card, {"condition"}, admin_id=1)
+    db_session.refresh(card)
+    assert "cardtrader" in avvisi and card.cardtrader_product_id == 111 and tolti == []
+
+    monkeypatch.setattr(ct, "create_product", lambda **kw: {"resource": {"id": 222}})
+    assert cl.riallinea_canali(db_session, card, {"condition"}, admin_id=1) == {}
+    db_session.refresh(card)
+    assert card.cardtrader_product_id == 222 and tolti == [111]

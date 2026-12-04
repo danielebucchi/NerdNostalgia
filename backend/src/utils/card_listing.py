@@ -860,6 +860,26 @@ def correggi_carta(db: Session, card: PersonalCard, *, blueprint_id: Optional[in
     return cambiati
 
 
+def sostituisci_su_cardtrader(db: Session, card: PersonalCard) -> None:
+    """La carta e' cambiata (carta, condizione, lingua...): su CardTrader
+    serve un prodotto nuovo. Prima si crea il nuovo, poi si toglie il
+    vecchio: se CardTrader rifiuta il nuovo la carta resta in vendita col
+    vecchio, invece di sparire da CardTrader."""
+    vecchio = card.cardtrader_product_id
+    card.cardtrader_product_id = None   # non salvato: se il nuovo fallisce, il rollback lo rimette
+    try:
+        publish_cardtrader(db, card)
+    except Exception:
+        db.rollback()
+        raise
+    try:
+        ct.delete_product(vecchio)
+    except ct.CardTraderError as exc:
+        if exc.status != 404:
+            raise ValueError(f"Messa in vendita col prodotto nuovo, ma il vecchio ({vecchio}) "
+                             f"non si e' tolto: toglilo a mano su CardTrader ({exc})") from exc
+
+
 def riallinea_canali(db: Session, card: PersonalCard, cambiati: set, admin_id: int,
                      voci_prima=None) -> Dict[str, str]:
     """Riporta la correzione dove la carta e' in vendita. Ogni canale va per
@@ -879,8 +899,9 @@ def riallinea_canali(db: Session, card: PersonalCard, cambiati: set, admin_id: i
     if card.cardtrader_product_id:
         def cardtrader():
             if cambiati & CAMBI_DI_CARTA:
-                unpublish_cardtrader(db, card)
-            publish_cardtrader(db, card)
+                sostituisci_su_cardtrader(db, card)
+            else:
+                publish_cardtrader(db, card)
         prova("cardtrader", cardtrader)
     if card.ebay_listing_id:
         if card.ebay_group_key and voci_prima is not None:
