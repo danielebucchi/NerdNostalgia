@@ -1282,3 +1282,21 @@ def test_article_of_a_scanned_card_knows_its_card_and_ebay_price(client, admin_h
     assert client.post(f"/api/card-scanner/cards/{carta['id']}/ebay", headers=admin_headers).status_code == 200
     info = client.get(f"/api/articles/{art_id}/ebay/preview", headers=admin_headers).json()
     assert info["collection_ebay_url"]
+
+
+def test_site_page_links_to_the_price_guide_of_the_same_card(client, admin_headers, db_session):
+    """Dalla pagina dell'articolo alla guida prezzi della stessa carta, dal
+    blueprint della carta della collezione; senza guida, niente link."""
+    from datetime import datetime, timezone
+    from models.db import PriceGuideCard, PriceGuideSet
+    carta = _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    assert client.get(f"/api/articles/{art_id}").json()["price_guide_path"] is None
+
+    bp = db_session.get(PersonalCard, carta["id"]).cardtrader_blueprint_id
+    ora = datetime.now(timezone.utc)
+    db_session.add(PriceGuideSet(id=1, slug="set-base", name_en="Base Set", updated_at=ora))
+    db_session.add(PriceGuideCard(set_id=1, blueprint_id=bp, number="4", slug="charizard-4",
+                                  name_en="Charizard", updated_at=ora))
+    db_session.commit()
+    assert client.get(f"/api/articles/{art_id}").json()["price_guide_path"] == "/prezzi-carte-pokemon/set-base/charizard-4"

@@ -14,6 +14,7 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { absUrl, BRAND_BY_CATEGORY, clip, SITE_NAME } from "@/lib/seo";
 import { shippingFor } from "@/lib/shipping";
 import { AZIENDA } from "@/lib/azienda";
+import { dettagliCarta } from "@/lib/titoli";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -198,11 +199,20 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             <span className={`chip ${STATUS_CHIP[article.status] ?? "chip-mint"}`}>
               {STATUS_LABEL[article.status] ?? article.status}
             </span>
-            <span className="chip chip-sky">
-              {CONDITION_LABEL[article.condition] ?? article.condition}
-            </span>
+            {/* Per le carte condizione e lingua in chiaro ("Poor", "Inglese"),
+                al posto di un generico "Usato"; la sigla del titolo
+                ("EN, PO") non la legge nessuno. */}
+            {dettagliCarta(article).length > 0 ? (
+              dettagliCarta(article).map((d) => (
+                <span key={d} className="chip chip-sky">{d}</span>
+              ))
+            ) : (
+              <span className="chip chip-sky">
+                {CONDITION_LABEL[article.condition] ?? article.condition}
+              </span>
+            )}
             {article.category && (
-              <span className="chip chip-lilac">
+              <span className="chip chip-lilac hidden sm:inline-flex">
                 {article.parent_category
                   ? `${article.parent_category.name} › ${article.category.name}`
                   : article.category.name}
@@ -232,6 +242,14 @@ export default async function ArticleDetailPage({ params }: PageProps) {
           </div>
           <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
           <BuyControls article={article} />
+          {article.price_guide_path && (
+            <Link
+              href={article.price_guide_path}
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-lilac-ink hover:underline"
+            >
+              <span aria-hidden="true">📈</span> Quanto vale questa carta nelle altre condizioni →
+            </Link>
+          )}
         </div>
 
         {/* Descrizione (+ riga finale da settings, es. "Spedizione tracciata in tutta Italia") */}

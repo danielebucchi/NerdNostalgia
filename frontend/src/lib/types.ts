@@ -99,6 +99,8 @@ export interface Article {
   marketplace_links?: { cardtrader?: string; ebay?: string; vinted?: string };
   /** Prezzo dello stesso pezzo sui marketplace, solo dove costa di piu'. */
   prices_elsewhere?: { ebay?: number; vinted?: number; cardtrader?: number };
+  /** Pagina della guida prezzi della stessa carta (solo nel singolo articolo). */
+  price_guide_path?: string | null;
   /** Carte dello scanner: titolo e descrizione nel formato di Vinted
    *  ("Spearow 61 ex guardiani dei cristalli IT pokemon"). */
   vinted_title?: string | null;

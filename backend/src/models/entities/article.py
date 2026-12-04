@@ -169,6 +169,9 @@ class ArticleResponse(BaseModel):
     # Quanto costa lo stesso pezzo sui marketplace, solo dove costa di piu':
     # la pagina dice "qui lo paghi meno". Solo nella pagina del singolo articolo.
     prices_elsewhere: Dict[str, float] = {}
+    # La pagina della guida prezzi della stessa carta ("/prezzi-carte-pokemon/
+    # <set>/<carta>"), se c'e'. Solo nella pagina del singolo articolo.
+    price_guide_path: Optional[str] = None
     # Carte dello scanner: l'ultimo rifiuto di CardTrader / eBay sulla carta.
     collection_cardtrader_error: Optional[str] = None
     collection_ebay_error: Optional[str] = None

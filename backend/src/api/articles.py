@@ -157,6 +157,17 @@ def _marketplace_links(article: Article) -> dict:
     return links
 
 
+def _pagina_guida(db, article: Article, carta) -> Optional[str]:
+    """La pagina della guida prezzi della stessa carta, dal blueprint
+    CardTrader: sulla carta della collezione o sull'articolo."""
+    from models.db import PriceGuideCard
+    bp = (carta.cardtrader_blueprint_id if carta is not None else None) or article.cardtrader_blueprint_id
+    if not bp:
+        return None
+    g = db.query(PriceGuideCard).filter(PriceGuideCard.blueprint_id == bp).first()
+    return f"/prezzi-carte-pokemon/{g.set.slug}/{g.slug}" if g is not None else None
+
+
 def _to_response(article: Article) -> ArticleResponse:
     parent_cat = article.category.parent if article.category and article.category.parent else None
     metrics = _calc_inventory_metrics(article)
@@ -559,6 +570,7 @@ def get_article(
     risposta.marketplace_links = _marketplace_links(article)
     carta = _carta_collegata(article)
     risposta.prices_elsewhere = _prezzi_altrove(article, carta)
+    risposta.price_guide_path = _pagina_guida(article_helper.db, article, carta)
     if carta is not None:
         from utils.card_listing import vinted_description, vinted_price, vinted_title
         risposta.vinted_title = vinted_title(carta)
