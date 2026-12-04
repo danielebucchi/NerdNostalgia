@@ -16,20 +16,20 @@ async function banner(gaId = "") {
 }
 
 describe("CookieBanner senza strumenti non tecnici (oggi)", () => {
-  it("e' solo un avviso: si chiude con la X e non si ripresenta", async () => {
+  it("e' solo un avviso: si chiude con Ok e non si ripresenta", async () => {
     await banner();
     expect(screen.queryByRole("button", { name: "Accetta" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Chiudi l'avviso" }));
-    expect(screen.queryByText(/Niente cookie di profilazione/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ok" }));
+    expect(screen.queryByText(/Solo cookie tecnici/)).not.toBeInTheDocument();
     expect(window.localStorage.getItem("nn:cookie-notice:v1")).toBe("1");
   });
 
   it("si riapre da Preferenze cookie", async () => {
     window.localStorage.setItem("nn:cookie-notice:v1", "1");
     const { apriPreferenze } = await banner();
-    expect(screen.queryByText(/Niente cookie di profilazione/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Solo cookie tecnici/)).not.toBeInTheDocument();
     act(() => apriPreferenze());
-    expect(screen.getByText(/Niente cookie di profilazione/)).toBeInTheDocument();
+    expect(screen.getByText(/Solo cookie tecnici/)).toBeInTheDocument();
   });
 });
 

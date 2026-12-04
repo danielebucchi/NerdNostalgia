@@ -16,7 +16,7 @@ import {
 
 /* Due modi, a seconda di lib/consent.ts:
  * - nessuna categoria (oggi): solo strumenti tecnici, il consenso non serve.
- *   Avviso informativo che si chiude con "Ho capito", la X o Esc.
+ *   Avviso informativo di due righe che si chiude con "Ok" o Esc.
  * - con categorie: nessuno strumento non tecnico parte prima della scelta.
  *   "Rifiuta" e "Accetta" con la stessa evidenza, la X e Esc valgono come
  *   rifiuto, "Personalizza" per scegliere categoria per categoria.
@@ -64,9 +64,14 @@ export function CookieBanner() {
   return (
     <section
       aria-label={conConsenso ? "Preferenze sui cookie" : "Avviso sull'uso dei dati nel browser"}
-      className="fixed inset-x-0 bottom-0 z-50 px-4 pb-4 sm:px-6 sm:pb-6 pointer-events-none"
+      className="fixed inset-x-0 bottom-0 z-50 px-3 pb-3 sm:px-6 sm:pb-6 pointer-events-none"
     >
-      <div className="relative mx-auto max-w-3xl bg-white rounded-2xl shadow-hover ring-1 ring-ink/15 p-4 sm:p-5 pr-12 pointer-events-auto">
+      <div
+        className={`relative mx-auto max-w-3xl bg-white rounded-2xl shadow-hover ring-1 ring-ink/15 pointer-events-auto ${
+          conConsenso ? "p-4 sm:p-5 pr-12" : "px-3 py-2.5 sm:px-5 sm:py-3"
+        }`}
+      >
+        {conConsenso && (
         <button
           type="button"
           onClick={() => chiudi("rifiuta")}
@@ -75,6 +80,7 @@ export function CookieBanner() {
         >
           ×
         </button>
+        )}
 
         {conConsenso ? (
           <>
@@ -115,16 +121,17 @@ export function CookieBanner() {
             </div>
           </>
         ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-            <p className="text-sm text-ink leading-relaxed flex-1">
-              <strong>Niente cookie di profilazione.</strong> Salviamo nel Suo browser solo dati tecnici (carrello,
-              preferiti, accesso al profilo) e non usiamo statistiche né pubblicità. Immagini delle carte e pagamenti
-              arrivano da fornitori esterni: dettagli nella{" "}
-              <Link href="/cookie-policy" className="font-semibold underline">Cookie Policy</Link> e nella{" "}
-              <Link href="/privacy" className="font-semibold underline">Privacy</Link>.
+          /* Solo un avviso (niente consenso da chiedere): due righe, non un
+             terzo dello schermo del telefono. Il dettaglio sta nelle pagine. */
+          <div className="flex items-center gap-3">
+            <p className="text-xs sm:text-sm text-ink leading-snug flex-1">
+              <strong>Solo cookie tecnici</strong> (carrello, preferiti, accesso): niente profilazione né
+              pubblicità.{" "}
+              <Link href="/cookie-policy" className="font-semibold underline">Cookie Policy</Link> ·{" "}
+              <Link href="/privacy" className="font-semibold underline">Privacy</Link>
             </p>
-            <button type="button" onClick={() => chiudi("rifiuta")} className={`${pulsante} self-end sm:self-auto`}>
-              Ho capito
+            <button type="button" onClick={() => chiudi("rifiuta")} className="btn btn-primary text-xs sm:text-sm px-3 py-1.5 whitespace-nowrap">
+              Ok
             </button>
           </div>
         )}
