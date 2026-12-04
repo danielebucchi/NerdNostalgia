@@ -67,27 +67,35 @@ export default function AdminDashboardPage() {
   } | null>(null);
   const [totali, setTotali] = useState<InventoryTotali | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Il bilancio dell'anno e' nascosto: si apre in fondo e solo allora si carica.
+  const [mostraBilancio, setMostraBilancio] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
-        const [pub, draft, inqList, tot] = await Promise.all([
+        const [pub, draft, inqList] = await Promise.all([
           adminApi.get<ArticleListResponse>("/api/articles/?status=PUBLISHED&limit=1"),
           adminApi.get<ArticleListResponse>("/api/articles/?status=DRAFT&limit=1"),
           adminApi.get<InquiryListLite>("/api/inquiries/?limit=100"),
-          adminApi.get<InventoryTotali>(`/api/dashboard/totali?year=${year}`),
         ]);
         setStats({
           articlesPublished: pub.total,
           articlesDraft: draft.total,
           inquiriesNew: inqList.items.filter((i) => i.status === "NEW").length,
         });
-        setTotali(tot);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
     })();
-  }, [year]);
+  }, []);
+
+  useEffect(() => {
+    if (!mostraBilancio) return;
+    setTotali(null);
+    adminApi.get<InventoryTotali>(`/api/dashboard/totali?year=${year}`)
+      .then(setTotali)
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+  }, [year, mostraBilancio]);
 
   const monthly = useMemo(() => {
     if (!totali) return [];
@@ -117,20 +125,10 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="display text-2xl sm:text-3xl text-ink">Dashboard</h1>
           <p className="text-ink-soft mt-1 text-sm">
-            Cosa c&apos;è da fare, e com&apos;è andato l&apos;anno.
+            Cosa c&apos;è da fare.
             {stats && <> · <strong className="text-ink">{stats.articlesPublished}</strong> articoli in vendita</>}
           </p>
         </div>
-        <select
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          className="input"
-          style={{ maxWidth: 140 }}
-        >
-          {[todayYear() + 1, todayYear(), todayYear() - 1, todayYear() - 2, todayYear() - 3].map((y) => (
-            <option key={y} value={y}>Anno {y}</option>
-          ))}
-        </select>
       </div>
 
       {error && (
@@ -141,9 +139,29 @@ export default function AdminDashboardPage() {
 
       <VintedDaTogliere />
 
-      {!totali && <p className="text-ink-soft mt-6">Caricamento totali…</p>}
+      {/* Bilancio dell'anno: nascosto, si apre a richiesta */}
+      <div className="mt-6 flex items-center gap-3 flex-wrap">
+        <button type="button" className="text-sm underline text-ink-soft hover:text-ink"
+          onClick={() => setMostraBilancio((v) => !v)} aria-expanded={mostraBilancio}>
+          📊 {mostraBilancio ? "Nascondi il bilancio" : "Mostra il bilancio"}
+        </button>
+        {mostraBilancio && (
+          <select
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            className="input"
+            style={{ maxWidth: 140 }}
+          >
+            {[todayYear() + 1, todayYear(), todayYear() - 1, todayYear() - 2, todayYear() - 3].map((y) => (
+              <option key={y} value={y}>Anno {y}</option>
+            ))}
+          </select>
+        )}
+      </div>
 
-      {totali && (
+      {mostraBilancio && !totali && <p className="text-ink-soft mt-6">Caricamento totali…</p>}
+
+      {mostraBilancio && totali && (
         <>
           {/* KPI inventario */}
           <h2 className="display text-xl text-ink mt-8 mb-3">📊 Bilancio {totali.year}</h2>
