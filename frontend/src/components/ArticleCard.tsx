@@ -6,6 +6,7 @@ import { CartButton } from "@/components/CartButton";
 import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { WishlistButton } from "@/components/WishlistButton";
 import { thumbUrlsFor } from "@/lib/images";
+import { dettagliCarta, titoloScheda } from "@/lib/titoli";
 
 const CONDITION_LABEL: Record<Article["condition"], string> = {
   NEW: "Nuovo",
@@ -14,19 +15,7 @@ const CONDITION_LABEL: Record<Article["condition"], string> = {
   FOR_PARTS: "Per pezzi",
 };
 
-// Chip colorate per top-level (parent slug se sub, altrimenti slug stesso)
-const CATEGORY_CHIP: Record<string, string> = {
-  carte: "chip-pink",
-  videogiochi: "chip-sky",
-  nerdate: "chip-lilac",
-};
-
 export function ArticleCard({ article }: { article: Article }) {
-  const topSlug =
-    article.parent_category?.slug ??
-    (article.category?.parent_id == null ? article.category?.slug : undefined);
-  const categoryClass = topSlug ? CATEGORY_CHIP[topSlug] ?? "chip-mint" : "chip-mint";
-
   return (
     <Link
       href={`/articles/${article.id}`}
@@ -81,22 +70,22 @@ export function ArticleCard({ article }: { article: Article }) {
 
       {/* Compatta su mobile (griglia a 2 colonne), comoda da sm+ */}
       <div className="p-2.5 sm:p-4 flex flex-col gap-1.5 sm:gap-2 flex-1">
-        <h3 className="display text-sm sm:text-lg text-ink leading-snug line-clamp-2 min-h-[36px] sm:min-h-[48px]">
-          {article.title}
+        {/* Il titolo intero sta nella pagina: qui il nome senza il gioco
+            davanti, se no in due righe la carta non ci stava. Sotto, in
+            piccolo, condizione e lingua (o la categoria, per il resto). */}
+        <h3
+          className="display text-sm sm:text-lg text-ink leading-snug line-clamp-2 min-h-[36px] sm:min-h-[48px]"
+          title={article.title}
+        >
+          {titoloScheda(article)}
         </h3>
 
-        <div className="flex flex-wrap gap-1.5 sm:gap-2">
-          {article.category && (
-            <span className={`chip ${categoryClass} max-w-full truncate`}>
-              {article.parent_category
-                ? `${article.parent_category.name} › ${article.category.name}`
-                : article.category.name}
-            </span>
-          )}
-          {article.brand && (
-            <span className="chip hidden sm:inline-flex">{article.brand}</span>
-          )}
-        </div>
+        <p className="text-[11px] sm:text-xs text-ink-soft truncate">
+          {dettagliCarta(article).join(" · ") ||
+            (article.parent_category
+              ? `${article.parent_category.name} › ${article.category?.name}`
+              : article.category?.name ?? article.brand ?? "")}
+        </p>
 
         {/* Filler: spinge il footer in basso mantenendo prezzo alla stessa Y */}
         <div className="flex-1 min-h-2" aria-hidden="true" />

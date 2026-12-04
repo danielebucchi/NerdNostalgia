@@ -4,6 +4,8 @@ import { getCatalog, getPublicSettings, listArticles, type CatalogPage } from "@
 import { CatalogSection } from "@/components/CatalogSection";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import { LogoImage } from "@/components/LogoImage";
+import { UltimiArrivi } from "@/components/UltimiArrivi";
+import type { Article } from "@/lib/types";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -24,8 +26,10 @@ export default async function HomePage() {
   // L'ultimo arrivo vero, non "nuovi arrivi ogni settimana": una promessa
   // fissa non e' dimostrabile (ci sono settimane senza novita'), una data si.
   let ultimoArrivo: string | null = null;
+  let recenti: Article[] = [];
   try {
-    const recente = (await listArticles({ sort: "newest", limit: 1 })).items?.[0];
+    recenti = (await listArticles({ sort: "newest", limit: 10 })).items ?? [];
+    const recente = recenti[0];
     if (recente?.published_at) {
       ultimoArrivo = new Date(recente.published_at).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
     }
@@ -46,41 +50,34 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Hero — compatto su desktop cosi' il catalogo si intravede subito
-          sotto la fold senza dover scrollare */}
-      <section className="hero-blob p-6 sm:p-8 md:p-8 mb-8 sm:mb-10 relative overflow-hidden">
-        {/* Logo mobile (sopra il testo) */}
-        <div className="md:hidden flex justify-center mb-5">
-          <LogoImage
-            size={160}
-            className="w-32 h-32 rounded-full ring-1 ring-lilac-deep/20 shadow-glow object-cover bg-white"
-            alt="NerdNostalgia"
-          />
-        </div>
+      {/* Testata compatta: da telefono prima era alta quasi due schermate
+          (logo grande, testo, spedizione, bottone) e il catalogo partiva
+          molto sotto. Il logo sta gia' nell'header: qui solo su desktop. */}
+      <section className="hero-blob px-5 py-5 sm:p-8 mb-6 sm:mb-10 relative overflow-hidden">
         <div className="grid gap-6 md:grid-cols-[1.7fr_1fr] items-center">
           <div className="text-center md:text-left">
             {ultimoArrivo && (
-              <span className="chip chip-pink mb-3 inline-flex">
+              <span className="chip chip-pink mb-2 sm:mb-3 inline-flex">
                 ★ ultimo arrivo: {ultimoArrivo}
               </span>
             )}
-            <h1 className="display text-3xl sm:text-4xl text-ink leading-[1.1] mb-3">
+            <h1 className="display text-2xl sm:text-4xl text-ink leading-[1.1] mb-2 sm:mb-3">
               Le tue <span className="text-pink-ink">nerderie</span>,
               <br className="hidden sm:inline" />{" "}
               casa dolce casa.
             </h1>
-            <p className="text-ink-soft text-base max-w-md mx-auto md:mx-0 leading-relaxed">
+            <p className="text-ink-soft text-sm sm:text-base max-w-md mx-auto md:mx-0 leading-relaxed">
               Videogiochi vintage, carte Pokémon, Funko e gadget retro selezionati
-              con cura. Spedizione tracciata in tutta Italia.
+              con cura.
             </p>
-            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-mint-deep/15 ring-1 ring-mint-deep/40 px-4 py-2 text-sm font-semibold text-ink">
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-mint-deep/15 ring-1 ring-mint-deep/40 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-ink">
               <span aria-hidden="true" className="text-base">🚚</span>
               <span>
-                Spedizione <span className="text-mint-ink">gratuita</span>{" "}
-                {freeShippingAll ? "su tutto il catalogo" : "per ordini da 250 €"}
+                Spedizione tracciata, <span className="text-mint-ink">gratuita</span>{" "}
+                {freeShippingAll ? "su tutto" : "da 250 €"}
               </span>
             </p>
-            <div className="mt-5 flex flex-wrap gap-3 justify-center md:justify-start">
+            <div className="mt-5 hidden sm:flex flex-wrap gap-3 justify-center md:justify-start">
               <Link href="#catalogo" className="btn btn-primary">
                 Sfoglia il catalogo →
               </Link>
@@ -95,6 +92,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <UltimiArrivi articoli={recenti} />
 
       {/* Catalog (con filtri client-side) */}
       {/* Prima del catalogo: chi arriva vuole sapere di chi si fida prima di
