@@ -122,3 +122,16 @@ def test_site_description_says_card_language_and_condition_only():
     testo = site_description(_carta(condition="Poor", reverse=True))
     assert testo.splitlines()[-1] == "Reverse / foil"
     assert "scansione" not in testo
+
+
+def test_ebay_price_starts_from_the_site_not_from_cardtrader(monkeypatch):
+    """Come Vinted: Dusclops a 2 € sul sito, 14,21 su CardTrader. Con
+    l'11% di commissione: 2 / 0,89 = 2,25 → +2 → 5 €, non 19."""
+    from decimal import Decimal
+    from models.db import Article
+    from utils import card_listing as cl
+    monkeypatch.setattr(cl, "_categoria", lambda db, card: None)
+    monkeypatch.setattr(cl, "marketplace_fee", lambda db, mp, cat: (Decimal("11"), Decimal("0")))
+    carta = _carta(cardtrader_price=Decimal("14.21"), list_price=Decimal("15.25"))
+    carta.article = Article(title="Dusclops", price=Decimal("2.00"))
+    assert cl.ebay_price_auto(None, carta) == 5.0

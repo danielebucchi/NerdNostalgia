@@ -195,15 +195,15 @@ def ebay_price_auto(db: Session, card: PersonalCard) -> float:
     """Prezzo eBay calcolato: la regola di Vinted (vedi regola_carte)
     applicata al prezzo che copre la commissione eBay.
 
-    Si parte da dove parte Vinted (minimo CardTrader, se no il prezzo della
-    carta) e si aggiunge la commissione eBay (percentuale + quota fissa).
+    Si parte da dove parte Vinted (il prezzo del sito, vedi base_marketplace) e
+    si aggiunge la commissione eBay (percentuale + quota fissa).
     La commissione si calcola sul lordo, quindi non basta aggiungere la
     percentuale: lordo = (base + fisso) / (1 - percentuale). Su quello la
     regola: +2 all'euro sopra, +15% oltre i 15 euro, scalini per le carte
     economiche, ma sotto 1 euro resta 1 (il minimo di eBay) invece della
-    soglia di 0,90 di Vinted. Con 6,5% + 0,35 euro un minimo CardTrader di
-    3 euro fa 3,59 di lordo, e 6 euro su eBay."""
-    base = Decimal(str(base_regola(card)))
+    soglia di 0,90 di Vinted. Con 6,5% + 0,35 euro un prezzo di 3 euro fa
+    3,59 di lordo, e 6 euro su eBay."""
+    base = Decimal(str(base_marketplace(card)))
     percentuale, fisso = marketplace_fee(db, "ebay", _categoria(db, card))
     lordo = (base + fisso) / (1 - percentuale / 100)
     return max(regola_carte(float(lordo), EBAY_SCALINI), float(EBAY_PREZZO_MINIMO))
@@ -648,11 +648,14 @@ VINTED_SCALINI = ((0.90, 1.0), (1.10, 2.0), (1.90, 3.0))
 EBAY_SCALINI = ((1.00, 1.0), (1.10, 2.0), (1.90, 3.0))
 
 
-def base_regola(card: PersonalCard) -> float:
-    """Da dove parte la regola: il minimo CardTrader, se no il prezzo della
-    carta (ValueError se non c'e' nemmeno quello)."""
-    if card.cardtrader_price is not None and float(card.cardtrader_price) > 0:
-        return float(card.cardtrader_price)
+def base_marketplace(card: PersonalCard) -> float:
+    """Da dove partono Vinted ed eBay: il prezzo dell'articolo sul sito, se
+    no quello della carta (ValueError se non c'e' nemmeno quello). Non il
+    minimo CardTrader: con poche offerte e' il prezzo di un solo venditore
+    (una Poor inglese a 14 euro per una carta venduta a 2 sul sito)."""
+    articolo = getattr(card, "article", None)
+    if articolo is not None and articolo.price is not None and float(articolo.price) > 0:
+        return float(articolo.price)
     return sale_price(card)
 
 
@@ -677,15 +680,10 @@ def vinted_price(card: PersonalCard) -> Optional[float]:
     CardTrader: con poche offerte (una sola Poor inglese a 14 euro) il
     minimo e' il prezzo di un singolo venditore, e Vinted usciva a 17 euro
     per una carta venduta a 2 sul sito."""
-    articolo = getattr(card, "article", None)
-    if articolo is not None and articolo.price is not None and float(articolo.price) > 0:
-        base = float(articolo.price)
-    else:
-        try:
-            base = sale_price(card)
-        except ValueError:
-            return None
-    return regola_carte(base, VINTED_SCALINI)
+    try:
+        return regola_carte(base_marketplace(card), VINTED_SCALINI)
+    except ValueError:
+        return None
 
 
 def vinted_description(card: PersonalCard) -> str:
