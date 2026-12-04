@@ -21,7 +21,14 @@ function thumbFor(url: string | undefined): string | null {
   return url;
 }
 
-export function SearchBox({ className = "" }: { className?: string }) {
+export function SearchBox({
+  className = "",
+  autoFocus = false,
+}: {
+  className?: string;
+  /** Da telefono si apre dalla lente: la tastiera deve uscire subito. */
+  autoFocus?: boolean;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Article[]>([]);
@@ -89,6 +96,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
         </span>
         <input
           type="search"
+          autoFocus={autoFocus}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => {

@@ -383,6 +383,15 @@ summary:focus-visible,
   border-bottom: 1px solid rgba(61, 42, 92, 0.08);
 }
 
+/* Ricerca e menù che scendono dall'header da telefono: pieni, non
+   trasparenti, se no sotto si legge la pagina. */
+.site-header-panel {
+  z-index: 50;
+  background: rgb(251, 247, 244);
+  border-bottom: 1px solid rgba(61, 42, 92, 0.12);
+  box-shadow: 0 12px 24px -12px rgba(61, 42, 92, 0.25);
+}
+
 /* ──────────── HERO ──────────── */
 
 .hero-blob {

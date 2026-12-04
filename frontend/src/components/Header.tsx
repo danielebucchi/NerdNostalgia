@@ -5,6 +5,7 @@ import { getPublicSettings } from "@/lib/api";
 import { CartNavLink } from "@/components/CartNavLink";
 import { CustomerNav } from "@/components/CustomerNav";
 import { LogoImage } from "@/components/LogoImage";
+import { MobileNav } from "@/components/MobileNav";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { SearchBox } from "@/components/SearchBox";
 
@@ -52,7 +53,7 @@ export async function Topbar() {
 export function Header() {
   return (
     <header className="site-header">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-2 sm:py-4 flex items-center justify-between gap-3">
         <Link
           href="/"
           className="flex items-center gap-2 sm:gap-3 min-w-0"
@@ -61,16 +62,15 @@ export function Header() {
           <LogoImage
             size={48}
             alt="NerdNostalgia"
-            className="w-10 h-10 sm:w-12 sm:h-12 rounded-full ring-1 ring-ink/10 object-cover bg-white shadow-soft flex-shrink-0"
+            className="w-9 h-9 sm:w-12 sm:h-12 rounded-full ring-1 ring-ink/10 object-cover bg-white shadow-soft flex-shrink-0"
           />
-          {/* Wordmark nascosto su mobile: il logo + aria-label del Link
-              bastano per identita' / a11y, e lasciamo aria al nav buttons. */}
-          <span className="display hidden sm:inline text-lg md:text-xl text-ink leading-none truncate">
+          {/* Con la riga sola da telefono c'e' posto anche per il nome. */}
+          <span className="display text-base sm:text-lg md:text-xl text-ink leading-none truncate">
             Nerd<span className="text-lilac-ink">.</span>Nostalgia
           </span>
         </Link>
 
-        {/* Ricerca istantanea: inline su desktop, riga dedicata su mobile */}
+        {/* Ricerca istantanea: inline su desktop, dalla lente su mobile */}
         <SearchBox className="hidden md:block flex-1 max-w-xs mx-2" />
 
         <nav className="hidden md:flex items-center gap-2 flex-shrink-0">
@@ -80,20 +80,7 @@ export function Header() {
           <Link href="/contatti" className="btn btn-primary text-sm">Contatti</Link>
         </nav>
 
-        <nav className="flex md:hidden gap-1.5 flex-shrink-0">
-          <CartNavLink variant="mobile" />
-          <CustomerNav variant="mobile" />
-          <Link
-            href="/contatti"
-            className="btn btn-primary text-xs px-3 py-1.5"
-          >
-            Scrivi
-          </Link>
-        </nav>
-      </div>
-      {/* Mobile: barra ricerca full-width sotto la riga principale */}
-      <div className="md:hidden px-4 pb-3">
-        <SearchBox />
+        <MobileNav />
       </div>
     </header>
   );
