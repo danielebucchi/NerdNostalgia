@@ -12,7 +12,7 @@ import { CardmarketBox } from "@/components/admin/CardmarketBox";
 import { conDettagli } from "@/lib/articleDetail";
 import { Sortable } from "@/components/admin/Sortable";
 import { adminApi } from "@/lib/admin-api";
-import { prefetchImages, shareOrDownloadAll } from "@/lib/download";
+import { downloadAll } from "@/lib/download";
 import { compressImage } from "@/lib/image-compress";
 import { uploadWithRetry } from "@/lib/upload-retry";
 import type { Article } from "@/lib/types";
@@ -51,12 +51,6 @@ export default function AdminArticleEditPage({ params }: PageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Su mobile le foto si preparano subito: lo share sheet va aperto entro
-  // pochi istanti dal tocco su "Scarica foto".
-  const imagesKey = article?.images.join("|") ?? "";
-  useEffect(() => {
-    if (imagesKey) prefetchImages(imagesKey.split("|"));
-  }, [imagesKey]);
 
   async function doAction(action: "publish" | "sell" | "archive") {
     setBusy(true);
@@ -202,15 +196,14 @@ export default function AdminArticleEditPage({ params }: PageProps) {
                     type="button"
                     onClick={async () => {
                       try {
-                        // Mobile: share sheet con tutti i file → galleria/
-                        // Vinted. Desktop: un download per foto.
-                        await shareOrDownloadAll(article.images, `articolo-${id}`);
+                        // Un file per foto, anche da telefono.
+                        await downloadAll(article.images, `articolo-${id}`);
                       } catch (err) {
                         setError(err instanceof Error ? err.message : String(err));
                       }
                     }}
                     className="btn btn-ghost text-xs"
-                    title="Salva tutte le foto sul dispositivo (galleria su mobile)"
+                    title="Scarica tutte le foto"
                   >
                     ⬇ Scarica foto
                   </button>

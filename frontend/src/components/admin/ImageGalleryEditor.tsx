@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { CameraCapture, supportsInAppCamera } from "@/components/admin/CameraCapture";
 import { adminApi, ApiError } from "@/lib/admin-api";
-import { downloadUrl, shareImageUrl, shareOrDownloadAll } from "@/lib/download";
+import { downloadAll as scaricaTutte, downloadUrl } from "@/lib/download";
 import { compressImage } from "@/lib/image-compress";
 import { uploadWithRetry } from "@/lib/upload-retry";
 
@@ -142,10 +142,7 @@ export function ImageGalleryEditor({
   async function downloadPhoto(url: string, index: number) {
     try {
       const name = `foto-${index + 1}.webp`;
-      // Su mobile lo share sheet e' piu' utile del download (salva in
-      // galleria / manda dritto a Vinted); fallback: download classico.
-      const shared = await shareImageUrl(url, name);
-      if (!shared) await downloadUrl(url, name);
+      await downloadUrl(url, name);
     } catch (err) {
       reportError(err);
     }
@@ -155,9 +152,8 @@ export function ImageGalleryEditor({
     setBusy(true);
     setError(null);
     try {
-      // Mobile: share sheet con TUTTI i file → salva in galleria o
-      // dritti a Vinted. Desktop: un download per foto.
-      await shareOrDownloadAll(images, `${scope}-${entityId}`);
+      // Un file per foto, anche da telefono.
+      await scaricaTutte(images, `${scope}-${entityId}`);
     } catch (err) {
       reportError(err);
     } finally {
@@ -305,7 +301,7 @@ export function ImageGalleryEditor({
             onClick={downloadAll}
             disabled={busy}
             className="btn btn-ghost text-xs disabled:opacity-50"
-            title="Salva tutte le foto sul dispositivo (galleria su mobile)"
+            title="Scarica tutte le foto"
           >
             ⬇ Tutte
           </button>
