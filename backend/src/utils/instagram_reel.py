@@ -158,27 +158,11 @@ def didascalia(articoli: List[Article], mese: int) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Il Reel della settimana: i pezzi migliori arrivati
+# Solo Reel: post del giorno e rubriche escono come video, non piu' caroselli
 # ---------------------------------------------------------------------------
 #
 # I Reel sono l'unica cosa che Instagram mostra a chi non ci segue ancora
-# (negli ultimi dati: ~39 persone a Reel contro ~10 a post): uno a
-# settimana, il sabato, con i pezzi piu' belli arrivati nei 7 giorni e una
-# domanda a cui rispondere nei commenti.
-
-CHIAVE_SETTIMANA = "instagram_reel_week"
-MAX_SETTIMANA = 10
-
-
-def arrivati_settimana(db: Session, oggi: Optional[datetime] = None) -> List[Article]:
-    oggi = oggi or datetime.now()
-    da = oggi - timedelta(days=7)
-    articoli = (db.query(Article)
-                .filter(Article.status == ArticleStatus.PUBLISHED, Article.created_at >= da)
-                .all())
-    articoli = [a for a in articoli if a.images]
-    articoli.sort(key=lambda a: float(a.price or 0), reverse=True)
-    return articoli[:MAX_SETTIMANA]
+# (negli ultimi dati: ~39 persone a Reel contro ~10 a carosello).
 
 
 def _outro_domanda() -> Image.Image:
@@ -193,51 +177,45 @@ def _outro_domanda() -> Image.Image:
     return tela.convert("RGB")
 
 
-def video_settimana(articoli: List[Article]) -> bytes:
+def video_arrivi(articoli: List[Article], titolo: str, sottotitolo: str, etichetta: str) -> bytes:
+    """Il Reel di una manciata di pezzi in vendita: copertina, un pezzo per
+    schermata col prezzo e, se sono piu' d'uno, la domanda finale."""
     from utils import instagram_rubriche
-    intro = instagram_rubriche.copertina("I top della settimana",
-                                         f"{len(articoli)} pezz{'o' if len(articoli) == 1 else 'i'} appena arrivat{'o' if len(articoli) == 1 else 'i'}",
-                                         instagram.STORIA, "NUOVI ARRIVI", articoli=articoli)
-    slide = [(intro, INTRO)]
-    slide += [(_pezzo(a, i + 1, len(articoli), venduto=False), PER_PEZZO + 0.4) for i, a in enumerate(articoli)]
-    slide.append((_outro_domanda(), OUTRO))
+    pezzi = articoli[:MAX_PEZZI]
+    slide = [(instagram_rubriche.copertina(titolo, sottotitolo, instagram.STORIA, etichetta, articoli=pezzi), INTRO)]
+    slide += [(_pezzo(a, i + 1, len(pezzi), venduto=False), PER_PEZZO + 0.4) for i, a in enumerate(pezzi)]
+    slide.append((_outro_domanda() if len(pezzi) > 1 else _outro(), OUTRO))
     return monta(slide, seme=datetime.now().toordinal())
 
 
-def didascalia_settimana(articoli: List[Article]) -> str:
-    righe = ["Quale di questi ti porteresti a casa? Scrivi il numero nei commenti 👇", ""]
-    righe += [f"{i + 1}. {a.title} — {instagram._prezzo(a)}" for i, a in enumerate(articoli)]
-    righe += ["", "💬 Commenta LISTA e ti mando in privato i link di tutti i pezzi",
-              "🛒 nerdnostalgia.store (link in bio)", "", instagram._hashtag(articoli)]
-    return "\n".join(righe)[:2200]
+def verticale(img: Image.Image) -> Image.Image:
+    """Un'immagine pensata per il feed (4:5) dentro un fotogramma da Reel
+    (9:16), su sfondo: le schede dei caroselli diventano schermate."""
+    from PIL import ImageFilter, ImageOps
+    w, h = instagram.STORIA
+    img = img.convert("RGB")
+    if abs(img.width / img.height - w / h) < 0.02:
+        return img.resize((w, h))
+    # Sopra e sotto si allungano i bordi dell'immagine (sfumati): lo sfondo
+    # continua senza giunture e senza pezzi di testo ingranditi.
+    img = img.resize((w, round(img.height * w / img.width)))
+    if img.height >= h:
+        return ImageOps.fit(img, (w, h))
+    sopra = (h - img.height) // 2
+    sotto = h - img.height - sopra
+    tela = Image.new("RGB", (w, h))
+    tela.paste(img.crop((0, 0, w, 4)).resize((w, sopra + 40)).filter(ImageFilter.GaussianBlur(20)), (0, 0))
+    tela.paste(img.crop((0, img.height - 4, w, img.height)).resize((w, sotto + 40))
+               .filter(ImageFilter.GaussianBlur(20)), (0, h - sotto - 40))
+    tela.paste(img, (0, sopra))
+    return tela
 
 
-def pubblica_settimana(db: Session, forza: bool = False) -> Optional[Dict[str, object]]:
-    """Il Reel della settimana: una volta per settimana (ISO), solo se sono
-    arrivati almeno 3 pezzi con foto."""
-    if not instagram.acceso(db):
-        return None
-    anno, settimana, _ = datetime.now().isocalendar()
-    chiave = f"{anno}-W{settimana:02d}"
-    impostazioni = instagram._impostazioni(db)
-    if not forza and impostazioni.get_value(CHIAVE_SETTIMANA, default="") == chiave:
-        return None
-    articoli = arrivati_settimana(db)
-    if len(articoli) < 3:
-        return None
-    url = salva(video_settimana(articoli), f"reel-settimana-{chiave}")
-    token = instagram._token(db)
-    testo = didascalia_settimana(articoli)
-    contenitore = instagram._contenitore(token, media_type="REELS", video_url=url,
-                                         caption=testo, share_to_feed="true")
-    instagram._attendi(token, contenitore, tentativi=60, pausa=5.0)
-    media = instagram._pubblica(token, contenitore)
-    impostazioni.upsert(CHIAVE_SETTIMANA, chiave)
-    from utils import instagram_stats
-    instagram_stats.registra(db, media, "reel", testo, n_items=len(articoli),
-                             article_ids=[a.id for a in articoli])
-    LOGGER.info("Instagram: Reel della settimana %s (%d pezzi)", media, len(articoli))
-    return {"media": media, "settimana": chiave, "articoli": len(articoli)}
+def video_da_immagini(immagini: List[Image.Image], seme: int) -> bytes:
+    """Le immagini di un carosello montate in un Reel, nello stesso ordine:
+    la prima un po' piu' a lungo, come copertina."""
+    slide = [(verticale(img), INTRO if i == 0 else PER_PEZZO + 0.6) for i, img in enumerate(immagini)]
+    return monta(slide, seme=seme)
 
 
 def _salva(contenuto: bytes, anno: int, mese: int) -> str:

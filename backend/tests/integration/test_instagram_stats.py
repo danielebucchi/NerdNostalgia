@@ -27,6 +27,9 @@ def ig(monkeypatch, db_session):
             return {"status_code": "FINISHED"}
         return {"id": f"m{len(chiamate)}"}
     monkeypatch.setattr(instagram, "_chiama", finta)
+    from utils import instagram_reel
+    monkeypatch.setattr(instagram_reel, "monta", lambda slide, seme: b"mp4")
+    monkeypatch.setattr(instagram_reel, "salva", lambda contenuto, nome, estensione="mp4": f"https://x/{nome}.{estensione}")
     return chiamate
 
 
@@ -70,7 +73,7 @@ def test_daily_post_only_in_the_chosen_slot_and_once(db_session, admin_user, ig,
     assert instagram.post_del_giorno(db_session, "18:30") is None
     assert instagram.post_del_giorno(db_session, "21:00")["articoli"] == [a.id]
     assert instagram.post_del_giorno(db_session, "21:00") is None                    # gia' uscito oggi
-    registrato = db_session.query(InstagramMedia).filter_by(kind="post").one()
+    registrato = db_session.query(InstagramMedia).filter_by(kind="reel").one()     # solo Reel
     assert registrato.slot == "21:00"
 
 

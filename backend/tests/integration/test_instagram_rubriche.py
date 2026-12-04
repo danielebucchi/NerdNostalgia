@@ -54,6 +54,10 @@ def test_no_material_no_rubric_that_day(db_session, admin_user, ig):
     nome, articoli, testo, (tipo, media) = rub.prepara(db_session, giorno=2)
     assert nome == "sotto5" and tipo == "carosello" and len(media) == len(articoli) + 2   # copertina e finale
     assert "Commenta LISTA" in testo
+    # Pubblicata pero' esce come Reel: le stesse immagini montate in video
+    rub.pubblica(db_session, giorno=2)
+    assert not [p for _, _, p in ig if p.get("media_type") == "CAROUSEL"]
+    assert [p for _, _, p in ig if p.get("media_type") == "REELS"]
 
 
 def test_new_arrivals_reel_and_price_quiz(db_session, admin_user, ig):

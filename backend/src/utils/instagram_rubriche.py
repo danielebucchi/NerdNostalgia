@@ -18,6 +18,7 @@ Esce nella fascia oraria buona che non e' quella del post del giorno
 manda in privato i link degli articoli del post.
 """
 import io
+import re
 import json
 import logging
 import os
@@ -93,10 +94,8 @@ def copertina(titolo: str, sottotitolo: str, formato=instagram.POST, emoji_testo
     if any(f is not None for f in foto):
         basso = h - (150 if not storia else 260)
         g.mosaico(tela, foto, (90, y + 30, w - 90, basso))
-    if not storia:
-        g.etichetta(tela, "SCORRI →", w - 50, h - 100, g.INK, g.BIANCO, 32, "destra")
-    else:
-        g.etichetta(tela, "nerdnostalgia.store", w // 2, h - 140, g.BIANCO, g.INK, 40, "centro")
+    # Niente "SCORRI →": i caroselli escono come Reel, non si sfogliano.
+    g.etichetta(tela, "nerdnostalgia.store", w // 2, h - (140 if storia else 90), g.BIANCO, g.INK, 40, "centro")
     return tela.convert("RGB")
 
 
@@ -126,9 +125,11 @@ def _carosello(nome: str, titolo: str, sottotitolo: str, articoli: List[Article]
     from utils import social_grafica as g
     articoli = articoli[:MAX_SLIDE - 2]
     giorno = f"{_ora():%Y%m%d}"
-    cover = instagram_reel.salva(_jpeg(copertina(titolo, sottotitolo, emoji_testo=emoji, articoli=articoli)),
+    # Copertina e finale gia' verticali: il carosello esce come Reel.
+    cover = instagram_reel.salva(_jpeg(copertina(titolo, sottotitolo, instagram.STORIA, emoji_testo=emoji,
+                                                 articoli=articoli)),
                                  f"{nome}-{giorno}", "jpg")
-    fine = instagram_reel.salva(_jpeg(g.finale(instagram.POST, seme=len(articoli))), f"{nome}-{giorno}-fine", "jpg")
+    fine = instagram_reel.salva(_jpeg(g.finale(instagram.STORIA, seme=len(articoli))), f"{nome}-{giorno}-fine", "jpg")
     immagini = [cover] + [instagram.url_immagine(a, "post") for a in articoli] + [fine]
     return nome, articoli, _didascalia(righe, articoli, db), ("carosello", immagini)
 
@@ -641,6 +642,13 @@ def pubblica(db: Session, giorno: Optional[int] = None) -> Optional[Dict[str, ob
         return None
     nome, articoli, testo, (tipo, media_url) = contenuto
     token = instagram._token(db)
+    if tipo != "reel":
+        # Solo Reel: le immagini del carosello (o la foto) montate in video.
+        urls = media_url if isinstance(media_url, list) else [media_url]
+        immagini = [img for img in (_immagine(db, u) for u in urls) if img is not None]
+        media_url = instagram_reel.salva(instagram_reel.video_da_immagini(immagini, seme=_ora().toordinal()),
+                                         f"{nome}-{_ora():%Y%m%d}")
+        tipo = "reel"
     if tipo == "reel":
         contenitore = instagram._contenitore(token, media_type="REELS", video_url=media_url,
                                              caption=testo, share_to_feed="true")
@@ -662,6 +670,20 @@ def pubblica(db: Session, giorno: Optional[int] = None) -> Optional[Dict[str, ob
                                       if not (a.article_metadata or {}).get("instagram_story")])
     LOGGER.info("Instagram: rubrica %s pubblicata (%s)", nome, media)
     return {"rubrica": nome, "media": media, "articoli": [a.id for a in articoli]}
+
+
+def _immagine(db: Session, url: str) -> Optional[Image.Image]:
+    """L'immagine di un URL dei caroselli, senza ripassare dalla rete quando
+    e' nostra: la scheda di un articolo si rifa' nel formato verticale."""
+    from utils.storage import UPLOADS_DIR
+    m = re.search(r"/api/social/instagram/(\d+)/(?:post|storia)\.jpg", url)
+    if m:
+        art = db.get(Article, int(m.group(1)))
+        return Image.open(io.BytesIO(instagram.immagine(art, "storia"))) if art is not None else None
+    m = re.search(r"/static/social/([^/?]+)$", url)
+    if m and (UPLOADS_DIR / "social" / m.group(1)).exists():
+        return Image.open(UPLOADS_DIR / "social" / m.group(1)).convert("RGB")
+    return _scarica(url)
 
 
 def slot_rubrica(db: Session) -> str:

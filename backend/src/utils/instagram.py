@@ -420,20 +420,24 @@ def pubblica_carosello(db: Session, slot: Optional[str] = None) -> Optional[Dict
         articoli, ripescato = [vecchio], True
     token = _token(db)
     testo = didascalia(articoli, ripescato, db)
-    if len(articoli) == 1:
-        contenitore = _contenitore(token, image_url=url_immagine(articoli[0], "post"), caption=testo)
+    # Un Reel, non un carosello: i Reel arrivano anche a chi non ci segue.
+    from utils import instagram_reel
+    n = len(articoli)
+    if ripescato:
+        titolo, sotto, etichetta = "Ancora disponibile", "dal catalogo", "DAL CATALOGO"
     else:
-        figli = [_contenitore(token, image_url=url_immagine(a, "post"), is_carousel_item="true")
-                 for a in articoli]
-        for figlio in figli:
-            _attendi(token, figlio)
-        contenitore = _contenitore(token, media_type="CAROUSEL", children=",".join(figli), caption=testo)
+        titolo, sotto, etichetta = ("Nuovi arrivi" if n > 1 else "Nuovo arrivo",
+                                    f"{n} pezz{'o' if n == 1 else 'i'} appena arrivat{'o' if n == 1 else 'i'}", "NOVITÀ")
+    url = instagram_reel.salva(instagram_reel.video_arrivi(articoli, titolo, sotto, etichetta),
+                               f"giorno-{_ora():%Y%m%d}-{articoli[0].id}")
+    contenitore = _contenitore(token, media_type="REELS", video_url=url, caption=testo, share_to_feed="true")
+    _attendi(token, contenitore, tentativi=60, pausa=5.0)
     media = _pubblica(token, contenitore)
     for a in articoli:
         _segna(db, a, "instagram_carousel", media)
     db.commit()
     from utils import instagram_stats
-    instagram_stats.registra(db, media, "post", testo, n_items=len(articoli), fallback=ripescato, slot=slot,
+    instagram_stats.registra(db, media, "reel", testo, n_items=len(articoli), fallback=ripescato, slot=slot,
                              article_ids=[a.id for a in articoli])
     # Le Storie dei pezzi del post, dentro il tetto giornaliero (i piu' cari).
     _storie(db, token, [a for a in articoli if not (a.article_metadata or {}).get("instagram_story")])
