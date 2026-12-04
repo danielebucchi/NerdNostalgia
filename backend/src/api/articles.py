@@ -318,6 +318,7 @@ def list_articles(
     ),
     first_edition: Optional[bool] = Query(None, description="Solo le carte (non) prima edizione."),
     carta_luca: Optional[bool] = Query(None, description="Solo le carte (non) di Luca."),
+    reverse: Optional[bool] = Query(None, description="Solo le carte (non) reverse."),
     solo_carte: bool = Query(False, description="Solo le carte: categoria Carte (e sottocategorie) "
                                                 "o con l'espansione scritta."),
     card_collection: Optional[str] = Query(None, max_length=100, description="Solo le carte di questa espansione."),
@@ -349,6 +350,7 @@ def list_articles(
         card_condition=card_condition,
         first_edition=first_edition,
         carta_luca=carta_luca,
+        reverse=reverse,
         solo_carte=solo_carte,
         card_collection=card_collection,
     )

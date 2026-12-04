@@ -326,3 +326,12 @@ def test_flags_on_many_articles_at_once(client, admin_headers, db_session, admin
     client.post("/api/articles/bulk-flags", headers=admin_headers, json={"ids": ids[:1], "carta_luca": False})
     assert client.get(f"/api/articles/{ids[0]}").json()["cardmarket_listed"] is True
     assert client.post("/api/articles/bulk-flags", json={"ids": ids, "carta_luca": True}).status_code == 401
+
+
+def test_filter_reverse_cards(client, db_session, admin_user):
+    for t, rev in (("Plusle reverse", True), ("Plusle", False)):
+        db_session.add(Article(user_id=admin_user.id, title=t, price=3, status=ArticleStatus.PUBLISHED,
+                               card_reverse=rev))
+    db_session.commit()
+    titoli = {a["title"] for a in client.get("/api/articles/?reverse=true").json()["items"]}
+    assert titoli == {"Plusle reverse"}

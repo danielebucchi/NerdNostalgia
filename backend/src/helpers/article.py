@@ -98,6 +98,7 @@ class ArticleHelper(BaseHelper):
         card_condition: Optional[str] = None,
         first_edition: Optional[bool] = None,
         carta_luca: Optional[bool] = None,
+        reverse: Optional[bool] = None,
         solo_carte: bool = False,
         card_collection: Optional[str] = None,
     ) -> Tuple[List[Article], int]:
@@ -136,6 +137,8 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.card_first_edition.is_(first_edition))
         if carta_luca is not None:
             query = query.filter(Article.carta_luca.is_(carta_luca))
+        if reverse is not None:
+            query = query.filter(Article.card_reverse.is_(reverse))
         if solo_carte:
             query = query.filter(or_(Article.category_id.in_(self._categorie_carte()),
                                      Article.card_collection.isnot(None)))

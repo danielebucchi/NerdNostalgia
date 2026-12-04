@@ -63,6 +63,7 @@ function ArticlesListContent() {
   const [cardCondition, setCardCondition] = useState<string>(search.get("card_condition") ?? "");
   const [firstEdition, setFirstEdition] = useState<boolean>(search.get("first_edition") === "true");
   const [cartaLuca, setCartaLuca] = useState<boolean>(search.get("carta_luca") === "true");
+  const [reverse, setReverse] = useState<boolean>(search.get("reverse") === "true");
   const [soloCarte, setSoloCarte] = useState<boolean>(search.get("solo_carte") === "true");
   const [espansione, setEspansione] = useState<string>(search.get("card_collection") ?? "");
   // Le espansioni delle carte in catalogo, per il menu.
@@ -86,13 +87,14 @@ function ArticlesListContent() {
     if (cardCondition) qs.set("card_condition", cardCondition);
     if (firstEdition) qs.set("first_edition", "true");
     if (cartaLuca) qs.set("carta_luca", "true");
+    if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
     const url = `${window.location.pathname}?${qs}`;
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, soloCarte, espansione]);
+  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione]);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -108,6 +110,7 @@ function ArticlesListContent() {
     if (cardCondition) qs.set("card_condition", cardCondition);
     if (firstEdition) qs.set("first_edition", "true");
     if (cartaLuca) qs.set("carta_luca", "true");
+    if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
     return qs;
@@ -166,7 +169,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, soloCarte, espansione, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -207,7 +210,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !soloCarte && !espansione && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !espansione && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -428,13 +431,21 @@ function ArticlesListContent() {
         </button>
         <button
           type="button"
+          onClick={() => setReverse((v) => !v)}
+          className={`chip cursor-pointer ${reverse ? "chip-pink" : ""}`}
+          aria-pressed={reverse}
+        >
+          Reverse
+        </button>
+        <button
+          type="button"
           onClick={() => setCartaLuca((v) => !v)}
           className={`chip cursor-pointer ${cartaLuca ? "chip-pink" : ""}`}
           aria-pressed={cartaLuca}
         >
           🃏 Luca
         </button>
-        {(cardCondition || firstEdition || cartaLuca || soloCarte || espansione) && !loading && (
+        {(cardCondition || firstEdition || cartaLuca || reverse || soloCarte || espansione) && !loading && (
           <span className="text-xs text-ink-soft">
             {total} cart{total === 1 ? "a" : "e"}
             {total > items.length ? ` (ne vedi ${items.length})` : ""}
@@ -606,9 +617,6 @@ function ArticleRow({
           {a.cardtrader_product_id && <span className="chip chip-sky" title="In vendita su CardTrader">CT</span>}
           {a.cardmarket_listed && <span className="chip chip-sky" title="In vendita su Cardmarket">CM</span>}
         </span>
-      )}
-      {a.carta_luca && (
-        <span className="chip chip-lilac whitespace-nowrap" title="Carta di Luca">🃏 Luca</span>
       )}
       {a.reserved && (
         <span
