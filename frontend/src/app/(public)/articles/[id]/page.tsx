@@ -183,7 +183,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
       />
-      <Link href="/" className="btn btn-ghost text-sm mb-8">
+      <Link href="/" className="btn btn-ghost text-sm mb-4 sm:mb-8">
         ← Catalogo
       </Link>
 
@@ -210,9 +210,14 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             )}
           </div>
 
-          <h1 className="display text-3xl sm:text-4xl text-ink leading-tight">
+          <h1 className="display text-2xl sm:text-4xl text-ink leading-tight">
             {article.title}
           </h1>
+          {/* Da telefono il blocco prezzo sta sotto foto e descrizione: il
+              prezzo si ripete qui, accanto al nome, per vederlo subito. */}
+          <p className="md:hidden display text-2xl text-pink-ink leading-none mt-2">
+            {formatPrice(article)}
+          </p>
         </div>
 
         {/* Gallery */}

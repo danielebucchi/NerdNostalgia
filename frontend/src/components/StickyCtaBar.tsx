@@ -2,19 +2,24 @@
 
 /**
  * Barra CTA fissa in basso sulla pagina articolo (solo mobile): prezzo
- * sempre visibile + azione principale (WhatsApp se configurato + Chiedi
- * info). Mentre e' montata alza i FAB (classe body) per non coprirli.
+ * sempre visibile + azione principale. Con i pagamenti attivi e' "Acquista",
+ * che sul telefono stava sotto la foto e la descrizione, fuori schermo;
+ * senza pagamenti resta "Info". WhatsApp diventa un'icona per fare posto.
+ * Mentre e' montata alza i FAB (classe body) per non coprirli.
  */
 import { useEffect, useState } from "react";
 import { InquiryDialog } from "@/components/InquiryDialog";
+import { PurchaseDialog } from "@/components/PurchaseDialog";
+import { shippingFor } from "@/lib/cart";
 import { formatPrice } from "@/lib/api";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { SITE_URL } from "@/lib/seo";
 
 export function StickyCtaBar({ article }: { article: Article }) {
-  const { contactWhatsapp } = useSettings();
+  const { contactWhatsapp, paymentsEnabled, freeShippingAll } = useSettings();
   const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
 
   // Alza i FAB Donazione/WhatsApp sopra la barra finche' e' montata
   useEffect(() => {
@@ -23,6 +28,8 @@ export function StickyCtaBar({ article }: { article: Article }) {
   }, []);
 
   const sold = article.status === "SOLD";
+  const acquistabile = paymentsEnabled && article.status === "PUBLISHED";
+  const ship = shippingFor(Number(article.price || 0), freeShippingAll);
   // Indirizzo costruito, non window.location: uguale su server e browser
   // (altrimenti l'idratazione non combacia).
   const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}/articles/${article.id}`;
@@ -38,11 +45,15 @@ export function StickyCtaBar({ article }: { article: Article }) {
           <p className="display text-xl text-pink-ink leading-none">
             {formatPrice(article)}
           </p>
-          {sold && (
+          {sold ? (
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">
               Venduto
             </p>
-          )}
+          ) : acquistabile ? (
+            <p className="text-[10px] text-ink-soft mt-0.5">
+              + spedizione {ship === 0 ? "gratis" : `€ ${ship.toFixed(2)}`}
+            </p>
+          ) : null}
         </div>
         <div className="flex-1" />
         {!sold && waUrl && (
@@ -50,15 +61,26 @@ export function StickyCtaBar({ article }: { article: Article }) {
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn text-sm font-bold px-4 py-2.5 inline-flex items-center gap-1.5 bg-[#25D366] text-ink"
+            className={`btn text-sm font-bold py-2.5 inline-flex items-center gap-1.5 bg-[#25D366] text-ink ${
+              acquistabile ? "px-3" : "px-4"
+            }`}
             aria-label="Contattaci su WhatsApp per questo articolo"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/whatsapp.png" alt="" width={16} height={16} />
-            WhatsApp
+            {!acquistabile && "WhatsApp"}
           </a>
         )}
-        {!sold && (
+        {acquistabile && (
+          <button
+            type="button"
+            onClick={() => setBuyOpen(true)}
+            className="btn btn-primary text-sm font-bold px-5 py-2.5"
+          >
+            Acquista →
+          </button>
+        )}
+        {!sold && !acquistabile && (
           <button
             type="button"
             onClick={() => setInquiryOpen(true)}
@@ -69,6 +91,14 @@ export function StickyCtaBar({ article }: { article: Article }) {
         )}
       </div>
 
+      {acquistabile && (
+        <PurchaseDialog
+          open={buyOpen}
+          onClose={() => setBuyOpen(false)}
+          articles={[article]}
+          shippingTotal={ship}
+        />
+      )}
       <InquiryDialog
         open={inquiryOpen}
         onClose={() => setInquiryOpen(false)}
