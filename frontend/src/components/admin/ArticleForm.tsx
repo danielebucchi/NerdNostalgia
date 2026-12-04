@@ -422,54 +422,64 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         🃏 Carta di Luca
       </label>
 
-      <Row cols={3}>
-        <Field label="Marca">
-          <input
-            type="text"
-            value={state.brand}
-            onChange={(e) => set("brand", e.target.value)}
-            className="input"
-          />
-        </Field>
-        <Field label="Modello">
-          <input
-            type="text"
-            value={state.model}
-            onChange={(e) => set("model", e.target.value)}
-            className="input"
-          />
-        </Field>
-        <Field label="SKU">
-          <input
-            type="text"
-            value={state.sku}
-            onChange={(e) => set("sku", e.target.value)}
-            className="input"
-          />
-        </Field>
-      </Row>
+      {/* Dettagli prodotto: si usano poco, chiusi di default (i dati restano). */}
+      <details className="group border border-dashed border-ink/20 rounded-big p-4 bg-white/40 space-y-3">
+        <summary className="cursor-pointer list-none">
+          <h3 className="display text-base text-ink inline">
+            <span className="inline-block transition-transform group-open:rotate-90">▸</span> 📦 Dettagli prodotto
+          </h3>
+          <p className="text-xs text-ink-soft">Marca, modello, SKU, peso e dimensioni.</p>
+        </summary>
 
-      <Row cols={2}>
-        <Field label="Peso (kg)">
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            value={state.weight_kg}
-            onChange={(e) => set("weight_kg", e.target.value)}
-            className="input"
-          />
-        </Field>
-        <Field label="Dimensioni (cm)">
-          <input
-            type="text"
-            placeholder="20x15x5"
-            value={state.dimensions_cm}
-            onChange={(e) => set("dimensions_cm", e.target.value)}
-            className="input"
-          />
-        </Field>
-      </Row>
+        <Row cols={3}>
+          <Field label="Marca">
+            <input
+              type="text"
+              value={state.brand}
+              onChange={(e) => set("brand", e.target.value)}
+              className="input"
+            />
+          </Field>
+          <Field label="Modello">
+            <input
+              type="text"
+              value={state.model}
+              onChange={(e) => set("model", e.target.value)}
+              className="input"
+            />
+          </Field>
+          <Field label="SKU">
+            <input
+              type="text"
+              value={state.sku}
+              onChange={(e) => set("sku", e.target.value)}
+              className="input"
+            />
+          </Field>
+        </Row>
+
+        <Row cols={2}>
+          <Field label="Peso (kg)">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={state.weight_kg}
+              onChange={(e) => set("weight_kg", e.target.value)}
+              className="input"
+            />
+          </Field>
+          <Field label="Dimensioni (cm)">
+            <input
+              type="text"
+              placeholder="20x15x5"
+              value={state.dimensions_cm}
+              onChange={(e) => set("dimensions_cm", e.target.value)}
+              className="input"
+            />
+          </Field>
+        </Row>
+      </details>
 
       {/* Chiusa di default: per ora non si usa, ma i dati salvati restano. */}
       <details className="group border border-dashed border-ink/20 rounded-big p-4 bg-white/40 space-y-3">
