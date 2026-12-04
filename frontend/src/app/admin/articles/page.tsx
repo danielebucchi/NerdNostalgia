@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { BulkMarkupPanel } from "@/components/admin/BulkMarkupPanel";
+import { BulkActionsPanel } from "@/components/admin/BulkActionsPanel";
 import { BulkPublishPanel } from "@/components/admin/BulkPublishPanel";
 import { Sortable } from "@/components/admin/Sortable";
 import { SwipeRow } from "@/components/admin/SwipeRow";
@@ -300,6 +301,9 @@ function ArticlesListContent() {
       )}
       {seleziona && articoliScelti.length > 0 && (
         <BulkPublishPanel articoli={articoliScelti} onFinito={() => setReloadBump((b) => b + 1)} />
+      )}
+      {seleziona && articoliScelti.length > 0 && (
+        <BulkActionsPanel ids={articoliScelti.map((a) => a.id)} onFinito={() => setReloadBump((b) => b + 1)} />
       )}
 
       {/* Rincaro di listino: pannello chiuso di default, si apre al bisogno */}

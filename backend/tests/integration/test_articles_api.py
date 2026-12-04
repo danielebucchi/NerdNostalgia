@@ -307,3 +307,22 @@ def test_filter_only_cards_and_by_expansion(client, admin_headers, db_session, a
     assert r.status_code == 200
     assert r.json() == [{"name": "Base Set", "count": 1}, {"name": "Fossil", "count": 1}, {"name": "Jungle", "count": 2}]
     assert client.get("/api/articles/card-collections").status_code == 401
+
+
+def test_flags_on_many_articles_at_once(client, admin_headers, db_session, admin_user):
+    ids = []
+    for t in ("A", "B", "C"):
+        a = Article(user_id=admin_user.id, title=t, price=5, status=ArticleStatus.PUBLISHED)
+        db_session.add(a)
+        db_session.commit()
+        ids.append(a.id)
+    r = client.post("/api/articles/bulk-flags", headers=admin_headers,
+                    json={"ids": ids[:2], "carta_luca": True, "cardmarket_listed": True})
+    assert r.status_code == 200 and r.json()["updated"] == 2
+    stato = {a["title"]: (a["carta_luca"], a["cardmarket_listed"])
+             for a in client.get("/api/articles/?limit=100").json()["items"]}
+    assert stato == {"A": (True, True), "B": (True, True), "C": (False, False)}
+    # Solo i segni passati cambiano
+    client.post("/api/articles/bulk-flags", headers=admin_headers, json={"ids": ids[:1], "carta_luca": False})
+    assert client.get(f"/api/articles/{ids[0]}").json()["cardmarket_listed"] is True
+    assert client.post("/api/articles/bulk-flags", json={"ids": ids, "carta_luca": True}).status_code == 401

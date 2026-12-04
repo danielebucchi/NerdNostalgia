@@ -475,6 +475,57 @@ def list_card_collections(
     return [{"name": nome, "count": n} for nome, n in article_helper.espansioni()]
 
 
+class BulkFlagsRequest(BaseModel):
+    """Segni a mano su piu' articoli: solo quelli passati si cambiano."""
+    ids: List[int] = Field(..., min_length=1, max_length=500)
+    carta_luca: Optional[bool] = None
+    cardmarket_listed: Optional[bool] = None
+
+
+@router.post("/bulk-flags")
+def bulk_flags(
+    payload: BulkFlagsRequest,
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Carta di Luca / su Cardmarket per gli articoli selezionati."""
+    from utils import vinted_da_togliere
+    db = article_helper.db
+    articoli = db.query(Article).filter(Article.id.in_(payload.ids)).all()
+    for a in articoli:
+        if payload.carta_luca is not None:
+            a.carta_luca = payload.carta_luca
+        if payload.cardmarket_listed is not None:
+            a.cardmarket_listed = payload.cardmarket_listed
+            if not payload.cardmarket_listed:
+                vinted_da_togliere.togli(a, "cardmarket")
+    db.commit()
+    return {"updated": len(articoli)}
+
+
+class EbayGroupBulkRequest(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=250)
+    group_key: str = Field(..., min_length=3, max_length=50)
+
+
+@router.post("/ebay-group-bulk")
+def ebay_group_bulk(
+    payload: EbayGroupBulkRequest,
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Gli articoli-carta selezionati in un'inserzione eBay con varianti gia'
+    pubblicata, in un colpo: quelli che non possono entrarci si saltano."""
+    articoli = article_helper.db.query(Article).filter(Article.id.in_(payload.ids)).all()
+    try:
+        return article_ebay.aggiungi_a_gruppo(article_helper.db, articoli, payload.group_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except eb.EbayError as exc:
+        detail = f"{exc} (body={exc.body})" if getattr(exc, "body", None) else str(exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from exc
+
+
 @router.get("/{article_id}", response_model=ArticleResponse)
 def get_article(
     article_id: int,
@@ -826,7 +877,7 @@ def ebay_add_to_group(
     """Aggiunge l'articolo-carta a un'inserzione eBay con varianti gia' pubblicata."""
     article = _article_or_404(article_helper, article_id)
     try:
-        return article_ebay.aggiungi_a_gruppo(article_helper.db, article, payload.group_key)
+        return article_ebay.aggiungi_a_gruppo(article_helper.db, [article], payload.group_key)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except eb.EbayError as exc:

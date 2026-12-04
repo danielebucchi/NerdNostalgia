@@ -550,30 +550,55 @@ def carta_da_articolo(db: Session, article: Article) -> PersonalCard:
     return carta
 
 
-def aggiungi_a_gruppo(db: Session, article: Article, chiave: str) -> Dict[str, Any]:
-    """Mette l'articolo-carta in un'inserzione eBay con varianti gia' pubblicata."""
+def _perche_non_nel_gruppo(db: Session, article: Article) -> Optional[str]:
+    """Il motivo per cui l'articolo non puo' entrare in un'inserzione con
+    varianti, None se puo'."""
+    if article.status in (ArticleStatus.SOLD, ArticleStatus.ARCHIVED):
+        return "venduto o archiviato"
+    if _quantita(article) < 1:
+        return "nessun pezzo disponibile"
+    if article.ebay_listing_id:
+        return "gia' su eBay da solo: ritiralo (o scollegalo) prima"
+    if not _immagini(article):
+        return "eBay vuole almeno una foto"
+    carta = _carta(db, article)
+    if carta is not None and (carta.ebay_group_key or carta.ebay_listing_id):
+        return "gia' su eBay"
+    return None
+
+
+def aggiungi_a_gruppo(db: Session, articoli: List[Article], chiave: str) -> Dict[str, Any]:
+    """Mette gli articoli-carta in un'inserzione eBay con varianti gia'
+    pubblicata, ripubblicandola una volta sola. Quelli che non possono
+    entrarci si saltano, col motivo (in "saltati")."""
     from utils import ebay_variations
     if not eb.is_configured():
         raise ValueError("eBay non collegato: completa il collegamento dalla pagina eBay del pannello")
-    if article.status in (ArticleStatus.SOLD, ArticleStatus.ARCHIVED):
-        raise ValueError("L'articolo e' venduto o archiviato")
-    if _quantita(article) < 1:
-        raise ValueError("Nessun pezzo disponibile")
-    if article.ebay_listing_id:
-        raise ValueError("L'articolo e' gia' su eBay da solo: ritiralo (o scollegalo) prima")
-    if not _immagini(article):
-        raise ValueError("eBay vuole almeno una foto")
-    carta = carta_da_articolo(db, article)
+    saltati, buoni = [], []
+    for a in articoli:
+        motivo = _perche_non_nel_gruppo(db, a)
+        if motivo:
+            saltati.append({"article_id": a.id, "title": a.title, "reason": motivo})
+        else:
+            buoni.append(a)
+    if not buoni:
+        raise ValueError("Nessun articolo da aggiungere: " + "; ".join(
+            f"#{s['article_id']} {s['reason']}" for s in saltati))
+    nuove = {a.id for a in buoni if _carta(db, a) is None}
+    carte = [carta_da_articolo(db, a) for a in buoni]
     try:
-        return ebay_variations.publish_group(db, [carta], None, chiave)
+        esito = ebay_variations.publish_group(db, carte, None, chiave)
     except Exception:
         db.rollback()
-        # Non entrata nel gruppo e creata solo per questo: si toglie, cosi'
-        # l'articolo resta un articolo normale.
-        if not carta.ebay_group_key and not carta.ebay_listing_id and not carta.cardtrader_product_id:
-            db.delete(carta)
-            db.commit()
+        # Le carte create solo per questo e non entrate nel gruppo si
+        # tolgono: gli articoli restano articoli normali.
+        for carta in carte:
+            if (carta.article_id in nuove and not carta.ebay_group_key and not carta.ebay_listing_id
+                    and not carta.cardtrader_product_id):
+                db.delete(carta)
+        db.commit()
         raise
+    return {**esito, "added": len(buoni), "saltati": saltati}
 
 
 # L'ID dell'inserzione negli URL eBay: /itm/123456789012 o /itm/titolo/123456789012

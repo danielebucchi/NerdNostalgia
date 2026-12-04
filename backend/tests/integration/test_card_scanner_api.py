@@ -1254,3 +1254,19 @@ def test_marketplace_refusal_stays_written_on_the_card(client, admin_headers, db
     assert client.post(f"/api/card-scanner/cards/{carta['id']}/cardtrader", headers=admin_headers).status_code == 200
     db_session.refresh(card)
     assert card.cardtrader_error is None and card.cardtrader_product_id == 9
+
+
+def test_selected_articles_join_a_listing_with_variations_together(client, admin_headers, db_session, ebay_finto):
+    a, b = (_carta_confermata(client, admin_headers) for _ in range(2))
+    chiave = client.post("/api/card-scanner/ebay-group", headers=admin_headers,
+                         json={"card_ids": [a["id"], b["id"]], "title": "Carte Pokemon"}).json()["group_key"]
+    uno, due = _articolo_carta(db_session), _articolo_carta(db_session, title="Pokémon · Jolteon · Jungle 4/64 (IT, NM)",
+                                                               card_number="4/64", card_condition="Near Mint")
+    gia_su_ebay = _articolo_carta(db_session, ebay_listing_id="226500000009")
+    pubblicazioni = len(ebay_finto["published"])
+    r = client.post("/api/articles/ebay-group-bulk", headers=admin_headers,
+                    json={"ids": [uno.id, due.id, gia_su_ebay.id], "group_key": chiave})
+    assert r.status_code == 200, r.text
+    assert r.json()["count"] == 4 and r.json()["added"] == 2
+    assert [s["article_id"] for s in r.json()["saltati"]] == [gia_su_ebay.id]
+    assert len(ebay_finto["published"]) == pubblicazioni + 1      # ripubblicata una volta sola
