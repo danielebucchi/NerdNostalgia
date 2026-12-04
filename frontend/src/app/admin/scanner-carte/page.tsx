@@ -1319,6 +1319,15 @@ function Collezione({
     setCanaleStato(c);
     setSelezione(new Set()); // come per le viste: niente azioni su carte nascoste
   }
+  // "Da mettere in vendita" vuota (tutto gia' in vendita): si apre su "In
+  // vendita" invece di una lista vuota. Solo all'arrivo, senza ricordarlo.
+  const giaSpostata = useRef(false);
+  useEffect(() => {
+    if (giaSpostata.current || tutte.length === 0) return;
+    giaSpostata.current = true;
+    const daCaricare = tutte.filter(VISTE.find((x) => x.id === "da_caricare")!.filtro).length;
+    if (vista === "da_caricare" && daCaricare === 0) setVistaStato("in_vendita");
+  }, [tutte, vista]);
   const filtroCanale = FILTRI_CANALE.find((f) => f.id === canale)!;
   const nellaVista = tutte.filter(VISTE.find((x) => x.id === vista)!.filtro);
   const filtrate = nellaVista.filter(filtroCanale.filtro);
@@ -1505,7 +1514,8 @@ function Collezione({
         </div>
       </div>
 
-      <div className="flex gap-1 mb-3 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 whitespace-nowrap" role="tablist">
+      <div className="flex gap-2 mb-3 flex-wrap items-center">
+      <div className="flex gap-1 overflow-x-auto max-w-full rounded-2xl bg-white/50 ring-1 ring-ink/8 p-1 whitespace-nowrap" role="tablist">
         {VISTE.map((v) => {
           // Contate col filtro canale attivo: il numero e' quello che si vede.
           const n = tutte.filter(v.filtro).filter(filtroCanale.filtro).length;
@@ -1513,13 +1523,16 @@ function Collezione({
           return (
             <button key={v.id} type="button" role="tab" aria-selected={attiva}
               onClick={() => setVista(v.id)}
-              className={"px-3 py-2 rounded-full text-sm font-semibold transition-colors " +
-                (attiva ? "bg-lilac-deep text-white" : "bg-ink/5 text-ink-soft hover:bg-ink/10")}>
-              {v.label} <span className={attiva ? "opacity-80" : "opacity-60"}>{n}</span>
+              className={"px-3 py-1.5 rounded-xl text-sm transition-colors " +
+                (attiva ? "bg-ink text-white font-semibold shadow-soft" : "text-ink-soft hover:text-ink hover:bg-white/70")}>
+              {v.label} <span className="text-xs opacity-70">{n}</span>
             </button>
           );
         })}
-        <select className={"input text-sm !w-auto ml-auto py-1.5 " + (canale !== "tutti" ? "ring-2 ring-lilac-deep" : "")}
+      </div>
+        <label className="ml-auto inline-flex items-center gap-2 text-sm text-ink-soft">
+          Canale
+        <select className={"rounded-xl ring-1 px-2 py-1.5 text-sm " + (canale !== "tutti" ? "bg-ink text-white ring-ink font-semibold" : "bg-white/70 ring-ink/10 text-ink")}
           value={canale} aria-label="Canale" onChange={(e) => setCanale(e.target.value as FiltroCanale)}>
           {FILTRI_CANALE.map((f) => (
             <option key={f.id} value={f.id}>
@@ -1527,11 +1540,15 @@ function Collezione({
             </option>
           ))}
         </select>
-        <select className="input text-sm !w-auto py-1.5" value={ordine} aria-label="Ordine"
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-ink-soft">
+          Ordina per
+        <select className="rounded-xl ring-1 ring-ink/10 bg-white/70 px-2 py-1.5 text-sm text-ink" value={ordine} aria-label="Ordine"
           onChange={(e) => setOrdine(e.target.value as Ordine)}>
           <option value="recenti">Più recenti</option>
-          <option value="numero">Per numero</option>
+          <option value="numero">Numero</option>
         </select>
+        </label>
       </div>
 
       {/* Su telefono la barra resta in vista sotto l'intestazione mentre si
@@ -1681,7 +1698,7 @@ function Collezione({
             />
             Seleziona tutte
           </label>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {carte.map((c) => (
               <RigaCarta key={c.id} layout="scheda" {...propsRiga(c)} />
             ))}
@@ -1702,11 +1719,9 @@ function Collezione({
                 </th>
                 <th className="py-2 pr-2"></th>
                 <th className="py-2 pr-2">Carta</th>
-                <th className="py-2 pr-2 text-right" title="Prezzo piu' basso fra le offerte comparabili">CardTrader min</th>
-                <th className="py-2 pr-2 text-right">Venduti eBay</th>
-                <th className="py-2 pr-2 text-right" title="Minimo CardTrader + ricarico (senza offerte CardTrader: venduti eBay)">Suggerito</th>
-                <th className="py-2 pr-2">Prezzo e vendita per canale</th>
-                <th className="py-2 text-right">Azioni</th>
+                <th className="py-2 pr-2 text-right" title="Minimo CardTrader, media venduti eBay e suggerito (minimo CardTrader + ricarico)">Prezzi</th>
+                <th className="py-2 pr-2">Dove è in vendita</th>
+                <th className="py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -1920,6 +1935,8 @@ function RigaCarta({
   const [aMano, setAMano] = useState(false);
   const [prezziEbay, setPrezziEbay] = useState("");
   const [correggi, setCorreggi] = useState(false);
+  // Chiusa: una riga con la sintesi. Aperta: prezzi per canale e azioni.
+  const [aperta, setAperta] = useState(false);
 
 
   async function azione(fn: () => Promise<unknown>, ok?: string) {
@@ -1963,9 +1980,6 @@ function RigaCarta({
         {c.quantity > 1 && ` · ×${c.quantity}`}
         {c.status !== "IN_STOCK" && ` · ${c.status}`}
       </span>
-      {canali(c).length > 0 && c.status !== "SOLD" && (
-        <span className="block text-xs text-ink mt-0.5">🟢 in vendita su {canali(c).join(" · ")}</span>
-      )}
       {c.status === "SOLD" && (
         <span className="block text-xs text-ink mt-0.5">
           💰 venduta{c.sold_platform ? ` su ${c.sold_platform}` : ""}{c.sale_price ? ` a ${eur(c.sale_price)}` : ""}
@@ -1984,6 +1998,31 @@ function RigaCarta({
         />
       )}
     </>
+  );
+
+  // Dove e' in vendita e a quanto, in una riga: pieno se e' online, grigio
+  // se no, ⚠ se il marketplace ha rifiutato l'ultima pubblicazione.
+  const voceCanale = (nome: string, online: boolean, prezzo: number | string | null | undefined, errore?: string | null) => (
+    <span key={nome} title={errore ? `${nome} ha rifiutato: ${errore}` : online ? `In vendita su ${nome}` : `Non è su ${nome}`}
+      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] ${
+        online ? "bg-mint-soft text-ink font-semibold" : "bg-ink/5 text-ink-soft"}`}>
+      {errore && <span className="text-pink-ink">⚠</span>}
+      {nome}{online && prezzo != null && prezzo !== "" ? ` ${Number(prezzo).toFixed(2).replace(".", ",")}` : online ? "" : " —"}
+    </span>
+  );
+  const sintesi = c.status === "SOLD" ? null : (
+    <span className="inline-flex flex-wrap gap-1">
+      {voceCanale("Sito", c.site_status === "PUBLISHED", c.site_price)}
+      {voceCanale("CT", !!c.cardtrader_product_id, c.list_price_cardtrader ?? c.cardtrader_price_auto, c.cardtrader_error)}
+      {voceCanale(c.ebay_group_key ? "eBay var." : "eBay", !!c.ebay_listing_id, c.ebay_group_key ? null : (c.list_price_ebay ?? c.ebay_price_auto), c.ebay_error)}
+    </span>
+  );
+  const apri = (
+    <button type="button" onClick={() => setAperta((v) => !v)} aria-expanded={aperta}
+      className="text-xs text-ink-soft hover:text-ink px-2 py-1 rounded-lg hover:bg-ink/5 whitespace-nowrap"
+      title={aperta ? "Chiudi" : "Prezzi per canale, pubblica, ritira, correggi"}>
+      {aperta ? "Chiudi ▴" : "Gestisci ▾"}
+    </button>
   );
 
   const venduti = (
@@ -2164,77 +2203,94 @@ function RigaCarta({
 
   if (layout === "scheda") {
     return (
-      <li className={"border rounded-xl p-3 " + (scelta ? "border-lilac-deep bg-lilac/10" : "border-ink/10")}>
-        <div className="flex gap-3">
+      <li className={"border rounded-xl p-2.5 " + (scelta ? "border-lilac-deep bg-lilac/10" : "border-ink/10")}>
+        <div className="flex gap-2.5 items-start">
           <input type="checkbox" className="h-5 w-5 mt-1 shrink-0 accent-lilac-deep" checked={scelta}
             onChange={(e) => onScelta(e.target.checked)} aria-label={`Seleziona ${c.name}`} />
           {scan && (
             <a href={scan} target="_blank" rel="noreferrer" className="shrink-0">
-              <img src={thumbUrlFor(scan)} alt="" className="w-16 rounded" loading="lazy" />
+              <img src={thumbUrlFor(scan)} alt="" className="w-11 rounded" loading="lazy" />
             </a>
           )}
           <div className="min-w-0 flex-1">
-            <strong className="text-ink block leading-tight">{nome}</strong>
+            <strong className="text-ink block leading-tight text-sm">{nome}</strong>
             {dettagli}
+            <div className="mt-1">{sintesi}</div>
           </div>
+          <div className="shrink-0">{apri}</div>
         </div>
-        <dl className="grid grid-cols-3 gap-2 mt-3 text-center text-sm">
-          <div className="rounded-lg bg-ink/5 py-1.5">
-            <dt className="text-[10px] uppercase tracking-wide text-ink-soft">CardTrader min</dt>
-            <dd>{eur(c.cardtrader_price)}</dd>
-          </div>
-          <div className="rounded-lg bg-ink/5 py-1.5">
-            <dt className="text-[10px] uppercase tracking-wide text-ink-soft">eBay</dt>
-            <dd>{eur(c.ebay_sold_avg)}</dd>
-          </div>
-          <div className="rounded-lg bg-ink/5 py-1.5">
-            <dt className="text-[10px] uppercase tracking-wide text-ink-soft">Suggerito</dt>
-            <dd className="font-bold text-ink">{eur(c.estimated_value)}</dd>
-          </div>
-        </dl>
-        <div className="flex items-start justify-between gap-2 mt-1 text-right">
-          <div className="text-left">{rivaluta}</div>
-          <div>{venduti}</div>
-        </div>
-        <div className="mt-3 pt-3 border-t border-ink/10 overflow-x-auto">
-          <p className="text-[10px] uppercase tracking-wide text-ink-soft mb-1.5">Prezzo e vendita per canale</p>
-          {canaliEPrezzi}
-        </div>
-        <div className="flex justify-end mt-2">{azioni}</div>
+        {aperta && (
+          <>
+            <dl className="grid grid-cols-3 gap-2 mt-3 text-center text-sm">
+              <div className="rounded-lg bg-ink/5 py-1.5">
+                <dt className="text-[10px] uppercase tracking-wide text-ink-soft">CardTrader min</dt>
+                <dd>{eur(c.cardtrader_price)}</dd>
+              </div>
+              <div className="rounded-lg bg-ink/5 py-1.5">
+                <dt className="text-[10px] uppercase tracking-wide text-ink-soft">eBay</dt>
+                <dd>{eur(c.ebay_sold_avg)}</dd>
+              </div>
+              <div className="rounded-lg bg-ink/5 py-1.5">
+                <dt className="text-[10px] uppercase tracking-wide text-ink-soft">Suggerito</dt>
+                <dd className="font-bold text-ink">{eur(c.estimated_value)}</dd>
+              </div>
+            </dl>
+            <div className="flex items-start justify-between gap-2 mt-1 text-right">
+              <div className="text-left">{rivaluta}</div>
+              <div>{venduti}</div>
+            </div>
+            <div className="mt-3 pt-3 border-t border-ink/10 overflow-x-auto">
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft mb-1.5">Prezzo e vendita per canale</p>
+              {canaliEPrezzi}
+            </div>
+            <div className="flex justify-end mt-2">{azioni}</div>
+          </>
+        )}
       </li>
     );
   }
 
   return (
-    <tr className="border-b border-ink/5 align-top">
-      <td className="py-2 pr-2">
-        <input type="checkbox" className="accent-lilac-deep" checked={scelta} onChange={(e) => onScelta(e.target.checked)} />
-      </td>
-      <td className="py-2 pr-2 w-12">
-        {scan && (
-          <a href={scan} target="_blank" rel="noreferrer">
-            <img src={thumbUrlFor(scan)} alt="" className="w-10 rounded" loading="lazy" />
-          </a>
-        )}
-      </td>
-      <td className="py-2 pr-2 min-w-[12rem]">
-        <strong className="text-ink">{nome}</strong>
-        {dettagli}
-      </td>
-      <td className="py-2 pr-2 text-right whitespace-nowrap">
-        {eur(c.cardtrader_price)}
-        {c.cardtrader_offers != null && <span className="block text-[11px] text-ink-soft">{c.cardtrader_offers} in vendita</span>}
-      </td>
-      <td className="py-2 pr-2 text-right whitespace-nowrap">
-        {eur(c.ebay_sold_avg)}
-        {venduti}
-      </td>
-      <td className="py-2 pr-2 text-right whitespace-nowrap">
-        <strong className="text-ink">{eur(c.estimated_value)}</strong>
-        <div>{rivaluta}</div>
-      </td>
-      <td className="py-2 pr-2">{canaliEPrezzi}</td>
-      <td className="py-2 text-right whitespace-nowrap">{azioni}</td>
-    </tr>
+    <>
+      <tr className={"border-b border-ink/5 align-middle " + (aperta ? "bg-lilac/5" : "")}>
+        <td className="py-1.5 pr-2">
+          <input type="checkbox" className="accent-lilac-deep" checked={scelta} onChange={(e) => onScelta(e.target.checked)} />
+        </td>
+        <td className="py-1.5 pr-2 w-11">
+          {scan && (
+            <a href={scan} target="_blank" rel="noreferrer">
+              <img src={thumbUrlFor(scan)} alt="" className="w-9 rounded" loading="lazy" />
+            </a>
+          )}
+        </td>
+        <td className="py-1.5 pr-2 min-w-[12rem]">
+          <strong className="text-ink">{nome}</strong>
+          {dettagli}
+        </td>
+        <td className="py-1.5 pr-2 text-right whitespace-nowrap text-xs text-ink-soft"
+          title="Minimo CardTrader · media venduti eBay · suggerito">
+          <span>CT {eur(c.cardtrader_price)}</span>
+          <span className="block">eBay {eur(c.ebay_sold_avg)}</span>
+          <strong className="block text-ink text-sm">{eur(c.estimated_value)}</strong>
+        </td>
+        <td className="py-1.5 pr-2">{sintesi}</td>
+        <td className="py-1.5 text-right">{apri}</td>
+      </tr>
+      {aperta && (
+        <tr className="border-b border-ink/10 bg-lilac/5">
+          <td />
+          <td colSpan={5} className="pb-3 pr-2">
+            <div className="flex flex-wrap gap-x-8 gap-y-3 items-start">
+              <div>{canaliEPrezzi}</div>
+              <div className="text-xs space-y-1">
+                <div>{rivaluta}</div>
+                <div>{venduti}</div>
+              </div>
+              <div className="ml-auto">{azioni}</div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
