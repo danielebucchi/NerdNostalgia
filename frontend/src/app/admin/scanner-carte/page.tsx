@@ -2000,28 +2000,48 @@ function RigaCarta({
     </>
   );
 
-  // Dove e' in vendita e a quanto, in una riga: pieno se e' online, grigio
-  // se no, ⚠ se il marketplace ha rifiutato l'ultima pubblicazione.
-  const voceCanale = (nome: string, online: boolean, prezzo: number | string | null | undefined, errore?: string | null) => (
-    <span key={nome} title={errore ? `${nome} ha rifiutato: ${errore}` : online ? `In vendita su ${nome}` : `Non è su ${nome}`}
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] ${
-        online ? "bg-mint-soft text-ink font-semibold" : "bg-ink/5 text-ink-soft"}`}>
-      {errore && <span className="text-pink-ink">⚠</span>}
-      {nome}{online && prezzo != null && prezzo !== "" ? ` ${Number(prezzo).toFixed(2).replace(".", ",")}` : online ? "" : " —"}
-    </span>
-  );
+  // Dove e' in vendita, in una riga e a un clic. Online: verde col prezzo,
+  // apre l'annuncio. Non online: "+ canale" lo pubblica subito (come il
+  // Pubblica del dettaglio). ⚠ se il marketplace ha rifiutato l'ultima volta.
+  const prezzoBreve = (p: number | string | null | undefined) =>
+    p != null && p !== "" ? ` ${Number(p).toFixed(2).replace(".", ",")}` : "";
+  const voceCanale = (nome: string, online: boolean, prezzo: number | string | null | undefined,
+    link: string | null | undefined, pubblica: (() => Promise<unknown>) | null, ok: string, errore?: string | null) => {
+    const segno = errore ? <span className="text-pink-ink" title={`${nome} ha rifiutato: ${errore}`}>⚠</span> : null;
+    if (online) {
+      return (
+        <a key={nome} href={link ?? undefined} target="_blank" rel="noreferrer" title={`In vendita su ${nome}: apri l'annuncio`}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] bg-mint-soft text-ink font-semibold hover:ring-1 hover:ring-mint-deep">
+          {segno}{nome}{prezzoBreve(prezzo)} ↗
+        </a>
+      );
+    }
+    return (
+      <button key={nome} type="button" disabled={busy || !pubblica || c.status === "SOLD"}
+        title={pubblica ? `Pubblica su ${nome}` : `${nome} non collegato`}
+        onClick={() => pubblica && azione(async () => { await pubblica(); onRicarica(); }, ok)}
+        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] ring-1 ring-ink/15 text-ink hover:bg-ink hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink">
+        {segno}+ {nome}
+      </button>
+    );
+  };
   const sintesi = c.status === "SOLD" ? null : (
     <span className="inline-flex flex-wrap gap-1">
-      {voceCanale("Sito", c.site_status === "PUBLISHED", c.site_price)}
-      {voceCanale("CT", !!c.cardtrader_product_id, c.list_price_cardtrader ?? c.cardtrader_price_auto, c.cardtrader_error)}
-      {voceCanale(c.ebay_group_key ? "eBay var." : "eBay", !!c.ebay_listing_id, c.ebay_group_key ? null : (c.list_price_ebay ?? c.ebay_price_auto), c.ebay_error)}
+      {voceCanale("Sito", c.site_status === "PUBLISHED", c.site_price,
+        c.article_id ? `/articles/${c.article_id}` : null, () => pubblicaSito(c.id), "in vetrina sul sito")}
+      {voceCanale("CT", !!c.cardtrader_product_id, c.list_price_cardtrader ?? c.cardtrader_price_auto,
+        c.cardtrader_blueprint_id ? `https://www.cardtrader.com/cards/${c.cardtrader_blueprint_id}` : null,
+        st?.cardtrader ? () => pubblicaCardTrader(c.id) : null, "in vendita su CardTrader", c.cardtrader_error)}
+      {voceCanale(c.ebay_group_key ? "eBay var." : "eBay", !!c.ebay_listing_id,
+        c.ebay_group_key ? null : (c.list_price_ebay ?? c.ebay_price_auto), c.ebay_url,
+        st?.ebay_publish ? () => pubblicaEbay(c.id) : null, "in vendita su eBay", c.ebay_error)}
     </span>
   );
   const apri = (
     <button type="button" onClick={() => setAperta((v) => !v)} aria-expanded={aperta}
       className="text-xs text-ink-soft hover:text-ink px-2 py-1 rounded-lg hover:bg-ink/5 whitespace-nowrap"
-      title={aperta ? "Chiudi" : "Prezzi per canale, pubblica, ritira, correggi"}>
-      {aperta ? "Chiudi ▴" : "Gestisci ▾"}
+      title={aperta ? "Chiudi" : "Prezzi per canale, ritira, rivaluta, correggi, elimina"}>
+      {aperta ? "Chiudi ▴" : "Prezzi e altro ▾"}
     </button>
   );
 
