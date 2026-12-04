@@ -63,6 +63,10 @@ import {
  * le ultime vendite eBay, esportabili in CSV, pubblicabili da qui. */
 
 const CONDIZIONI = ["Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Poor"];
+// Le sigle di CardTrader, per i filtri.
+const SIGLA_CONDIZIONE: Record<string, string> = {
+  Mint: "M", "Near Mint": "NM", "Slightly Played": "SP", "Moderately Played": "MP", Played: "PL", Poor: "PO",
+};
 
 const LINGUE = [
   { code: "", label: "Dallo scan" },
@@ -1329,7 +1333,28 @@ function Collezione({
     if (vista === "da_caricare" && daCaricare === 0) setVistaStato("in_vendita");
   }, [tutte, vista]);
   const filtroCanale = FILTRI_CANALE.find((f) => f.id === canale)!;
-  const nellaVista = tutte.filter(VISTE.find((x) => x.id === vista)!.filtro);
+  // Filtri per espansione e condizione (si dividono le carte per scatola).
+  const [espansioneF, setEspansioneStato] = useState("");
+  const [condizioneF, setCondizioneStato] = useState("");
+  function setEspansioneF(v: string) {
+    setEspansioneStato(v);
+    setSelezione(new Set()); // niente azioni su carte nascoste
+  }
+  function setCondizioneF(v: string) {
+    setCondizioneStato(v);
+    setSelezione(new Set());
+  }
+  const setDi = (c: PersonalCard) => c.collection_it || c.collection || "";
+  const filtroCarta = (c: PersonalCard) =>
+    (!espansioneF || setDi(c) === espansioneF) && (!condizioneF || c.condition === condizioneF);
+  const espansioniCarte = Object.entries(
+    tutte.reduce<Record<string, number>>((acc, c) => {
+      const e = setDi(c);
+      if (e) acc[e] = (acc[e] || 0) + 1;
+      return acc;
+    }, {}),
+  ).sort(([a], [b]) => a.localeCompare(b, "it"));
+  const nellaVista = tutte.filter(VISTE.find((x) => x.id === vista)!.filtro).filter(filtroCarta);
   const filtrate = nellaVista.filter(filtroCanale.filtro);
   // Quante voci ha ogni inserzione con varianti: lo mostra la riga.
   const vociGruppo: Record<string, number> = {};
@@ -1518,7 +1543,7 @@ function Collezione({
       <div className="flex gap-1 overflow-x-auto max-w-full rounded-2xl bg-white/50 ring-1 ring-ink/8 p-1 whitespace-nowrap" role="tablist">
         {VISTE.map((v) => {
           // Contate col filtro canale attivo: il numero e' quello che si vede.
-          const n = tutte.filter(v.filtro).filter(filtroCanale.filtro).length;
+          const n = tutte.filter(v.filtro).filter(filtroCarta).filter(filtroCanale.filtro).length;
           const attiva = v.id === vista;
           return (
             <button key={v.id} type="button" role="tab" aria-selected={attiva}
@@ -1549,6 +1574,39 @@ function Collezione({
           <option value="numero">Numero</option>
         </select>
         </label>
+      </div>
+
+      <div className="flex gap-2 mb-3 flex-wrap items-center text-sm">
+        <label className="inline-flex items-center gap-2 text-ink-soft">
+          Espansione
+          <select value={espansioneF} onChange={(e) => setEspansioneF(e.target.value)} aria-label="Espansione"
+            className={"rounded-xl ring-1 px-2 py-1.5 text-sm max-w-[16rem] " +
+              (espansioneF ? "bg-ink text-white ring-ink font-semibold" : "bg-white/70 ring-ink/10 text-ink")}>
+            <option value="">Tutte</option>
+            {espansioniCarte.map(([nome, n]) => (
+              <option key={nome} value={nome}>{nome} ({n})</option>
+            ))}
+          </select>
+        </label>
+        <span className="inline-flex items-center gap-2 text-ink-soft">
+          Condizione
+          <span className="flex gap-1 flex-wrap rounded-xl bg-white/50 ring-1 ring-ink/8 p-0.5">
+            {["", ...CONDIZIONI].map((c) => (
+              <button key={c || "tutte"} type="button" onClick={() => setCondizioneF(c)} aria-pressed={condizioneF === c}
+                title={c || "Tutte le condizioni"}
+                className={"px-2.5 py-1 rounded-lg text-sm transition-colors " +
+                  (condizioneF === c ? "bg-ink text-white font-semibold shadow-soft" : "text-ink-soft hover:text-ink hover:bg-white/70")}>
+                {c ? SIGLA_CONDIZIONE[c] ?? c : "Tutte"}
+              </button>
+            ))}
+          </span>
+        </span>
+        {(espansioneF || condizioneF) && (
+          <button type="button" className="text-xs underline text-ink-soft"
+            onClick={() => { setEspansioneF(""); setCondizioneF(""); }}>
+            azzera
+          </button>
+        )}
       </div>
 
       {/* Su telefono la barra resta in vista sotto l'intestazione mentre si
