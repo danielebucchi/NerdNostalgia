@@ -46,9 +46,13 @@ export default async function PrezziCartePokemonPage() {
             {elenco.map((s) => (
               <Link key={s.slug} href={`/prezzi-carte-pokemon/${s.slug}`}
                 className="card p-4 flex flex-col items-center text-center hover:-translate-y-0.5 transition-transform">
-                {s.logo && (
+                {/* Senza logo (i set appena usciti) un segnaposto alto uguale:
+                    se no il nome sale e la scheda resta vuota sotto. */}
+                {s.logo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={s.logo} alt="" loading="lazy" className="h-14 object-contain mb-2" />
+                ) : (
+                  <span aria-hidden="true" className="h-14 mb-2 flex items-center text-4xl">🃏</span>
                 )}
                 <span className="display text-base text-ink leading-tight">{s.name}</span>
                 <span className="text-xs text-ink-soft mt-1">
