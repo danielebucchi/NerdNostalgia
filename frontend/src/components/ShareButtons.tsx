@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface Props {
   url: string;
@@ -47,8 +47,11 @@ export function ShareButtons({ url, title, text }: Props) {
     }
   }
 
-  const hasNativeShare =
-    typeof navigator !== "undefined" && "share" in navigator;
+  // Dopo il montaggio, non durante il disegno: il server non ha navigator e
+  // disegnava "Copia link" dove il telefono disegna "Condividi", e React
+  // buttava via la pagina per ridisegnarla (errore di idratazione #418).
+  const [hasNativeShare, setHasNativeShare] = useState(false);
+  useEffect(() => setHasNativeShare(typeof navigator !== "undefined" && "share" in navigator), []);
 
   return (
     <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import { PurchaseDialog } from "@/components/PurchaseDialog";
 import { FREE_SHIPPING_FROM, shippingFor, useCart } from "@/lib/cart";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
+import { SITE_URL } from "@/lib/seo";
 
 interface Props {
   article: Article;
@@ -29,9 +30,9 @@ export function BuyControls({ article }: Props) {
   const grandTotal = price + ship;
   const inCart = has(article.id);
 
-  const waText = `Ciao! Sono interessato a "${article.title}" — ${
-    typeof window !== "undefined" ? window.location.href : ""
-  }`;
+  // Indirizzo costruito, non window.location: uguale su server e browser
+  // (altrimenti l'idratazione non combacia).
+  const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}/articles/${article.id}`;
   const waUrl = contactWhatsapp ? whatsappUrl(contactWhatsapp, waText) : null;
 
   return (

@@ -10,6 +10,7 @@ import { InquiryDialog } from "@/components/InquiryDialog";
 import { formatPrice } from "@/lib/api";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
+import { SITE_URL } from "@/lib/seo";
 
 export function StickyCtaBar({ article }: { article: Article }) {
   const { contactWhatsapp } = useSettings();
@@ -22,9 +23,9 @@ export function StickyCtaBar({ article }: { article: Article }) {
   }, []);
 
   const sold = article.status === "SOLD";
-  const waText = `Ciao! Sono interessato a "${article.title}" — ${
-    typeof window !== "undefined" ? window.location.href : ""
-  }`;
+  // Indirizzo costruito, non window.location: uguale su server e browser
+  // (altrimenti l'idratazione non combacia).
+  const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}/articles/${article.id}`;
   const waUrl = contactWhatsapp ? whatsappUrl(contactWhatsapp, waText) : null;
 
   return (
