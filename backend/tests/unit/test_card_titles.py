@@ -115,3 +115,10 @@ def test_ebay_cheap_cards_stay_at_one_euro_below_one_with_fees():
     assert regola_carte(1.44, EBAY_SCALINI) == 3.0
     assert regola_carte(3.59, EBAY_SCALINI) == 6.0
     assert regola_carte(21.76, EBAY_SCALINI) == 25.0
+
+
+def test_site_description_says_card_language_and_condition_only():
+    from utils.card_listing import site_description
+    testo = site_description(_carta(condition="Poor", reverse=True))
+    assert testo.splitlines()[-1] == "Reverse / foil"
+    assert "scansione" not in testo

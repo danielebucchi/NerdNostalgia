@@ -723,7 +723,6 @@ def site_description(card: PersonalCard) -> str:
         righe.append("Prima edizione")
     if card.reverse:
         righe.append("Reverse / foil")
-    righe += ["", "Le foto sono la scansione della carta che riceverai."]
     return "\n".join(righe)
 
 
