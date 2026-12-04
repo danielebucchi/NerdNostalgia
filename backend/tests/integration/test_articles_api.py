@@ -363,9 +363,10 @@ def test_articles_to_fix_and_counts_per_status(client, admin_headers, db_session
     db_session.commit()
 
     titoli = {a["title"] for a in client.get("/api/articles/?limit=100&da_sistemare=true&status=PUBLISHED").json()["items"]}
-    assert titoli == {"Senza foto", "Senza categoria", "Carta senza condizione", "Carta rifiutata"}
+    # La condizione mancante no: troppe carte importate da Vinted non ce l'hanno
+    assert titoli == {"Senza foto", "Senza categoria", "Carta rifiutata"}
 
     r = client.get("/api/articles/status-counts", headers=admin_headers)
     assert r.status_code == 200
-    assert r.json()["PUBLISHED"] == 6 and r.json()["SOLD"] == 1 and r.json()["da_sistemare"] == 4
+    assert r.json()["PUBLISHED"] == 6 and r.json()["SOLD"] == 1 and r.json()["da_sistemare"] == 3
     assert client.get("/api/articles/status-counts").status_code == 401

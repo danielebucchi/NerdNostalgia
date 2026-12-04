@@ -16,7 +16,6 @@ import { formatPrice } from "@/lib/api";
 import { CT_CONDITIONS } from "@/lib/cardtrader-options";
 import type { Article, ArticleListResponse } from "@/lib/types";
 
-const STATUS_OPTIONS = ["PUBLISHED", "DRAFT", "SOLD", "ARCHIVED", ""] as const;
 
 // "manual" e' l'ordine del catalogo, l'unico in cui si puo' trascinare.
 const SORT_OPTIONS: { value: string; label: string }[] = [
@@ -52,11 +51,11 @@ const NAV_KEY = "nn_admin_articles_nav";
 // Lo stato in un pallino davanti al prezzo: verde in vendita, rosso
 // venduto, grigio bozza o archiviato. Venduti e archiviati si vedono anche
 // "spenti" e col prezzo barrato.
-const STATO: Record<string, { colore: string; nome: string }> = {
-  PUBLISHED: { colore: "#22c55e", nome: "In vendita" },
-  SOLD: { colore: "#ef4444", nome: "Venduto" },
-  DRAFT: { colore: "#a8a29e", nome: "Bozza" },
-  ARCHIVED: { colore: "#64748b", nome: "Archiviato" },
+const STATO: Record<string, { colore: string; nome: string; plurale: string }> = {
+  PUBLISHED: { colore: "#22c55e", nome: "In vendita", plurale: "In vendita" },
+  SOLD: { colore: "#ef4444", nome: "Venduto", plurale: "Venduti" },
+  DRAFT: { colore: "#a8a29e", nome: "Bozza", plurale: "Bozze" },
+  ARCHIVED: { colore: "#64748b", nome: "Archiviato", plurale: "Archiviati" },
 };
 
 function ArticlesListContent() {
@@ -385,57 +384,68 @@ function ArticlesListContent() {
         )}
       </div>
 
-      <div className="flex gap-2 mb-4 flex-wrap items-center">
-        {STATUS_OPTIONS.map((s) => (
+      {/* Riga 1: lo stato, come schede con il numero di articoli */}
+      <div className="flex gap-1 mb-3 flex-wrap items-center rounded-2xl bg-white/50 ring-1 ring-ink/8 p-1 w-fit max-w-full">
+        {(["", "PUBLISHED", "DRAFT", "SOLD", "ARCHIVED"] as const).map((s) => (
           <button
             key={s || "all"}
             type="button"
             onClick={() => setStatus(s)}
-            className={`chip cursor-pointer ${status === s ? "chip-pink" : ""}`}
+            aria-pressed={status === s}
+            className={`px-3 py-1.5 rounded-xl text-sm inline-flex items-center gap-1.5 transition-colors ${
+              status === s ? "bg-white shadow-soft text-ink font-semibold" : "text-ink-soft hover:text-ink"}`}
           >
             {s && (
-              <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle"
-                style={{ backgroundColor: STATO[s]?.colore }} aria-hidden="true" />
+              <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: STATO[s]?.colore }}
+                aria-hidden="true" />
             )}
-            {s || "Tutti"}
-            {s && conteggi[s] != null && <span className="ml-1 opacity-60">{conteggi[s]}</span>}
+            {s ? STATO[s].plurale : "Tutti"}
+            {s && conteggi[s] != null && <span className="text-xs opacity-60">{conteggi[s]}</span>}
           </button>
         ))}
+      </div>
+
+      {/* Riga 2: filtri a sinistra, ordinamento a destra, ognuno col suo nome */}
+      <div className="flex gap-2 mb-4 flex-wrap items-center text-sm">
         <button
           type="button"
           onClick={() => setDaSistemare((v) => !v)}
-          className={`chip cursor-pointer ${daSistemare ? "chip-pink" : ""}`}
+          className={`px-3 py-1.5 rounded-xl ring-1 inline-flex items-center gap-1.5 ${
+            daSistemare ? "bg-pink-soft ring-pink-deep/40 text-ink font-semibold" : "ring-ink/10 text-ink-soft hover:text-ink"}`}
           aria-pressed={daSistemare}
-          title="Senza foto, prezzo o categoria; carte senza condizione o lingua; rifiutate da CardTrader o eBay"
+          title="Senza foto, prezzo o categoria, o carte rifiutate da CardTrader o eBay"
         >
           ⚠ Da sistemare
-          {conteggi.da_sistemare != null && <span className="ml-1 opacity-60">{conteggi.da_sistemare}</span>}
+          {conteggi.da_sistemare != null && <span className="text-xs opacity-60">{conteggi.da_sistemare}</span>}
         </button>
         <button
           type="button"
           onClick={() => setFiltriAperti((v) => !v)}
-          className={`chip cursor-pointer ${filtriAttivi ? "chip-lilac" : ""}`}
+          className={`px-3 py-1.5 rounded-xl ring-1 inline-flex items-center gap-1.5 ${
+            filtriAttivi ? "bg-lilac-soft ring-lilac-deep/40 text-ink font-semibold" : "ring-ink/10 text-ink-soft hover:text-ink"}`}
           aria-expanded={filtriAperti}
         >
-          ⚙ Filtri{filtriAttivi ? ` (${filtriAttivi})` : ""} {filtriAperti ? "▴" : "▾"}
+          ⚙ Filtri{filtriAttivi ? ` (${filtriAttivi})` : ""} <span className="text-xs">{filtriAperti ? "▴" : "▾"}</span>
         </button>
         {filtriAttivi > 0 && (
           <button type="button" className="text-xs underline text-ink-soft" onClick={azzeraFiltri}>
-            azzera
+            azzera filtri
           </button>
         )}
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          className="chip cursor-pointer sm:ml-auto"
-          aria-label="Ordina per"
-        >
-          {SORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              ↕ {o.label}
-            </option>
-          ))}
-        </select>
+        <label className="ml-auto inline-flex items-center gap-2 text-ink-soft">
+          Ordina per
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="rounded-xl ring-1 ring-ink/10 bg-white/70 px-2 py-1.5 text-ink text-sm"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {filtriAperti && (

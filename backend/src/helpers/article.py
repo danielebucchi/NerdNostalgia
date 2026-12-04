@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import List, Optional, Tuple
 
 from fastapi import Depends
-from sqlalchemy import and_, asc, desc, func, or_, select
+from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.orm import Session
 
 from helpers import BaseHelper
@@ -160,9 +160,9 @@ class ArticleHelper(BaseHelper):
 
     def _da_sistemare(self):
         """Gli articoli con qualcosa che non va: senza foto, prezzo o
-        categoria; carte senza condizione o lingua; carte della collezione
-        che CardTrader o eBay hanno rifiutato."""
-        carta = or_(Article.category_id.in_(self._categorie_carte()), Article.card_collection.isnot(None))
+        categoria, o carte della collezione che CardTrader o eBay hanno
+        rifiutato. Condizione e lingua delle carte no: centinaia di carte
+        importate da Vinted non le hanno, e la lista diventava inutile."""
         rifiutate = select(PersonalCard.article_id).where(
             PersonalCard.article_id.isnot(None),
             or_(PersonalCard.cardtrader_error.isnot(None), PersonalCard.ebay_error.isnot(None)))
@@ -172,7 +172,6 @@ class ArticleHelper(BaseHelper):
             Article.price.is_(None),
             Article.price <= 0,
             Article.category_id.is_(None),
-            and_(carta, or_(Article.card_condition.is_(None), Article.card_language.is_(None))),
             Article.id.in_(rifiutate),
         )
 
