@@ -25,6 +25,9 @@ interface Anteprima {
   /** Inserzione fatta a mano su eBay e collegata col link: l'API non la gestisce. */
   linked_by_hand: boolean;
   collection_card: boolean;
+  collection_card_id?: number | null;
+  /** Prezzo con cui la carta dello scanner va su eBay da sola. */
+  collection_ebay_price?: number | null;
   /** Carta dello scanner: la sua inserzione eBay (null se non e' su eBay). */
   collection_ebay_url: string | null;
   collection_ebay_variations: boolean;
@@ -164,6 +167,34 @@ export function EbayPublishBox({
   }, [daScegliere]); // eslint-disable-line react-hooks/exhaustive-deps
   const venduto = article.status === "SOLD" || article.status === "ARCHIVED";
 
+  // Aggiunta a un'inserzione con varianti gia' su eBay (articoli e carte dello scanner).
+  const sceltaGruppo = (
+    gruppi === null ? (
+      <button type="button" className="underline text-xs text-lilac-ink" onClick={apriGruppi}>
+        📚 Aggiungi a un&apos;inserzione con varianti già su eBay
+      </button>
+    ) : gruppi.length === 0 ? (
+      <p className="text-xs text-ink-soft">Nessuna inserzione con varianti su eBay: si creano dallo scanner carte.</p>
+    ) : (
+      <div className="flex gap-2">
+        <select className="input py-1 text-sm flex-1 min-w-0" value={gruppo}
+          onChange={(e) => setGruppo(e.target.value)} aria-label="Inserzione con varianti">
+          {gruppi.map((g) => (
+            <option key={g.group_key} value={g.group_key}>
+              {(g.title || g.sets.join(", ") || g.group_key) + ` · ${g.count} carte`}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn btn-ghost text-xs" disabled={busy || !gruppo}
+          onClick={() => esegui(() => adminApi.post(`/api/articles/${article.id}/ebay/group`,
+            { group_key: gruppo }), "aggiunto all'inserzione con varianti")}>
+          {busy ? "…" : "➕ Aggiungi"}
+        </button>
+      </div>
+    )
+  );
+
+
   return (
     <div className="card p-5">
       <div className="flex items-baseline justify-between mb-3 gap-2 flex-wrap">
@@ -189,8 +220,26 @@ export function EbayPublishBox({
           {article.collection_ebay_error && (
             <p className="text-pink-ink font-semibold">⚠ eBay ha rifiutato: {article.collection_ebay_error}</p>
           )}
-          <p className="text-ink-soft">
-            È una carta della collezione: su eBay si mette, si aggiorna e si ritira dallo scanner carte (Collezione).
+          {/* Carta dello scanner: si mette su eBay da qui come dalla Collezione
+              (stessa carta, stesse regole), o si aggiunge alle varianti. */}
+          {info.collection_card_id != null && (info.collection_ebay_url ? (
+            <button type="button" className="btn btn-ghost text-sm" disabled={busy}
+              onClick={() => esegui(() => adminApi.delete(`/api/card-scanner/cards/${info.collection_card_id}/ebay`),
+                info.collection_ebay_variations ? "tolta dall'inserzione con varianti" : "tolta da eBay")}>
+              Ritira da eBay
+            </button>
+          ) : !venduto && (
+            <>
+              <button type="button" className="btn btn-primary text-sm w-full" disabled={busy}
+                onClick={() => esegui(() => adminApi.post(`/api/card-scanner/cards/${info.collection_card_id}/ebay`),
+                  "in vendita su eBay")}>
+                {busy ? "Pubblico…" : `Pubblica su eBay${info.collection_ebay_price != null ? ` a ${eur(info.collection_ebay_price)}` : ""}`}
+              </button>
+              {sceltaGruppo}
+            </>
+          ))}
+          <p className="text-[11px] text-ink-soft">
+            È una carta della collezione: si gestisce come dallo scanner carte (Collezione), dove si cambia anche il prezzo eBay.
           </p>
         </div>
       ) : (
@@ -312,29 +361,7 @@ export function EbayPublishBox({
             </button>
           )}
           {!online && (
-            gruppi === null ? (
-              <button type="button" className="underline text-xs text-lilac-ink" onClick={apriGruppi}>
-                📚 Aggiungi a un&apos;inserzione con varianti già su eBay
-              </button>
-            ) : gruppi.length === 0 ? (
-              <p className="text-xs text-ink-soft">Nessuna inserzione con varianti su eBay: si creano dallo scanner carte.</p>
-            ) : (
-              <div className="flex gap-2">
-                <select className="input py-1 text-sm flex-1 min-w-0" value={gruppo}
-                  onChange={(e) => setGruppo(e.target.value)} aria-label="Inserzione con varianti">
-                  {gruppi.map((g) => (
-                    <option key={g.group_key} value={g.group_key}>
-                      {(g.title || g.sets.join(", ") || g.group_key) + ` · ${g.count} carte`}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="btn btn-ghost text-xs" disabled={busy || !gruppo}
-                  onClick={() => esegui(() => adminApi.post(`/api/articles/${article.id}/ebay/group`,
-                    { group_key: gruppo }), "aggiunto all'inserzione con varianti")}>
-                  {busy ? "…" : "➕ Aggiungi"}
-                </button>
-              </div>
-            )
+            sceltaGruppo
           )}
           {!online && (
             <div className="flex gap-2">

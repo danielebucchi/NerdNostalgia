@@ -381,6 +381,15 @@ def _controlli(db: Session, article: Article) -> None:
         raise ValueError("eBay vuole almeno una foto")
 
 
+def _prezzo_carta(db: Session, carta: Optional[PersonalCard]) -> Optional[float]:
+    if carta is None:
+        return None
+    try:
+        return cl.ebay_price(db, carta)
+    except ValueError:
+        return None
+
+
 def anteprima(db: Session, article: Article) -> Dict[str, Any]:
     """Cosa andrebbe su eBay, senza pubblicare: prezzo e categoria."""
     try:
@@ -408,6 +417,9 @@ def anteprima(db: Session, article: Article) -> Dict[str, Any]:
         # Inserzione fatta a mano su eBay e collegata col link: l'API non la gestisce.
         "linked_by_hand": bool(article.ebay_listing_id and not article.ebay_offer_id),
         "collection_card": carta is not None,
+        "collection_card_id": carta.id if carta is not None else None,
+        # Il prezzo con cui la carta va su eBay da sola (regola carte o scritto).
+        "collection_ebay_price": _prezzo_carta(db, carta),
         "collection_ebay_url": cl.ebay_listing_url(carta) if in_vendita else None,
         "collection_ebay_variations": bool(in_vendita and carta.ebay_group_key),
     }

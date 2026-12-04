@@ -1270,3 +1270,15 @@ def test_selected_articles_join_a_listing_with_variations_together(client, admin
     assert r.json()["count"] == 4 and r.json()["added"] == 2
     assert [s["article_id"] for s in r.json()["saltati"]] == [gia_su_ebay.id]
     assert len(ebay_finto["published"]) == pubblicazioni + 1      # ripubblicata una volta sola
+
+
+def test_article_of_a_scanned_card_knows_its_card_and_ebay_price(client, admin_headers, ebay_finto):
+    """La scheda dell'articolo mette la carta su eBay come la Collezione."""
+    carta = _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    info = client.get(f"/api/articles/{art_id}/ebay/preview", headers=admin_headers).json()
+    assert info["collection_card"] and info["collection_card_id"] == carta["id"]
+    assert info["collection_ebay_price"] and info["collection_ebay_price"] >= 1
+    assert client.post(f"/api/card-scanner/cards/{carta['id']}/ebay", headers=admin_headers).status_code == 200
+    info = client.get(f"/api/articles/{art_id}/ebay/preview", headers=admin_headers).json()
+    assert info["collection_ebay_url"]
