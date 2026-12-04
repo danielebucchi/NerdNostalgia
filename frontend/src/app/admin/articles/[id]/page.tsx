@@ -177,6 +177,10 @@ export default function AdminArticleEditPage({ params }: PageProps) {
               Successivo ›
             </Link>
           )}
+          {/* Qui e non accanto al titolo: un titolo lungo lo faceva andare a capo */}
+          <a href={`/articles/${id}`} target="_blank" rel="noreferrer" className="btn btn-ghost text-xs px-3 py-1">
+            Vista pubblica ↗
+          </a>
         </span>
       </div>
 
@@ -186,7 +190,7 @@ export default function AdminArticleEditPage({ params }: PageProps) {
       {article && (
         <>
           {/* Intestazione: titolo, stato e azioni sull'articolo in poco spazio */}
-          <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
+          <div className="mb-4">
             <div className="min-w-0">
               <h1 className="display text-2xl text-ink leading-tight">{article.title}</h1>
               <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-xs">
@@ -215,9 +219,6 @@ export default function AdminArticleEditPage({ params }: PageProps) {
                 </button>
               </div>
             </div>
-            <a href={`/articles/${article.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost text-xs px-3 py-1">
-              Vista pubblica ↗
-            </a>
           </div>
 
           {/* Images */}
