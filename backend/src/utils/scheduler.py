@@ -157,6 +157,17 @@ def _instagram_report_job():
         db.close()
 
 
+def _instagram_reel_settimana_job():
+    from utils import instagram_reel
+    db = SessionLocal()
+    try:
+        instagram_reel.pubblica_settimana(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Instagram, Reel della settimana fallito: %s", exc)
+    finally:
+        db.close()
+
+
 def _instagram_reel_job():
     from utils import instagram_reel
     db = SessionLocal()
@@ -405,6 +416,15 @@ def start_scheduler() -> None:
         _instagram_report_job,
         CronTrigger(day_of_week="mon", hour=9, minute=0),
         id="instagram_report",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Il Reel della settimana: sabato alle 12:30, l'orario che rende di piu'.
+    _scheduler.add_job(
+        _instagram_reel_settimana_job,
+        CronTrigger(day_of_week="sat", hour=12, minute=30),
+        id="instagram_reel_settimana",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

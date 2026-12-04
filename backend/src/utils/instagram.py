@@ -55,7 +55,9 @@ CHIAVE_TOKEN = "instagram_access_token"
 CHIAVE_STORIE_OGGI = "instagram_stories_day"
 
 MAX_CAROSELLO = 10          # il massimo che Instagram accetta in un carosello
-MAX_STORIE_GIORNO = 10
+# Le Storie le vede solo chi ci segue gia': tante al giorno sembrano spam
+# (erano ~11). Al massimo 3, le piu' care, compresi post e rubrica.
+MAX_STORIE_GIORNO = 3
 FINESTRA = timedelta(days=3)  # oltre, un articolo non e' piu' un "nuovo arrivo"
 
 POST = (1080, 1350)   # 4:5
@@ -272,15 +274,31 @@ def _tag(articoli: List[Article], db: Optional[Session]) -> str:
     return instagram_stats.hashtag_per(db, articoli, seme=_ora().toordinal())
 
 
+# La prima riga e' quella che si legge nel feed: una domanda, non "Nuovi
+# arrivi". Chi risponde nei commenti fa vedere il post a piu' persone.
+DOMANDE_PIU = [
+    "Quale di questi ti porteresti a casa? Scrivi il numero nei commenti 👇",
+    "Qual è il pezzo più bello di oggi secondo te? Dicci il numero 👇",
+    "Ne avevi qualcuno da piccolo? Raccontacelo nei commenti 👇",
+    "Se potessi prenderne uno solo, quale sceglieresti? 👇",
+]
+DOMANDE_UNO = [
+    "Ce l'avevi anche tu? Raccontacelo nei commenti 👇",
+    "Tu quanto l'avresti pagato? Scrivilo nei commenti 👇",
+    "Ti ricorda qualcosa? Dicci cosa nei commenti 👇",
+]
+
+
 def didascalia(articoli: List[Article], ripescato: bool = False, db: Optional[Session] = None) -> str:
-    if ripescato:
-        titolo = "✨ Dal catalogo di NerdNostalgia, ancora disponibile!"
+    domande = DOMANDE_PIU if len(articoli) > 1 else DOMANDE_UNO
+    domanda = domande[_ora().toordinal() % len(domande)]
+    righe = [domanda, ""]
+    if len(articoli) > 1:
+        righe += [f"{i + 1}. {a.title} — {_prezzo(a)}" for i, a in enumerate(articoli)]
     else:
-        titolo = "🆕 Nuovi arrivi su NerdNostalgia!" if len(articoli) > 1 else "🆕 Nuovo arrivo su NerdNostalgia!"
-    righe = [titolo, ""]
-    righe += [f"▪️ {a.title} — {_prezzo(a)}" for a in articoli]
-    righe += ["", f"🛒 {'Li' if len(articoli) > 1 else 'Lo'} trovi su nerdnostalgia.store (link in bio)",
-              f"💬 Le novità in tempo reale nel gruppo Telegram: {TELEGRAM_URL}", "", _tag(articoli, db)]
+        righe += [f"{'✨ Ancora disponibile' if ripescato else '🆕 Appena arrivato'}: {articoli[0].title} — {_prezzo(articoli[0])}"]
+    righe += ["", "💬 Commenta LISTA e ti mando in privato i link",
+              "🛒 nerdnostalgia.store (link in bio)", "", _tag(articoli, db)]
     return "\n".join(righe)[:2200]
 
 
@@ -417,8 +435,7 @@ def pubblica_carosello(db: Session, slot: Optional[str] = None) -> Optional[Dict
     from utils import instagram_stats
     instagram_stats.registra(db, media, "post", testo, n_items=len(articoli), fallback=ripescato, slot=slot,
                              article_ids=[a.id for a in articoli])
-    # Una Storia per ogni articolo del post, se non l'ha gia' avuta: fuori
-    # dal tetto giornaliero, il post ne ha al massimo MAX_CAROSELLO.
+    # Le Storie dei pezzi del post, dentro il tetto giornaliero (i piu' cari).
     _storie(db, token, [a for a in articoli if not (a.article_metadata or {}).get("instagram_story")])
     LOGGER.info("Instagram: %s %s con %d articoli", "ripescato" if ripescato else "carosello",
                 media, len(articoli))
@@ -454,7 +471,11 @@ def pubblica_storie(db: Session) -> List[str]:
 
 
 def _storie(db: Session, token: str, articoli: List[Article]) -> List[str]:
+    """Le Storie degli articoli, i piu' cari prima, senza superare
+    MAX_STORIE_GIORNO nella giornata."""
     fatte = []
+    restano = max(MAX_STORIE_GIORNO - _storie_oggi(db), 0)
+    articoli = sorted(articoli, key=lambda a: float(a.price or 0), reverse=True)[:restano]
     for a in articoli:
         try:
             media = _pubblica(token, _contenitore(token, media_type="STORIES",

@@ -65,7 +65,10 @@ def test_daily_carousel_most_expensive_first_and_only_once(db_session, admin_use
     assert len(esito["articoli"]) == instagram.MAX_CAROSELLO
     carosello = [p for m, path, p in ig if p.get("media_type") == "CAROUSEL"][0]
     assert carosello["caption"].index("Carta 11") < carosello["caption"].index("Carta 2")
-    assert "Vecchia" not in carosello["caption"] and "t.me/NerdNostalgia" in carosello["caption"]
+    assert "Vecchia" not in carosello["caption"]
+    # Apre con una domanda, rimanda al LISTA e non piu' a Telegram (fuori da Instagram)
+    assert carosello["caption"].split("\n")[0].endswith("👇")
+    assert "LISTA" in carosello["caption"] and "t.me/" not in carosello["caption"]
     assert len(carosello["children"].split(",")) == 10
     # Il giorno dopo restano le due piu' economiche: un post singolo.
     ig.clear()
@@ -126,19 +129,40 @@ def test_no_news_posts_one_older_article_going_back(db_session, admin_user, ig):
     db_session.commit()
     primo = instagram.pubblica_carosello(db_session)
     assert primo["articoli"] == [vecchio.id] and primo["ripescato"] is True
-    assert "ancora disponibile" in [p for _, _, p in ig if "caption" in p][0]["caption"]
+    assert "Ancora disponibile" in [p for _, _, p in ig if "caption" in p][0]["caption"]
     assert instagram.pubblica_carosello(db_session)["articoli"] == [antico.id]
     assert instagram.pubblica_carosello(db_session) is None          # catalogo tutto passato
 
 
-def test_every_article_of_the_post_gets_a_story_once(db_session, admin_user, ig):
+def test_stories_of_the_post_stay_within_the_daily_limit(db_session, admin_user, ig):
+    """Le Storie le vede solo chi ci segue: al massimo 3 al giorno (prima
+    erano una per pezzo, ~11), le piu' care, mai due per lo stesso pezzo."""
     from helpers.setting import SettingHelper
     SettingHelper(db=db_session).upsert("instagram_story_min_price", "100")    # nessuna per soglia
     gia = _articolo(db_session, admin_user, "Gia' con Storia", prezzo=150)
-    instagram.pubblica_storie(db_session)
-    for i in range(3):
-        _articolo(db_session, admin_user, f"Carta {i}", prezzo=2)
+    instagram.pubblica_storie(db_session)                                   # 1 Storia oggi
+    carte = [_articolo(db_session, admin_user, f"Carta {i}", prezzo=2 + i) for i in range(4)]
     ig.clear()
     instagram.pubblica_carosello(db_session)
     storie = [p["image_url"] for _, _, p in ig if p.get("media_type") == "STORIES"]
-    assert len(storie) == 3 and not any(f"/{gia.id}/" in u for u in storie)
+    # Ne restano 2 per oggi: le due carte piu' care
+    assert len(storie) == 2 and not any(f"/{gia.id}/" in u for u in storie)
+    assert all(f"/{c.id}/" in "".join(storie) for c in carte[2:])
+
+
+def test_weekly_reel_of_the_best_new_arrivals(db_session, admin_user, ig, monkeypatch):
+    """I Reel arrivano a chi non ci segue ancora: uno a settimana coi pezzi
+    migliori arrivati, che chiede nei commenti quale prendere."""
+    from utils import instagram_reel
+    monkeypatch.setattr(instagram_reel, "monta", lambda slide, seme: b"mp4")
+    monkeypatch.setattr(instagram_reel, "salva", lambda contenuto, nome, estensione="mp4": f"https://x/{nome}.{estensione}")
+    for i in range(2):
+        _articolo(db_session, admin_user, f"Carta {i}", prezzo=3 + i)
+    assert instagram_reel.pubblica_settimana(db_session) is None          # sotto i 3 pezzi niente Reel
+    _articolo(db_session, admin_user, "Charizard", prezzo=90)
+    esito = instagram_reel.pubblica_settimana(db_session)
+    assert esito and esito["articoli"] == 3
+    reel = [p for _, _, p in ig if p.get("media_type") == "REELS"][0]
+    righe = reel["caption"].split("\n")
+    assert righe[0].endswith("👇") and righe[2].startswith("1. Charizard") and "LISTA" in reel["caption"]
+    assert instagram_reel.pubblica_settimana(db_session) is None          # una volta a settimana

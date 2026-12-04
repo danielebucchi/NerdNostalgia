@@ -115,8 +115,8 @@ Contenuto = Tuple[str, List[Article], str, object]   # (rubrica, articoli, didas
 
 
 def _didascalia(righe: List[str], articoli: List[Article], db: Session) -> str:
+    # Niente Telegram: i rimandi fuori da Instagram gli fanno mostrare meno il post.
     corpo = righe + ["", INVITO, "🛒 Tutto su nerdnostalgia.store (link in bio)",
-                     f"💬 Le novità in tempo reale nel gruppo Telegram: {instagram.TELEGRAM_URL}",
                      "", instagram._tag(articoli, db)]
     return "\n".join(corpo)[:2200]
 

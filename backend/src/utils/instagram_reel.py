@@ -15,7 +15,7 @@ import logging
 import math
 import subprocess
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -66,13 +66,19 @@ def _intro(anno: int, mese: int, quanti: int, articoli: Optional[List[Article]] 
                                         instagram.STORIA, "GRAZIE A VOI", articoli=articoli)
 
 
-def _pezzo(article: Article, n: int, totale: int) -> Image.Image:
+def _pezzo(article: Article, n: int, totale: int, venduto: bool = True) -> Image.Image:
     from utils import social_grafica as g
     w, h = instagram.STORIA
     tela = g.sfondo((w, h), seme=article.id or n)
     g.logo(tela, 60, 70, 150)
     g.etichetta(tela, f"{n}/{totale}", w - 60, 110, g.BIANCO, g.INK, 40, "destra")
     g.carta(tela, instagram._foto(article), (90, 260, w - 90, 1420))
+    if not venduto:
+        # Il pezzo e' in vendita: il prezzo al posto del timbro.
+        g.testo_centrato(tela, article.title or "", 1490, "titolo", 58, g.INK, 3)
+        g.pillola(tela, instagram._prezzo(article), w // 2, h - 260, 70)
+        g.etichetta(tela, "nerdnostalgia.store", w // 2, h - 120, g.BIANCO, g.INK, 40, "centro")
+        return tela.convert("RGB")
     # Il timbro VENDUTO, inclinato sopra la foto.
     timbro = Image.new("RGBA", (780, 220), (0, 0, 0, 0))
     td = ImageDraw.Draw(timbro)
@@ -147,9 +153,91 @@ def didascalia(articoli: List[Article], mese: int) -> str:
     righe = [f"📦 Venduti a {MESI[mese - 1]}: {quanti} pezz{'o' if quanti == 1 else 'i'} hanno trovato una nuova casa!",
              "", "Grazie a tutti quelli che hanno comprato da noi 💜",
              "", "🛒 Ogni giorno nuovi arrivi su nerdnostalgia.store (link in bio)",
-             f"💬 Le novità in tempo reale nel gruppo Telegram: {instagram.TELEGRAM_URL}",
              "", instagram._hashtag(articoli[:MAX_PEZZI])]
     return "\n".join(righe)[:2200]
+
+
+# ---------------------------------------------------------------------------
+# Il Reel della settimana: i pezzi migliori arrivati
+# ---------------------------------------------------------------------------
+#
+# I Reel sono l'unica cosa che Instagram mostra a chi non ci segue ancora
+# (negli ultimi dati: ~39 persone a Reel contro ~10 a post): uno a
+# settimana, il sabato, con i pezzi piu' belli arrivati nei 7 giorni e una
+# domanda a cui rispondere nei commenti.
+
+CHIAVE_SETTIMANA = "instagram_reel_week"
+MAX_SETTIMANA = 10
+
+
+def arrivati_settimana(db: Session, oggi: Optional[datetime] = None) -> List[Article]:
+    oggi = oggi or datetime.now()
+    da = oggi - timedelta(days=7)
+    articoli = (db.query(Article)
+                .filter(Article.status == ArticleStatus.PUBLISHED, Article.created_at >= da)
+                .all())
+    articoli = [a for a in articoli if a.images]
+    articoli.sort(key=lambda a: float(a.price or 0), reverse=True)
+    return articoli[:MAX_SETTIMANA]
+
+
+def _outro_domanda() -> Image.Image:
+    from utils import social_grafica as g
+    w, h = instagram.STORIA
+    tela = g.sfondo((w, h), seme=11, colori=(g.LILLA, g.ROSA, g.MENTA))
+    g.logo(tela, (w - 320) // 2, 360, 320)
+    y = g.testo_centrato(tela, "Quale ti porti a casa?", 740, "titolo", 110, g.INK, 2)
+    y = g.testo_centrato(tela, "Scrivi il numero nei commenti", y + 30, "testo", 56, g.INK_SOFT, 2, peso="SemiBold")
+    g.pillola(tela, "nerdnostalgia.store", w // 2, y + 60, 70)
+    g.etichetta(tela, "link in bio", w // 2, h - 200, g.BIANCO, g.INK, 44, "centro")
+    return tela.convert("RGB")
+
+
+def video_settimana(articoli: List[Article]) -> bytes:
+    from utils import instagram_rubriche
+    intro = instagram_rubriche.copertina("I top della settimana",
+                                         f"{len(articoli)} pezz{'o' if len(articoli) == 1 else 'i'} appena arrivat{'o' if len(articoli) == 1 else 'i'}",
+                                         instagram.STORIA, "NUOVI ARRIVI", articoli=articoli)
+    slide = [(intro, INTRO)]
+    slide += [(_pezzo(a, i + 1, len(articoli), venduto=False), PER_PEZZO + 0.4) for i, a in enumerate(articoli)]
+    slide.append((_outro_domanda(), OUTRO))
+    return monta(slide, seme=datetime.now().toordinal())
+
+
+def didascalia_settimana(articoli: List[Article]) -> str:
+    righe = ["Quale di questi ti porteresti a casa? Scrivi il numero nei commenti 👇", ""]
+    righe += [f"{i + 1}. {a.title} — {instagram._prezzo(a)}" for i, a in enumerate(articoli)]
+    righe += ["", "💬 Commenta LISTA e ti mando in privato i link di tutti i pezzi",
+              "🛒 nerdnostalgia.store (link in bio)", "", instagram._hashtag(articoli)]
+    return "\n".join(righe)[:2200]
+
+
+def pubblica_settimana(db: Session, forza: bool = False) -> Optional[Dict[str, object]]:
+    """Il Reel della settimana: una volta per settimana (ISO), solo se sono
+    arrivati almeno 3 pezzi con foto."""
+    if not instagram.acceso(db):
+        return None
+    anno, settimana, _ = datetime.now().isocalendar()
+    chiave = f"{anno}-W{settimana:02d}"
+    impostazioni = instagram._impostazioni(db)
+    if not forza and impostazioni.get_value(CHIAVE_SETTIMANA, default="") == chiave:
+        return None
+    articoli = arrivati_settimana(db)
+    if len(articoli) < 3:
+        return None
+    url = salva(video_settimana(articoli), f"reel-settimana-{chiave}")
+    token = instagram._token(db)
+    testo = didascalia_settimana(articoli)
+    contenitore = instagram._contenitore(token, media_type="REELS", video_url=url,
+                                         caption=testo, share_to_feed="true")
+    instagram._attendi(token, contenitore, tentativi=60, pausa=5.0)
+    media = instagram._pubblica(token, contenitore)
+    impostazioni.upsert(CHIAVE_SETTIMANA, chiave)
+    from utils import instagram_stats
+    instagram_stats.registra(db, media, "reel", testo, n_items=len(articoli),
+                             article_ids=[a.id for a in articoli])
+    LOGGER.info("Instagram: Reel della settimana %s (%d pezzi)", media, len(articoli))
+    return {"media": media, "settimana": chiave, "articoli": len(articoli)}
 
 
 def _salva(contenuto: bytes, anno: int, mese: int) -> str:
