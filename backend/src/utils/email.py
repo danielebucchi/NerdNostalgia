@@ -435,6 +435,31 @@ Email:     {_h(order.buyer_email)}</pre>
     )
 
 
+def _instagram(order) -> str:
+    """Il profilo Instagram dalle impostazioni (vuoto = niente invito).
+    Solo nelle email che non sono di servizio (es. la richiesta di
+    recensione): conferma e spedizione restano senza inviti commerciali."""
+    try:
+        from sqlalchemy.orm import object_session
+        from helpers.setting import SettingHelper
+        db = object_session(order)
+        return (SettingHelper(db=db).get_value("instagram_url", default="") or "").strip() if db else ""
+    except Exception:  # noqa: BLE001 — l'invito non deve mai fermare l'email
+        return ""
+
+
+def _invito_instagram_html(url: str) -> str:
+    if not url:
+        return ""
+    return (f'<p style="background:#fde7f0; border-radius:8px; padding:10px 14px;">📸 Se Le fa piacere, '
+            f'può seguirci su <a href="{_h(url)}">Instagram</a>, dove pubblichiamo ogni giorno i nuovi arrivi.</p>')
+
+
+def _invito_instagram_testo(url: str) -> str:
+    return (f"\nSe Le fa piacere, può seguirci su Instagram, dove pubblichiamo ogni giorno i nuovi arrivi:\n{url}\n"
+            if url else "")
+
+
 def send_order_confirmation(order) -> bool:
     from utils.azienda import firma
     """Conferma d'ordine al COMPRATORE, mandata quando il pagamento risulta
@@ -791,6 +816,7 @@ def send_review_invite(order) -> bool:
     saluto = _saluto(order.buyer_name)
     site = _site_url()
     link = f"{site}/recensione?order={order.id}&t={order.public_token or ''}"
+    instagram = _instagram(order)
 
     text_body = f"""{saluto}
 
@@ -805,7 +831,7 @@ acquistare da un piccolo negozio.
 
 La recensione è del tutto facoltativa e non Le invieremo ulteriori
 solleciti in merito.
-
+{_invito_instagram_testo(instagram)}
 Cordiali saluti
 Nerd Nostalgia
 {site}
@@ -828,6 +854,7 @@ Nerd Nostalgia
     La recensione è del tutto facoltativa e non Le invieremo ulteriori
     solleciti in merito.
   </p>
+  {_invito_instagram_html(instagram)}
   <p style="color:#888; font-size:0.9em;">
     Nerd Nostalgia · <a href="{site}">{site}</a>
   </p>

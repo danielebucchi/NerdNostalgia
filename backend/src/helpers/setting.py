@@ -138,6 +138,14 @@ SETTINGS_SPEC: Dict[str, dict] = {
                 "checkout (accanto a PayPal). Richiede STRIPE_SECRET_KEY lato "
                 "server. Vuoto/false = nascosto.",
     },
+    "instagram_url": {
+        "default": "",
+        "public": True,
+        "label": "Profilo Instagram (pubblico)",
+        "help": "Link al profilo Instagram (es. https://www.instagram.com/tuonome). "
+                "Se valorizzato compare 'Seguici su Instagram' nel footer del sito e "
+                "nelle email di conferma e di spedizione degli ordini. Vuoto = nascosto.",
+    },
     "cardtrader_shop_url": {
         "default": "",
         "public": True,

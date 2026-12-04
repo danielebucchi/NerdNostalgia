@@ -102,6 +102,7 @@ export function Header() {
 export async function Footer() {
   const settings = await getPublicSettings();
   const cardtraderShopUrl = (settings.cardtrader_shop_url || "").trim();
+  const instagramUrl = (settings.instagram_url || "").trim();
   return (
     <footer className="mt-16 sm:mt-20 border-t border-ink/15 bg-white/40 backdrop-blur">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10 grid gap-6 sm:gap-8 sm:grid-cols-3">
@@ -152,6 +153,17 @@ export async function Footer() {
           >
             ⚽ Gioca gratis a PokéCalcio ↗
           </a>
+          {/* Il profilo Instagram: chi compra sul sito e' il follower piu' facile. */}
+          {instagramUrl && (
+            <a
+              href={instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-lilac-ink font-semibold mt-2 block hover:underline"
+            >
+              📸 Seguici su Instagram ↗
+            </a>
+          )}
           {/* Il gruppo Telegram: nuovi arrivi annunciati dal bot, scambi e domande. */}
           <a
             href="https://t.me/NerdNostalgia"

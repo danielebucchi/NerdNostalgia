@@ -68,3 +68,16 @@ def test_the_confirmation_never_invites_to_register(inviata, user_id):
     corpo = _corpi(inviata)
     assert "/registrati" not in corpo
     assert "Crea il profilo" not in corpo
+
+
+def test_instagram_invite_only_where_it_is_not_a_service_email(inviata, monkeypatch):
+    """Il profilo Instagram nella richiesta di recensione, mai nella
+    conferma d'ordine (comunicazione di servizio)."""
+    monkeypatch.setattr(E, "_instagram", lambda order: "https://www.instagram.com/nerdnostalgia")
+    ordine = _ordine(user_id=None)
+    ordine.public_token = "tok"
+    E.send_order_confirmation(ordine)
+    assert "instagram.com" not in _corpi(inviata)
+    inviata.clear()
+    E.send_review_invite(ordine)
+    assert "instagram.com/nerdnostalgia" in _corpi(inviata)
