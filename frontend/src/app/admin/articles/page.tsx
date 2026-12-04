@@ -10,6 +10,7 @@ import { BulkPublishPanel } from "@/components/admin/BulkPublishPanel";
 import { Sortable } from "@/components/admin/Sortable";
 import { SwipeRow } from "@/components/admin/SwipeRow";
 import { useUndo } from "@/components/admin/useUndo";
+import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { adminApi } from "@/lib/admin-api";
 import { formatPrice } from "@/lib/api";
 import { CT_CONDITIONS } from "@/lib/cardtrader-options";
@@ -485,7 +486,7 @@ function ArticlesListContent() {
       )}
 
       {seleziona ? (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {visible.map((a) => (
             <ArticleRow key={a.id} article={a} scelto={scelti.has(a.id)} onScelto={(v) => scegli(a.id, v)} />
           ))}
@@ -505,7 +506,7 @@ function ArticlesListContent() {
             }
           }}
           strategy="vertical"
-          className="space-y-3"
+          className="space-y-2"
           renderItem={(a, _idx, { listeners, attributes, isDragging }) => (
             <SwipeRow
               rightAction={
@@ -520,7 +521,7 @@ function ArticlesListContent() {
           )}
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {visible.map((a) => (
             <SwipeRow
               key={a.id}
@@ -574,6 +575,55 @@ interface DragProps {
   attributes?: React.HTMLAttributes<HTMLButtonElement>;
 }
 
+// Il gioco davanti al titolo delle carte ("Pokémon · ..."): nella lista
+// lo dice gia' la riga, e accorciare il titolo lascia vedere il nome.
+const GIOCO_DAVANTI = /^(Pokémon|Pokemon|Magic|Yu-Gi-Oh!|One Piece)\s*·\s*/i;
+
+/** Sotto il titolo: per le carte condizione, lingua e varianti; per gli
+ *  altri articoli categoria e condizione. */
+function sottotitolo(a: Article): string {
+  const parti = [`#${a.id}`];
+  const carta = a.card_condition || a.card_language || a.card_reverse || a.card_first_edition;
+  if (carta) {
+    if (a.card_condition) parti.push(SIGLE_CONDIZIONE[a.card_condition] ?? a.card_condition);
+    if (a.card_language) parti.push(a.card_language.toUpperCase());
+    if (a.card_reverse) parti.push("Reverse");
+    if (a.card_first_edition) parti.push("1ª ed.");
+  } else {
+    parti.push(a.category?.name ?? "—", a.condition);
+  }
+  if (a.sku) parti.push(a.sku);
+  return parti.join(" · ");
+}
+
+/** Dove e' in vendita fuori dal sito, in piccolo: loghi e sigle. */
+function Canali({ a }: { a: Article }) {
+  const sigla = (testo: string, titolo: string) => (
+    <span className="inline-flex items-center justify-center h-4 px-1 rounded bg-ink/80 text-white text-[9px] font-bold leading-none"
+      title={titolo}>{testo}</span>
+  );
+  if (!(a.vinted_url || a.ebay_status === "LISTED" || a.cardtrader_product_id || a.cardmarket_listed)) return null;
+  return (
+    <span className="inline-flex items-center gap-1 flex-shrink-0">
+      {a.vinted_url && (
+        // Dentro il link alla scheda: apre l'annuncio senza aprire la scheda.
+        <button type="button" className="inline-flex rounded hover:ring-2 hover:ring-sky-400"
+          title="Vai all'annuncio su Vinted"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.open(a.vinted_url!, "_blank", "noopener,noreferrer");
+          }}>
+          <MarketplaceLogo marketplace="vinted" height={14} />
+        </button>
+      )}
+      {a.ebay_status === "LISTED" && <span title="In vendita su eBay" className="inline-flex"><MarketplaceLogo marketplace="ebay" height={14} /></span>}
+      {a.cardtrader_product_id && sigla("CT", "In vendita su CardTrader")}
+      {a.cardmarket_listed && sigla("CM", "In vendita su Cardmarket")}
+    </span>
+  );
+}
+
 function ArticleRow({
   article: a,
   isDragging,
@@ -591,7 +641,7 @@ function ArticleRow({
   const spento = a.status === "SOLD" || a.status === "ARCHIVED";
   const contenuto = (
     <>
-      <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ring-1 ring-ink/8 overflow-hidden bg-white/60 flex-shrink-0 ${
+      <div className={`w-12 h-12 sm:w-11 sm:h-11 rounded-xl ring-1 ring-ink/8 overflow-hidden bg-white/60 flex-shrink-0 ${
         spento ? "opacity-40 grayscale" : ""}`}>
         {a.images?.[0] && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -599,40 +649,16 @@ function ArticleRow({
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="display text-base text-ink truncate">{a.title}</p>
-        <p className="text-xs text-ink-soft truncate">
-          #{a.id} · {a.category?.name ?? "—"} · {a.condition}
-          {a.sku ? ` · ${a.sku}` : ""}
+        <p className="display text-sm sm:text-base text-ink truncate leading-tight" title={a.title}>
+          {a.title.replace(GIOCO_DAVANTI, "")}
         </p>
+        <p className="text-[11px] text-ink-soft truncate">{sottotitolo(a)}</p>
       </div>
-      {(a.ebay_status === "LISTED" || a.cardtrader_product_id || a.vinted_url || a.cardmarket_listed) && (
-        <span className="hidden sm:inline-flex gap-1 text-[10px] font-semibold">
-          {a.vinted_url && (
-            // Dentro il link alla scheda: un bottone che apre l'annuncio senza aprire la scheda.
-            <button
-              type="button"
-              className="chip chip-sky hover:ring-2 hover:ring-sky-400"
-              title="Vai all'annuncio su Vinted"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                window.open(a.vinted_url!, "_blank", "noopener,noreferrer");
-              }}
-            >
-              Vinted ↗
-            </button>
-          )}
-          {a.ebay_status === "LISTED" && <span className="chip chip-sky" title="In vendita su eBay">eBay</span>}
-          {a.cardtrader_product_id && <span className="chip chip-sky" title="In vendita su CardTrader">CT</span>}
-          {a.cardmarket_listed && <span className="chip chip-sky" title="In vendita su Cardmarket">CM</span>}
-        </span>
-      )}
+      <Canali a={a} />
       {a.reserved && (
-        <span
-          className="chip chip-lilac hidden sm:inline-flex whitespace-nowrap"
-          title="Ordine in attesa su questo pezzo: non è in vendita sul sito finché non confermi o annulli l'ordine"
-        >
-          ⏳ RISERVATO
+        <span className="flex-shrink-0 text-sm" role="img" aria-label="Riservato"
+          title="Riservato: ordine in attesa su questo pezzo, non è in vendita sul sito finché non confermi o annulli l'ordine">
+          ⏳
         </span>
       )}
       <span
@@ -642,13 +668,13 @@ function ArticleRow({
         aria-label={STATO[a.status]?.nome ?? a.status}
         role="img"
       />
-      <span className={`display text-lg w-16 sm:w-20 text-right flex-shrink-0 ${
+      <span className={`display text-base w-14 sm:w-16 text-right flex-shrink-0 ${
         spento ? "text-ink-soft line-through" : "text-pink-ink"}`}>{formatPrice(a)}</span>
     </>
   );
   if (onScelto) {
     return (
-      <label className={"card p-3 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer " +
+      <label className={"card px-3 py-2 flex items-center gap-3 cursor-pointer " +
         (scelto ? "ring-2 ring-lilac-deep/50" : "")}>
         <input type="checkbox" className="h-5 w-5 accent-lilac-deep flex-shrink-0" checked={!!scelto}
           onChange={(e) => onScelto(e.target.checked)} aria-label={`Seleziona ${a.title}`} />
@@ -659,7 +685,7 @@ function ArticleRow({
   return (
     <div
       className={
-        "card p-3 sm:p-4 flex items-center gap-3 sm:gap-4 transition-all " +
+        "card px-3 py-2 flex items-center gap-2 sm:gap-3 transition-all " +
         (isDragging ? "ring-2 ring-lilac-deep/40 " : "")
       }
     >
@@ -677,7 +703,7 @@ function ArticleRow({
       )}
       <Link
         href={`/admin/articles/${a.id}`}
-        className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0"
+        className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0"
       >
         {contenuto}
       </Link>
