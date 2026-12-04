@@ -323,10 +323,12 @@ def _numero(fixed_properties: Optional[dict]) -> Optional[str]:
     return numero.lstrip("0") or numero or None
 
 
-def carte_iconiche(expansion_id: Optional[int], info_en: dict, quante: int = ICONICHE) -> List[Tuple[str, str, str]]:
+def carte_iconiche(expansion_id: Optional[int], info_en: dict, quante: int = ICONICHE,
+                   con_prezzo: bool = False) -> List[tuple]:
     """Le carte piu' ricercate del set, anche se non le abbiamo: le piu' care
     su CardTrader, con l'immagine ufficiale di TCGdex.
-    [(numero nel set, nome inglese, url immagine)]."""
+    [(numero nel set, nome inglese, url immagine)], piu' il minimo CardTrader
+    in centesimi con `con_prezzo`."""
     from utils import cardtrader_client as ct
     if not expansion_id or not ct.is_configured():
         return []
@@ -339,15 +341,16 @@ def carte_iconiche(expansion_id: Optional[int], info_en: dict, quante: int = ICO
     per_numero = {(c.get("localId") or "").lstrip("0") or c.get("localId"): c
                   for c in info_en.get("cards") or []}
     scelte, visti = [], set()
-    for bp_id, _ in sorted(prezzi.items(), key=lambda kv: kv[1], reverse=True):
+    for bp_id, centesimi in sorted(prezzi.items(), key=lambda kv: kv[1], reverse=True):
         bp = blueprint.get(bp_id)
         numero = _numero(bp.get("fixed_properties")) if bp else None
         carta = per_numero.get(numero) if numero else None
         if not carta or not carta.get("image") or numero in visti:
             continue
         visti.add(numero)
-        scelte.append((carta.get("localId") or numero, carta.get("name") or bp.get("name") or "",
-                       f"{carta['image']}/high.png"))
+        voce = (carta.get("localId") or numero, carta.get("name") or bp.get("name") or "",
+                f"{carta['image']}/high.png")
+        scelte.append(voce + (centesimi,) if con_prezzo else voce)
         if len(scelte) == quante:
             break
     return scelte
@@ -384,14 +387,14 @@ def slide_carta(foto: Optional[Image.Image], nome: str, sotto: str, seme: int) -
     return tela.convert("RGB")
 
 
-def _anni_fa_carte(db: Session) -> Optional[Contenuto]:
+def _anni_fa_carte(db: Session, rubrica: str = "annifa", prezzi: bool = False) -> Optional[Contenuto]:
     """Un set Pokémon di cui abbiamo
     almeno una carta, con data di uscita, numero di carte e serie da TCGdex,
     le carte piu' ricercate del set (anche se non le abbiamo: immagini
     ufficiali TCGdex, scelte per valore su CardTrader) e un paio delle
     nostre. Niente prezzi, niente LISTA, niente Storie."""
     from utils import card_names_it
-    usati = _usati_di_recente(db, "annifa")
+    usati = _usati_di_recente(db, rubrica)
     per_set: Dict[str, Tuple[List[Article], Optional[int]]] = {}
     for a in _con_foto(_in_vendita(db).all()):
         carta = _carta(a)
@@ -419,30 +422,41 @@ def _anni_fa_carte(db: Session) -> Optional[Contenuto]:
     nome_it = info_it.get("name") or nome
     nomi_it = {(c.get("localId") or ""): c.get("name") for c in info_it.get("cards") or []}
     quanti_anni = _ora().year - anno
-    titolo = f"{quanti_anni} anni fa usciva {nome_it}" if quanti_anni > 0 else f"{nome_it}, uscito quest'anno"
+    if rubrica == "set":
+        titolo, etichetta_cover = f"Il set della settimana: {nome_it}", "SET DELLA SETTIMANA"
+        domanda = "Qual è la tua carta preferita di questo set?"
+    else:
+        titolo = f"{quanti_anni} anni fa usciva {nome_it}" if quanti_anni > 0 else f"{nome_it}, uscito quest'anno"
+        etichetta_cover, domanda = "NOSTALGIA", "Quante ne avevi? Qual era la tua preferita?"
 
     from utils import social_grafica as g
     foto_iconiche = []
-    for numero, nome_en, url in carte_iconiche(espansione, info_en):
+    for numero, nome_en, url, centesimi in carte_iconiche(espansione, info_en, con_prezzo=True):
         foto = _scarica(url)
         if foto is not None:
-            foto_iconiche.append((nomi_it.get(numero) or nome_en, foto))
+            foto_iconiche.append((nomi_it.get(numero) or nome_en, foto, centesimi))
     nostre = articoli[:max(1, MAX_SLIDE - 3 - len(foto_iconiche))]
     giorno = f"{_ora():%Y%m%d}"
     if foto_iconiche:
         # In copertina le carte famose, non le nostre.
-        cover = copertina(titolo, f"il set del {anno}", emoji_testo="NOSTALGIA").convert("RGBA")
-        g.mosaico(cover, [f for _, f in foto_iconiche[:4]], (90, 600, instagram.POST[0] - 90, instagram.POST[1] - 150))
+        cover = copertina(titolo, f"il set del {anno}", emoji_testo=etichetta_cover).convert("RGBA")
+        g.mosaico(cover, [f for _, f, _ in foto_iconiche[:4]], (90, 600, instagram.POST[0] - 90, instagram.POST[1] - 150))
         cover = cover.convert("RGB")
     else:
-        cover = copertina(titolo, f"il set del {anno}", emoji_testo="NOSTALGIA", articoli=nostre)
-    immagini = [instagram_reel.salva(_jpeg(cover), f"annifa-{giorno}", "jpg"),
-                instagram_reel.salva(_jpeg(scheda_set(info_it, info_en, anno)), f"annifa-{giorno}-scheda", "jpg")]
-    for i, (n, f) in enumerate(foto_iconiche):
-        immagini.append(instagram_reel.salva(_jpeg(slide_carta(f, n, "una delle più ricercate del set", anno + i)),
-                                             f"annifa-{giorno}-carta{i}", "jpg"))
+        cover = copertina(titolo, f"il set del {anno}", emoji_testo=etichetta_cover, articoli=nostre)
+    def valore(centesimi):
+        # Il set della settimana dice quanto valgono oggi (minimo CardTrader).
+        if prezzi and centesimi:
+            return f"oggi da {centesimi / 100:.2f} €".replace(".", ",")
+        return "una delle più ricercate del set"
+
+    immagini = [instagram_reel.salva(_jpeg(cover), f"{rubrica}-{giorno}", "jpg"),
+                instagram_reel.salva(_jpeg(scheda_set(info_it, info_en, anno)), f"{rubrica}-{giorno}-scheda", "jpg")]
+    for i, (n, f, c) in enumerate(foto_iconiche):
+        immagini.append(instagram_reel.salva(_jpeg(slide_carta(f, n, valore(c), anno + i)),
+                                             f"{rubrica}-{giorno}-carta{i}", "jpg"))
     immagini += [instagram.url_immagine(a, "post", prezzo=False) for a in nostre]
-    immagini.append(instagram_reel.salva(_jpeg(finale_racconto(anno)), f"annifa-{giorno}-fine", "jpg"))
+    immagini.append(instagram_reel.salva(_jpeg(finale_racconto(anno, domanda)), f"{rubrica}-{giorno}-fine", "jpg"))
 
     righe = [f"⏳ {titolo}!", ""]
     if info_en.get("releaseDate"):
@@ -454,11 +468,22 @@ def _anni_fa_carte(db: Session) -> Optional[Contenuto]:
     if serie:
         righe.append(f"📚 Serie: {serie}")
     if foto_iconiche:
-        righe += ["", "Le più ricercate: " + ", ".join(n for n, _ in foto_iconiche) + "."]
-    righe += ["Nelle ultime foto, alcune carte di questo set passate dalle nostre mani.",
-              "", "E tu? Quante ne avevi, qual era la tua preferita? Raccontacelo nei commenti 👇",
+        if prezzi:
+            righe += ["", "Le più ricercate e quanto valgono oggi (minimo su CardTrader):"]
+            righe += [f"▪️ {n}" + (f" — da {c / 100:.2f} €".replace(".", ",") if c else "") for n, _, c in foto_iconiche]
+        else:
+            righe += ["", "Le più ricercate: " + ", ".join(n for n, _, _ in foto_iconiche) + "."]
+    righe += ["Nelle ultime immagini, alcune carte di questo set passate dalle nostre mani.",
+              "", f"E tu? {domanda} Raccontacelo nei commenti 👇",
               "", instagram._tag(nostre, db)]
-    return "annifa", nostre, "\n".join(righe)[:2200], ("carosello", immagini)
+    righe[0] = f"🃏 {titolo}!" if rubrica == "set" else righe[0]
+    return rubrica, nostre, "\n".join(righe)[:2200], ("carosello", immagini)
+
+
+def set_della_settimana(db: Session) -> Optional[Contenuto]:
+    """Il lunedi': un set Pokémon raccontato (uscita, carte, serie), le sue
+    carte piu' ricercate e quanto valgono oggi. Informa, non vende."""
+    return _anni_fa_carte(db, rubrica="set", prezzi=True)
 
 
 # ---------------------------------------------------------------------------
@@ -573,7 +598,9 @@ def _anni_fa_giocattoli(db: Session) -> Optional[Contenuto]:
     return None
 
 
-TEMI_SABATO = [_anni_fa_carte, _anni_fa_videogiochi, _anni_fa_console, _anni_fa_giocattoli]
+# Le carte hanno il loro set del lunedi': il sabato videogiochi, console e
+# giocattoli (le carte solo se gli altri temi non trovano niente).
+TEMI_SABATO = [_anni_fa_videogiochi, _anni_fa_console, _anni_fa_giocattoli, _anni_fa_carte]
 
 
 def anni_fa(db: Session) -> Optional[Contenuto]:
@@ -609,12 +636,19 @@ def rara_della_settimana(db: Session) -> Optional[Contenuto]:
     return "rara", [a], _didascalia(righe, [a], db), ("foto", instagram.url_immagine(a, "post"))
 
 
-# Lunedi' = 0.
+def guida(db: Session) -> Optional[Contenuto]:
+    from utils import instagram_guida
+    return instagram_guida.guida_del_collezionista(db)
+
+
+# Lunedi' = 0. Per far crescere i follower: 5 giorni su 7 informano o fanno
+# giocare, la vetrina e' il giovedi' e la domenica. "sotto i 5 euro" e
+# "idee regalo" restano pronte ma fuori dal calendario.
 CALENDARIO: List[Tuple[str, Callable[[Session], Optional[Contenuto]]]] = [
-    ("nuovi", nuovi_della_settimana),
+    ("set", set_della_settimana),
     ("quiz", indovina_il_prezzo),
-    ("sotto5", sotto_i_5),
-    ("regalo", idee_regalo),
+    ("guida", guida),
+    ("nuovi", nuovi_della_settimana),
     ("salite", carte_salite),
     ("annifa", anni_fa),
     ("rara", rara_della_settimana),
@@ -663,9 +697,12 @@ def pubblica(db: Session, giorno: Optional[int] = None) -> Optional[Dict[str, ob
     media = instagram._pubblica(token, contenitore)
     instagram_stats.registra(db, media, "reel" if tipo == "reel" else "post", testo, n_items=len(articoli),
                              slot=slot_rubrica(db), rubrica=nome, article_ids=[a.id for a in articoli])
+    if nome == "guida":
+        from utils import instagram_guida
+        instagram_guida.segna_pubblicata(db)
     # Come per il post del giorno, una Storia per ogni pezzo che non l'ha
     # ancora avuta. Non per il quiz: la Storia mostrerebbe il prezzo.
-    if nome not in ("quiz", "annifa"):
+    if nome not in ("quiz", "annifa", "set", "guida"):
         instagram._storie(db, token, [a for a in articoli
                                       if not (a.article_metadata or {}).get("instagram_story")])
     LOGGER.info("Instagram: rubrica %s pubblicata (%s)", nome, media)
@@ -687,12 +724,15 @@ def _immagine(db: Session, url: str) -> Optional[Image.Image]:
 
 
 def slot_rubrica(db: Session) -> str:
-    """La fascia della rubrica: la migliore fra quelle diverse da quella del
-    post del giorno (senza dati, 12:30 o 21:00)."""
+    """La fascia della rubrica: la migliore (senza dati, 12:30). Col post del
+    giorno acceso, la migliore fra quelle diverse dalla sua."""
     from statistics import mean
-    del_giorno = instagram_stats.slot_di_oggi(db)
     per_slot = instagram_stats.copertura_per_slot(db)
-    altre = [s for s in instagram_stats.SLOT if s != del_giorno]
+    if instagram.POST_DEL_GIORNO:
+        del_giorno = instagram_stats.slot_di_oggi(db)
+        altre = [s for s in instagram_stats.SLOT if s != del_giorno]
+    else:
+        altre = list(instagram_stats.SLOT)
     con_dati = [s for s in altre if per_slot[s]]
     if con_dati:
         return max(con_dati, key=lambda s: mean(per_slot[s]))

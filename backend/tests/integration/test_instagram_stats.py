@@ -68,6 +68,7 @@ def test_daily_post_only_in_the_chosen_slot_and_once(db_session, admin_user, ig,
                 status=ArticleStatus.PUBLISHED, quantity=1, images=["/static/x.webp"], published_at=datetime.now(timezone.utc).replace(tzinfo=None))
     db_session.add(a)
     db_session.commit()
+    monkeypatch.setattr(instagram, "POST_DEL_GIORNO", True)       # spento in produzione, qui si prova
     monkeypatch.setattr(instagram_stats, "slot_di_oggi", lambda db: "21:00")
     monkeypatch.setattr(instagram, "_storie", lambda db, token, articoli: [])
     assert instagram.post_del_giorno(db_session, "18:30") is None

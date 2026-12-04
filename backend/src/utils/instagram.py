@@ -447,13 +447,17 @@ def pubblica_carosello(db: Session, slot: Optional[str] = None) -> Optional[Dict
 
 
 CHIAVE_POST_OGGI = "instagram_post_day"
+# Il post quotidiano dei nuovi arrivi e' spento: per far crescere i follower
+# il feed e' fatto soprattutto di contenuti che informano (le rubriche); la
+# vetrina e' il giovedi' (nuovi arrivi) e la domenica (la rara), piu' le Storie.
+POST_DEL_GIORNO = False
 
 
 def post_del_giorno(db: Session, slot: str) -> Optional[Dict[str, object]]:
     """Il job di ogni fascia oraria: pubblica solo se e' la fascia scelta per
     oggi dalle statistiche (instagram_stats.slot_di_oggi) e se oggi il post
     non e' ancora uscito."""
-    if not acceso(db):
+    if not acceso(db) or not POST_DEL_GIORNO:
         return None
     from utils import instagram_stats
     oggi = instagram_stats.datetime.now(instagram_stats.ROMA).date().isoformat()

@@ -49,13 +49,14 @@ def _art(db, admin_user, titolo, prezzo, giorni_fa=30, carta=None):
 def test_no_material_no_rubric_that_day(db_session, admin_user, ig):
     for i in range(4):
         _art(db_session, admin_user, f"Economica {i}", 2 + i)
-    assert rub.prepara(db_session, giorno=0) is None              # lunedi': nessun nuovo arrivo
-    assert rub.pubblica(db_session, giorno=0) is None and ig == []
-    nome, articoli, testo, (tipo, media) = rub.prepara(db_session, giorno=2)
+    assert rub.prepara(db_session, giorno=3) is None              # giovedi': nessun nuovo arrivo
+    assert rub.pubblica(db_session, giorno=3) is None and ig == []
+    nome, articoli, testo, (tipo, media) = rub.sotto_i_5(db_session)   # fuori calendario, ma pronta
     assert nome == "sotto5" and tipo == "carosello" and len(media) == len(articoli) + 2   # copertina e finale
     assert "Commenta LISTA" in testo
-    # Pubblicata pero' esce come Reel: le stesse immagini montate in video
-    rub.pubblica(db_session, giorno=2)
+    # La rara della domenica nasce foto, ma esce come Reel
+    assert rub.prepara(db_session, giorno=6)[3][0] == "foto"
+    rub.pubblica(db_session, giorno=6)
     assert not [p for _, _, p in ig if p.get("media_type") == "CAROUSEL"]
     assert [p for _, _, p in ig if p.get("media_type") == "REELS"]
 
@@ -63,7 +64,7 @@ def test_no_material_no_rubric_that_day(db_session, admin_user, ig):
 def test_new_arrivals_reel_and_price_quiz(db_session, admin_user, ig):
     for i in range(3):
         _art(db_session, admin_user, f"Nuovo {i}", 10 + i, giorni_fa=2)
-    assert rub.prepara(db_session, giorno=0)[0] == "nuovi"
+    assert rub.prepara(db_session, giorno=3)[0] == "nuovi"       # giovedi': la vetrina
     _art(db_session, admin_user, "Charizard", 40, carta={"cardtrader_price": 52.5})
     nome, articoli, testo, (tipo, media) = rub.prepara(db_session, giorno=1)
     assert nome == "quiz" and tipo == "reel" and articoli[0].title == "Charizard"
@@ -186,3 +187,20 @@ def test_saturday_also_videogames_with_wikipedia(db_session, admin_user, ig, mon
     assert nome == "annifa" and "anni fa usciva Final Fantasy IX" in testo and "7 luglio 2000" in testo
     assert "Testo: Wikipedia, CC BY-SA 4.0" in testo and "€" not in testo and "Ci hai giocato?" in testo
     assert any("prezzo=0" in u for u in media)
+
+
+def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_user, ig, monkeypatch):
+    """La guida informa: nessun prezzo, nessuna Storia, una puntata nuova a settimana."""
+    from utils import instagram_guida
+    montate = []
+    monkeypatch.setattr(instagram_reel, "monta", lambda slide, seme: montate.append(slide) or b"mp4")
+    prima = rub.pubblica(db_session, giorno=2)
+    assert prima["rubrica"] == "guida" and prima["articoli"] == []
+    reel = [p for _, _, p in ig if p.get("media_type") == "REELS"][0]
+    assert reel["caption"].split("\n")[0].endswith("👇") and "€" not in reel["caption"]
+    assert not [p for _, _, p in ig if p.get("media_type") == "STORIES"]
+    # copertina + 4 testi + 5 condizioni + finale
+    assert len(montate[0]) == 1 + 4 + len(instagram_guida.CONDIZIONI) + 1
+    rub.pubblica(db_session, giorno=2)
+    seconda = [p for _, _, p in ig if p.get("media_type") == "REELS"][1]["caption"]
+    assert "Prima edizione" in seconda
