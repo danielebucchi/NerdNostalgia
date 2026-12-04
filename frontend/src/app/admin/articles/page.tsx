@@ -219,7 +219,7 @@ function ArticlesListContent() {
   // Filtri meno usati in un pannello: in vista solo stato, ordine e ricerca.
   const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione]
     .filter(Boolean).length;
-  const [filtriAperti, setFiltriAperti] = useState(false);
+  const [filtriAperti, setFiltriAperti] = useState(true); // aperti di default: si usano spesso
   function azzeraFiltri() {
     setUnlinked("");
     setCardCondition("");
