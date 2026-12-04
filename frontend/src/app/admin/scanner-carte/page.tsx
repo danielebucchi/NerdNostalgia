@@ -332,8 +332,9 @@ function ImpostazioniScan({
         </span>
         <span className="text-ink-soft text-lg">{aperte ? "▴" : "▾"}</span>
       </button>
-      <div className={(aperte ? "" : "hidden ") + "md:block space-y-4"}>
-      <div className="grid sm:grid-cols-4 gap-3">
+      <div className={(aperte ? "" : "hidden ") + "md:block space-y-3"}>
+      {/* Le scelte di ogni scatola su una riga: gioco, set, condizione, lingua */}
+      <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)_11rem_9rem] items-end">
         <label className="block">
           <span className={etichetta}>Gioco</span>
           <select
@@ -351,8 +352,8 @@ function ImpostazioniScan({
             ))}
           </select>
         </label>
-        <label className="block sm:col-span-3">
-          <span className={etichetta}>Espansione (facoltativa: se la scatola è di un set solo)</span>
+        <label className="block">
+          <span className={etichetta} title="Facoltativa: se la scatola è di un set solo">Espansione</span>
           <div className="flex gap-2 [&>div]:flex-1">
             <ExpansionCombobox
               key={imp.gameId}
@@ -381,9 +382,6 @@ function ImpostazioniScan({
             )}
           </div>
         </label>
-      </div>
-
-      <div className="grid sm:grid-cols-4 gap-3">
         <label className="block">
           <span className={etichetta}>Condizione</span>
           <select
@@ -411,18 +409,25 @@ function ImpostazioniScan({
             ))}
           </select>
         </label>
-        <label className="flex items-end gap-2 text-sm text-ink-soft pb-2 sm:col-span-2">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-lilac-deep"
-            checked={imp.valutaSubito}
-            onChange={(e) => setImp((i) => ({ ...i, valutaSubito: e.target.checked }))}
-          />
-          Valuta subito alla conferma (CardTrader + venduti eBay)
-        </label>
       </div>
+      <label className="flex items-center gap-2 text-xs text-ink-soft -mt-1 w-fit">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-lilac-deep"
+          checked={imp.valutaSubito}
+          onChange={(e) => setImp((i) => ({ ...i, valutaSubito: e.target.checked }))}
+        />
+        Valuta subito alla conferma (CardTrader + venduti eBay)
+      </label>
 
-      <div className="text-sm text-ink-soft flex flex-wrap items-center gap-3 border-t border-ink/10 pt-3">
+      {/* Indice, apprendimento e scanner Windows: si guardano di rado */}
+      <details className="group border-t border-ink/10 pt-2" open={!indice?.blueprints || !!build?.running}>
+        <summary className="cursor-pointer list-none text-xs text-ink-soft select-none">
+          <span className="inline-block transition-transform group-open:rotate-90">▸</span>{" "}
+          Indice carte{indice?.blueprints ? ` (${indice.blueprints.toLocaleString("it-IT")})` : ": vuoto"}
+          {build?.running ? ` · costruzione ${build.done}/${build.total}` : ""} · apprendimento · scanner Windows
+        </summary>
+      <div className="text-sm text-ink-soft flex flex-wrap items-center gap-3 pt-3">
         <span>
           Indice carte:{" "}
           {indice?.blueprints ? (
@@ -468,6 +473,7 @@ function ImpostazioniScan({
           </span>
         )}
       </div>
+      </details>
       </div>
     </section>
   );
