@@ -1300,3 +1300,20 @@ def test_site_page_links_to_the_price_guide_of_the_same_card(client, admin_heade
                                   name_en="Charizard", updated_at=ora))
     db_session.commit()
     assert client.get(f"/api/articles/{art_id}").json()["price_guide_path"] == "/prezzi-carte-pokemon/set-base/charizard-4"
+
+
+def test_sold_card_page_lists_the_other_copies_on_sale(client, admin_headers, db_session):
+    """Venduta una copia, la sua pagina indica le altre copie in vendita
+    della stessa carta (stesso blueprint); la pagina di una in vendita no."""
+    from models.db import Article, ArticleStatus
+    prima = _carta_confermata(client, admin_headers)
+    seconda = _carta_confermata(client, admin_headers)
+    venduta = client.post(f"/api/card-scanner/cards/{prima['id']}/site", headers=admin_headers).json()["article_id"]
+    in_vendita = client.post(f"/api/card-scanner/cards/{seconda['id']}/site", headers=admin_headers).json()["article_id"]
+    assert client.get(f"/api/articles/{in_vendita}").json()["other_copies"] == []
+
+    db_session.get(Article, venduta).status = ArticleStatus.SOLD
+    db_session.commit()
+    copie = client.get(f"/api/articles/{venduta}").json()["other_copies"]
+    assert [c["id"] for c in copie] == [in_vendita]
+    assert copie[0]["price"] == 4.40

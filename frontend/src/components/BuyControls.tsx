@@ -79,6 +79,8 @@ export function BuyControls({ article }: Props) {
         )}
       </div>
 
+      {/* Venduto: niente spedizione e totale di un acquisto che non si può fare. */}
+      {article.status !== "SOLD" && (
       <p className="text-xs text-ink-soft mt-2">
         Prezzo: € {price.toFixed(2)}
         {paymentsEnabled && (
@@ -92,6 +94,7 @@ export function BuyControls({ article }: Props) {
           </>
         )}
       </p>
+      )}
       {paymentsEnabled && article.status === "PUBLISHED" && (
         <p className="text-[11px] text-mint-ink font-semibold mt-1.5 leading-snug">
           {freeShippingAll

@@ -4,7 +4,7 @@ Entities Pydantic per gli articoli.
 import enum
 from datetime import date
 from decimal import Decimal
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -172,6 +172,9 @@ class ArticleResponse(BaseModel):
     # La pagina della guida prezzi della stessa carta ("/prezzi-carte-pokemon/
     # <set>/<carta>"), se c'e'. Solo nella pagina del singolo articolo.
     price_guide_path: Optional[str] = None
+    # Per un pezzo venduto: le altre copie in vendita della stessa carta
+    # ({id, title, price, image, condition, language}). Solo nel singolo articolo.
+    other_copies: List[Dict[str, Any]] = []
     # Carte dello scanner: l'ultimo rifiuto di CardTrader / eBay sulla carta.
     collection_cardtrader_error: Optional[str] = None
     collection_ebay_error: Optional[str] = None

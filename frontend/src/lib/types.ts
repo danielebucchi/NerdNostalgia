@@ -101,6 +101,8 @@ export interface Article {
   prices_elsewhere?: { ebay?: number; vinted?: number; cardtrader?: number };
   /** Pagina della guida prezzi della stessa carta (solo nel singolo articolo). */
   price_guide_path?: string | null;
+  /** Pezzo venduto: le altre copie in vendita della stessa carta. */
+  other_copies?: { id: number; title: string; price: number; image: string | null; condition: string | null; language: string | null }[];
   /** Carte dello scanner: titolo e descrizione nel formato di Vinted
    *  ("Spearow 61 ex guardiani dei cristalli IT pokemon"). */
   vinted_title?: string | null;

@@ -10,6 +10,7 @@ import { ArticleGallery } from "@/components/ArticleGallery";
 import { BuyControls } from "@/components/BuyControls";
 import { ShareButtons } from "@/components/ShareButtons";
 import { StickyCtaBar } from "@/components/StickyCtaBar";
+import { VendutoBox } from "@/components/VendutoBox";
 import { WishlistButton } from "@/components/WishlistButton";
 import { absUrl, BRAND_BY_CATEGORY, clip, SITE_NAME } from "@/lib/seo";
 import { shippingFor } from "@/lib/shipping";
@@ -240,9 +241,14 @@ export default async function ArticleDetailPage({ params }: PageProps) {
           <div className="display text-4xl text-pink-ink leading-none mb-1">
             {formatPrice(article)}
           </div>
-          <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
+          {article.status !== "SOLD" && (
+            <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
+          )}
           <BuyControls article={article} />
-          {article.price_guide_path && (
+          {article.status === "SOLD" && (
+            <VendutoBox copie={article.other_copies ?? []} guida={article.price_guide_path} />
+          )}
+          {article.status !== "SOLD" && article.price_guide_path && (
             <Link
               href={article.price_guide_path}
               className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-lilac-ink hover:underline"

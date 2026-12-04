@@ -157,11 +157,28 @@ def _marketplace_links(article: Article) -> dict:
     return links
 
 
+def _blueprint(article: Article, carta) -> Optional[int]:
+    """Il blueprint CardTrader: sulla carta della collezione o sull'articolo."""
+    return (carta.cardtrader_blueprint_id if carta is not None else None) or article.cardtrader_blueprint_id
+
+
+def _altre_copie(db, article: Article, carta) -> list:
+    """Le altre copie in vendita della stessa carta (stesso blueprint), per la
+    pagina di un pezzo venduto: chi arriva da un link vecchio trova dove
+    comprarla invece di un vicolo cieco."""
+    from utils import price_guide as pg
+    bp = _blueprint(article, carta)
+    if not bp:
+        return []
+    copie = (pg.disponibili(db, [bp]).get(bp) or {}).get("copies") or []
+    return [c for c in copie if c["id"] != article.id][:4]
+
+
 def _pagina_guida(db, article: Article, carta) -> Optional[str]:
     """La pagina della guida prezzi della stessa carta, dal blueprint
     CardTrader: sulla carta della collezione o sull'articolo."""
     from models.db import PriceGuideCard
-    bp = (carta.cardtrader_blueprint_id if carta is not None else None) or article.cardtrader_blueprint_id
+    bp = _blueprint(article, carta)
     if not bp:
         return None
     g = db.query(PriceGuideCard).filter(PriceGuideCard.blueprint_id == bp).first()
@@ -571,6 +588,8 @@ def get_article(
     carta = _carta_collegata(article)
     risposta.prices_elsewhere = _prezzi_altrove(article, carta)
     risposta.price_guide_path = _pagina_guida(article_helper.db, article, carta)
+    if article.status != ArticleStatus.PUBLISHED:
+        risposta.other_copies = _altre_copie(article_helper.db, article, carta)
     if carta is not None:
         from utils.card_listing import vinted_description, vinted_price, vinted_title
         risposta.vinted_title = vinted_title(carta)
