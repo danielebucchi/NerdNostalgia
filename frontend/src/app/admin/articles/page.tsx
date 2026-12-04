@@ -45,11 +45,14 @@ const SIGLE_CONDIZIONE: Record<string, string> = {
   "Moderately Played": "MP", Played: "PL", Poor: "PO",
 };
 
-const STATUS_CHIP: Record<string, string> = {
-  DRAFT: "chip-lilac",
-  PUBLISHED: "chip-mint",
-  SOLD: "chip-pink",
-  ARCHIVED: "chip-sky",
+// Lo stato in un pallino davanti al prezzo: verde in vendita, rosso
+// venduto, grigio bozza o archiviato. Venduti e archiviati si vedono anche
+// "spenti" e col prezzo barrato.
+const STATO: Record<string, { colore: string; nome: string }> = {
+  PUBLISHED: { colore: "#22c55e", nome: "In vendita" },
+  SOLD: { colore: "#ef4444", nome: "Venduto" },
+  DRAFT: { colore: "#a8a29e", nome: "Bozza" },
+  ARCHIVED: { colore: "#64748b", nome: "Archiviato" },
 };
 
 function ArticlesListContent() {
@@ -346,6 +349,10 @@ function ArticlesListContent() {
             onClick={() => setStatus(s)}
             className={`chip cursor-pointer ${status === s ? "chip-pink" : ""}`}
           >
+            {s && (
+              <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle"
+                style={{ backgroundColor: STATO[s]?.colore }} aria-hidden="true" />
+            )}
             {s || "Tutti"}
           </button>
         ))}
@@ -581,9 +588,11 @@ function ArticleRow({
   scelto?: boolean;
   onScelto?: (v: boolean) => void;
 }) {
+  const spento = a.status === "SOLD" || a.status === "ARCHIVED";
   const contenuto = (
     <>
-      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ring-1 ring-ink/8 overflow-hidden bg-white/60 flex-shrink-0">
+      <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ring-1 ring-ink/8 overflow-hidden bg-white/60 flex-shrink-0 ${
+        spento ? "opacity-40 grayscale" : ""}`}>
         {a.images?.[0] && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={a.images[0]} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
@@ -626,8 +635,15 @@ function ArticleRow({
           ⏳ RISERVATO
         </span>
       )}
-      <span className={`chip ${STATUS_CHIP[a.status] ?? ""} hidden sm:inline-flex`}>{a.status}</span>
-      <span className="display text-lg text-pink-ink w-20 sm:w-24 text-right flex-shrink-0">{formatPrice(a)}</span>
+      <span
+        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+        style={{ backgroundColor: STATO[a.status]?.colore ?? "#a8a29e" }}
+        title={STATO[a.status]?.nome ?? a.status}
+        aria-label={STATO[a.status]?.nome ?? a.status}
+        role="img"
+      />
+      <span className={`display text-lg w-16 sm:w-20 text-right flex-shrink-0 ${
+        spento ? "text-ink-soft line-through" : "text-pink-ink"}`}>{formatPrice(a)}</span>
     </>
   );
   if (onScelto) {
