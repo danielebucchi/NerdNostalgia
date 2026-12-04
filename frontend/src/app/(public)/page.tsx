@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getCatalog, getPublicSettings, listArticles, type CatalogPage } from "@/lib/api";
 import { CatalogSection } from "@/components/CatalogSection";
 import { ReviewsSection } from "@/components/ReviewsSection";
@@ -28,7 +27,7 @@ export default async function HomePage() {
   let ultimoArrivo: string | null = null;
   let recenti: Article[] = [];
   try {
-    recenti = (await listArticles({ sort: "newest", limit: 10 })).items ?? [];
+    recenti = (await listArticles({ sort: "newest", limit: 8 })).items ?? [];
     const recente = recenti[0];
     if (recente?.published_at) {
       ultimoArrivo = new Date(recente.published_at).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
@@ -53,8 +52,8 @@ export default async function HomePage() {
       {/* Testata compatta: da telefono prima era alta quasi due schermate
           (logo grande, testo, spedizione, bottone) e il catalogo partiva
           molto sotto. Il logo sta gia' nell'header: qui solo su desktop. */}
-      <section className="hero-blob px-5 py-5 sm:p-8 mb-6 sm:mb-10 relative overflow-hidden">
-        <div className="grid gap-6 md:grid-cols-[1.7fr_1fr] items-center">
+      <section className="hero-blob px-5 py-5 sm:px-8 sm:py-6 mb-6 sm:mb-8 relative overflow-hidden">
+        <div className="grid gap-6 md:grid-cols-[1fr_auto] items-center">
           <div className="text-center md:text-left">
             {ultimoArrivo && (
               <span className="chip chip-pink mb-2 sm:mb-3 inline-flex">
@@ -77,16 +76,11 @@ export default async function HomePage() {
                 {freeShippingAll ? "su tutto" : "da 250 €"}
               </span>
             </p>
-            <div className="mt-5 hidden sm:flex flex-wrap gap-3 justify-center md:justify-start">
-              <Link href="#catalogo" className="btn btn-primary">
-                Sfoglia il catalogo →
-              </Link>
-            </div>
           </div>
-          <div className="hidden md:flex items-center justify-center relative">
+          <div className="hidden md:flex items-center justify-center relative pr-6">
             <LogoImage
               size={160}
-              className="w-40 h-40 rounded-full ring-1 ring-lilac-deep/20 shadow-glow object-cover bg-white"
+              className="w-32 h-32 rounded-full ring-1 ring-lilac-deep/20 shadow-glow object-cover bg-white"
               alt="NerdNostalgia"
             />
           </div>

@@ -128,7 +128,7 @@ export function AlertBell({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="btn btn-ghost text-xs px-2.5 py-1.5"
+          className="btn btn-ghost text-sm px-3"
           aria-label="Avvisami dei nuovi arrivi"
           title="Avvisami dei nuovi arrivi"
         >

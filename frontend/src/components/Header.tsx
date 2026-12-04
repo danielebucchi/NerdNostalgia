@@ -70,10 +70,11 @@ export function Header() {
           </span>
         </Link>
 
-        {/* Ricerca istantanea: inline su desktop, dalla lente su mobile */}
-        <SearchBox className="hidden md:block flex-1 max-w-xs mx-2" />
+        {/* Ricerca istantanea: inline su desktop, dalla lente su telefono e
+            tablet (sotto lg le voci intere non ci stanno su una riga) */}
+        <SearchBox className="hidden lg:block flex-1 max-w-xs mx-2" />
 
-        <nav className="hidden md:flex items-center gap-2 flex-shrink-0">
+        <nav className="hidden lg:flex items-center gap-2 flex-shrink-0">
           <Link href="/prezzi-carte-pokemon" className="btn btn-ghost text-sm">Prezzi carte</Link>
           <CartNavLink variant="desktop" />
           <CustomerNav variant="desktop" />

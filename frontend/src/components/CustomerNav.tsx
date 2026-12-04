@@ -35,8 +35,10 @@ export function CustomerNav({
   if (!user) {
     return (
       <>
-        <AlertBell variant={variant} />
-        <WishlistNavLink variant={variant} />
+        {/* Solo icone anche su desktop: con le scritte intere la ricerca
+            nell'header si riduceva a "Cerca i". */}
+        <AlertBell variant="mobile" />
+        <WishlistNavLink variant="mobile" />
         <Link
           href="/accedi"
           className={

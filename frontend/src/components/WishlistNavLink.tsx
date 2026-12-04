@@ -15,8 +15,9 @@ export function WishlistNavLink({ variant = "desktop" }: Props) {
     return (
       <Link
         href="/preferiti"
-        className="btn btn-ghost text-xs px-2.5 py-1.5 relative"
+        className="btn btn-ghost text-sm px-3 relative"
         aria-label="Preferiti"
+        title="Preferiti"
       >
         ♥
         {showBadge && (

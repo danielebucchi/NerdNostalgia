@@ -17,11 +17,16 @@ export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
           Vedi tutti →
         </Link>
       </div>
-      <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
-        {articoli.map((a) => {
+      {/* Telefono: fila che scorre col dito. Da sm in su una griglia (la
+          barra di scorrimento orizzontale col mouse e' scomoda). */}
+      <ul
+        className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-4 lg:grid-cols-8 sm:overflow-visible"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {articoli.slice(0, 8).map((a) => {
           const img = a.images?.[0];
           return (
-            <li key={a.id} className="snap-start flex-shrink-0 w-32 sm:w-40">
+            <li key={a.id} className="snap-start flex-shrink-0 w-32 sm:w-auto">
               <Link href={`/articles/${a.id}`} className="card card-clickable block overflow-hidden">
                 <span className="block aspect-square bg-cream/40">
                   {img ? (

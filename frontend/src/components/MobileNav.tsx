@@ -48,7 +48,7 @@ export function MobileNav() {
   }, [menu]);
 
   return (
-    <div ref={box} className="md:hidden">
+    <div ref={box} className="lg:hidden">
       <nav className="flex items-center gap-1 flex-shrink-0">
         <button
           type="button"
