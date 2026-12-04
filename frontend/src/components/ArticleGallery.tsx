@@ -17,7 +17,9 @@ export function ArticleGallery({ images, title }: Props) {
   const stripRef = useRef<HTMLDivElement>(null);
 
   const thumbs = thumbUrlsFor(images);
-  const cover = images[0];
+  // Foto grande su desktop: la sceglie la miniatura cliccata.
+  const [scelta, setScelta] = useState(0);
+  const cover = images[scelta] ?? images[0];
 
   function openAt(i: number) {
     setStartIndex(i);
@@ -102,7 +104,7 @@ export function ArticleGallery({ images, title }: Props) {
       <div className="hidden sm:block">
         <button
           type="button"
-          onClick={() => images.length > 0 && openAt(0)}
+          onClick={() => images.length > 0 && openAt(scelta)}
           disabled={images.length === 0}
           className="card aspect-square w-full flex items-center justify-center p-4 overflow-hidden cursor-zoom-in group disabled:cursor-default relative"
           aria-label={`${title}: apri la galleria a schermo intero`}
@@ -124,27 +126,30 @@ export function ArticleGallery({ images, title }: Props) {
           )}
         </button>
 
+        {/* Tutte le foto, la prima compresa: la miniatura cambia la foto
+            grande (prima apriva lo schermo intero e la copertina non c'era,
+            quindi dal retro non si tornava al fronte). */}
         {images.length > 1 && (
-          <div className="mt-4 grid grid-cols-4 gap-3">
-            {images.slice(1).map((img, i) => {
-              const realIndex = i + 1;
-              return (
-                <button
-                  key={img}
-                  type="button"
-                  onClick={() => openAt(realIndex)}
-                  className="aspect-square card p-1 overflow-hidden cursor-zoom-in hover:ring-2 hover:ring-pink-deep/40 transition-all"
-                  aria-label={`${title}, foto ${realIndex + 1} di ${images.length}: ingrandisci`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={thumbs[realIndex] ?? img}
-                    alt=""
-                    className="w-full h-full object-cover rounded-lg"
-                  />
-                </button>
-              );
-            })}
+          <div className="mt-4 grid grid-cols-5 gap-3">
+            {images.map((img, i) => (
+              <button
+                key={img}
+                type="button"
+                onClick={() => setScelta(i)}
+                aria-current={i === scelta}
+                className={`aspect-square card p-1 overflow-hidden transition-all ${
+                  i === scelta ? "ring-2 ring-pink-deep" : "opacity-70 hover:opacity-100 hover:ring-2 hover:ring-pink-deep/40"
+                }`}
+                aria-label={`${title}, foto ${i + 1} di ${images.length}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={thumbs[i] ?? img}
+                  alt=""
+                  className="w-full h-full object-cover rounded-lg"
+                />
+              </button>
+            ))}
           </div>
         )}
       </div>

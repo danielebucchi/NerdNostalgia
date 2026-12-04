@@ -94,7 +94,8 @@ export default async function HomePage() {
           scegliere, non dopo aver scorso tutte le schede. */}
       <ReviewsSection />
 
-      <section id="catalogo">
+      {/* scroll-mt: arrivando da "#catalogo" l'header fisso copriva il titolo. */}
+      <section id="catalogo" className="scroll-mt-24">
         <div className="mb-6">
           <h2 className="display text-2xl sm:text-3xl text-ink">Catalogo</h2>
         </div>

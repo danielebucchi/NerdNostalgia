@@ -27,10 +27,13 @@ export function ArticleCard({ article }: { article: Article }) {
           alt={article.title}
         />
 
-        {/* Condizione: in alto a sinistra, compatto come i loghi marketplace */}
-        <span className="absolute top-2 left-2 inline-flex items-center h-5 px-2 rounded-full bg-white/90 backdrop-blur ring-1 ring-ink/10 shadow-soft text-[9px] font-semibold uppercase tracking-wider text-ink pointer-events-none">
-          {CONDITION_LABEL[article.condition]}
-        </span>
+        {/* Condizione: in alto a sinistra, compatto come i loghi marketplace.
+            Non per le carte: lì la riga sotto il nome dice già "Poor · Inglese". */}
+        {dettagliCarta(article).length === 0 && (
+          <span className="absolute top-2 left-2 inline-flex items-center h-5 px-2 rounded-full bg-white/90 backdrop-blur ring-1 ring-ink/10 shadow-soft text-[9px] font-semibold uppercase tracking-wider text-ink pointer-events-none">
+            {CONDITION_LABEL[article.condition]}
+          </span>
+        )}
 
         {/* Wishlist + carrello: colonna in alto a destra. Il carrello si
             nasconde da solo se i pagamenti sono spenti o l'articolo e' venduto. */}

@@ -220,7 +220,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             )}
           </div>
 
-          <h1 className="display text-2xl sm:text-4xl text-ink leading-tight">
+          <h1 className="display text-2xl sm:text-3xl text-ink leading-tight">
             {article.title}
           </h1>
           {/* Da telefono il blocco prezzo sta sotto foto e descrizione: il
