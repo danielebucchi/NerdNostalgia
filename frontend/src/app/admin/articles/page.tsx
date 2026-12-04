@@ -46,6 +46,9 @@ const SIGLE_CONDIZIONE: Record<string, string> = {
   "Moderately Played": "MP", Played: "PL", Poor: "PO",
 };
 
+// Lista per "precedente / successivo" nella scheda articolo (sessionStorage).
+const NAV_KEY = "nn_admin_articles_nav";
+
 // Lo stato in un pallino davanti al prezzo: verde in vendita, rosso
 // venduto, grigio bozza o archiviato. Venduti e archiviati si vedono anche
 // "spenti" e col prezzo barrato.
@@ -68,6 +71,7 @@ function ArticlesListContent() {
   const [firstEdition, setFirstEdition] = useState<boolean>(search.get("first_edition") === "true");
   const [cartaLuca, setCartaLuca] = useState<boolean>(search.get("carta_luca") === "true");
   const [reverse, setReverse] = useState<boolean>(search.get("reverse") === "true");
+  const [daSistemare, setDaSistemare] = useState<boolean>(search.get("da_sistemare") === "true");
   const [soloCarte, setSoloCarte] = useState<boolean>(search.get("solo_carte") === "true");
   const [espansione, setEspansione] = useState<string>(search.get("card_collection") ?? "");
   // Le espansioni delle carte in catalogo, per il menu.
@@ -94,11 +98,12 @@ function ArticlesListContent() {
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
+    if (daSistemare) qs.set("da_sistemare", "true");
     const url = `${window.location.pathname}?${qs}`;
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione]);
+  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione, daSistemare]);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -117,6 +122,7 @@ function ArticlesListContent() {
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
+    if (daSistemare) qs.set("da_sistemare", "true");
     return qs;
   }
 
@@ -173,7 +179,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione, daSistemare, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -204,6 +210,43 @@ function ArticlesListContent() {
   }, [items, debouncedQuery]);
 
   const visible = debouncedQuery ? extraFiltered : items;
+
+  // Quanti articoli per stato (e da sistemare), sui bottoni in alto.
+  const [conteggi, setConteggi] = useState<Record<string, number>>({});
+  useEffect(() => {
+    adminApi.get<Record<string, number>>("/api/articles/status-counts").then(setConteggi).catch(() => {});
+  }, [reloadBump]);
+
+  // Filtri meno usati in un pannello: in vista solo stato, ordine e ricerca.
+  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione]
+    .filter(Boolean).length;
+  const [filtriAperti, setFiltriAperti] = useState(false);
+  function azzeraFiltri() {
+    setUnlinked("");
+    setCardCondition("");
+    setFirstEdition(false);
+    setCartaLuca(false);
+    setReverse(false);
+    setSoloCarte(false);
+    setEspansione("");
+  }
+
+  // L'ordine della lista per "precedente / successivo" nella scheda
+  // dell'articolo, e l'indirizzo per tornare alla lista filtrata.
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(NAV_KEY, JSON.stringify({
+        ids: visible.map((a) => a.id), lista: `${window.location.pathname}${window.location.search}`,
+      }));
+    } catch {
+      // ignore
+    }
+  }, [visible]);
+
+  // Prezzo cambiato dalla riga: si aggiorna senza ricaricare la lista.
+  function prezzoCambiato(aggiornato: Article) {
+    setItems((curr) => curr.map((x) => (x.id === aggiornato.id ? { ...x, price: aggiornato.price } : x)));
+  }
   // Selezione per la pubblicazione in blocco: riordino e swipe si spengono.
   const [seleziona, setSeleziona] = useState(false);
   const [scelti, setScelti] = useState<Set<number>>(new Set());
@@ -214,7 +257,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !espansione && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !daSistemare && !espansione && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -342,7 +385,7 @@ function ArticlesListContent() {
         )}
       </div>
 
-      <div className="flex gap-2 mb-6 flex-wrap items-center">
+      <div className="flex gap-2 mb-4 flex-wrap items-center">
         {STATUS_OPTIONS.map((s) => (
           <button
             key={s || "all"}
@@ -355,8 +398,32 @@ function ArticlesListContent() {
                 style={{ backgroundColor: STATO[s]?.colore }} aria-hidden="true" />
             )}
             {s || "Tutti"}
+            {s && conteggi[s] != null && <span className="ml-1 opacity-60">{conteggi[s]}</span>}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setDaSistemare((v) => !v)}
+          className={`chip cursor-pointer ${daSistemare ? "chip-pink" : ""}`}
+          aria-pressed={daSistemare}
+          title="Senza foto, prezzo o categoria; carte senza condizione o lingua; rifiutate da CardTrader o eBay"
+        >
+          ⚠ Da sistemare
+          {conteggi.da_sistemare != null && <span className="ml-1 opacity-60">{conteggi.da_sistemare}</span>}
+        </button>
+        <button
+          type="button"
+          onClick={() => setFiltriAperti((v) => !v)}
+          className={`chip cursor-pointer ${filtriAttivi ? "chip-lilac" : ""}`}
+          aria-expanded={filtriAperti}
+        >
+          ⚙ Filtri{filtriAttivi ? ` (${filtriAttivi})` : ""} {filtriAperti ? "▴" : "▾"}
+        </button>
+        {filtriAttivi > 0 && (
+          <button type="button" className="text-xs underline text-ink-soft" onClick={azzeraFiltri}>
+            azzera
+          </button>
+        )}
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
@@ -371,95 +438,105 @@ function ArticlesListContent() {
         </select>
       </div>
 
-      <div className="flex gap-2 mb-6 -mt-3 flex-wrap items-center">
-        <span className="text-xs text-ink-soft font-semibold">Marketplace:</span>
-        {UNLINKED_OPTIONS.map((o) => (
-          <button
-            key={o.value || "all-links"}
-            type="button"
-            onClick={() => setUnlinked(o.value)}
-            className={`chip cursor-pointer ${unlinked === o.value ? "chip-pink" : ""}`}
-          >
-            {o.label}
-          </button>
-        ))}
-        {unlinked && !loading && (
-          <span className="text-xs text-ink-soft">
-            {total} articol{total === 1 ? "o" : "i"}
-            {total > items.length ? ` (ne vedi ${items.length})` : ""}
-          </span>
-        )}
-      </div>
-
-      <div className="flex gap-2 mb-6 -mt-3 flex-wrap items-center">
-        <span className="text-xs text-ink-soft font-semibold">Carte:</span>
-        <button
-          type="button"
-          onClick={() => setSoloCarte((v) => !v)}
-          className={`chip cursor-pointer ${soloCarte ? "chip-pink" : ""}`}
-          aria-pressed={soloCarte}
-          title="Solo gli articoli che sono carte"
-        >
-          🃏 Solo carte
-        </button>
-        {espansioni.length > 0 && (
-          <select
-            value={espansione}
-            onChange={(e) => setEspansione(e.target.value)}
-            className={`chip cursor-pointer max-w-[14rem] ${espansione ? "chip-pink" : ""}`}
-            aria-label="Espansione"
-          >
-            <option value="">Tutte le espansioni</option>
-            {espansioni.map((e) => (
-              <option key={e.name} value={e.name}>
-                {e.name} ({e.count})
-              </option>
+      {filtriAperti && (
+        <div className="card p-3 mb-4 -mt-2 space-y-2">
+          <div className="flex gap-2 flex-wrap items-center">
+            <span className="text-xs text-ink-soft font-semibold">Marketplace:</span>
+            {UNLINKED_OPTIONS.map((o) => (
+              <button
+                key={o.value || "all-links"}
+                type="button"
+                onClick={() => setUnlinked(o.value)}
+                className={`chip cursor-pointer ${unlinked === o.value ? "chip-pink" : ""}`}
+              >
+                {o.label}
+              </button>
             ))}
-          </select>
-        )}
-        {["", ...CT_CONDITIONS].map((c) => (
-          <button
-            key={c || "all-conditions"}
-            type="button"
-            onClick={() => setCardCondition(c)}
-            className={`chip cursor-pointer ${cardCondition === c ? "chip-pink" : ""}`}
-            title={c || "Qualsiasi condizione"}
-            aria-pressed={cardCondition === c}
-          >
-            {c ? SIGLE_CONDIZIONE[c] : "Tutte"}
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setFirstEdition((v) => !v)}
-          className={`chip cursor-pointer ${firstEdition ? "chip-pink" : ""}`}
-          aria-pressed={firstEdition}
-        >
-          1ª ed.
-        </button>
-        <button
-          type="button"
-          onClick={() => setReverse((v) => !v)}
-          className={`chip cursor-pointer ${reverse ? "chip-pink" : ""}`}
-          aria-pressed={reverse}
-        >
-          Reverse
-        </button>
-        <button
-          type="button"
-          onClick={() => setCartaLuca((v) => !v)}
-          className={`chip cursor-pointer ${cartaLuca ? "chip-pink" : ""}`}
-          aria-pressed={cartaLuca}
-        >
-          🃏 Luca
-        </button>
-        {(cardCondition || firstEdition || cartaLuca || reverse || soloCarte || espansione) && !loading && (
-          <span className="text-xs text-ink-soft">
-            {total} cart{total === 1 ? "a" : "e"}
-            {total > items.length ? ` (ne vedi ${items.length})` : ""}
-          </span>
-        )}
-      </div>
+            {unlinked && !loading && (
+              <span className="text-xs text-ink-soft">
+                {total} articol{total === 1 ? "o" : "i"}
+                {total > items.length ? ` (ne vedi ${items.length})` : ""}
+              </span>
+            )}
+          </div>
+
+          <div className="flex gap-2 flex-wrap items-center">
+            <span className="text-xs text-ink-soft font-semibold">Carte:</span>
+            <button
+              type="button"
+              onClick={() => setSoloCarte((v) => !v)}
+              className={`chip cursor-pointer ${soloCarte ? "chip-pink" : ""}`}
+              aria-pressed={soloCarte}
+              title="Solo gli articoli che sono carte"
+            >
+              🃏 Solo carte
+            </button>
+            {espansioni.length > 0 && (
+              <select
+                value={espansione}
+                onChange={(e) => setEspansione(e.target.value)}
+                className={`chip cursor-pointer max-w-[14rem] ${espansione ? "chip-pink" : ""}`}
+                aria-label="Espansione"
+              >
+                <option value="">Tutte le espansioni</option>
+                {espansioni.map((e) => (
+                  <option key={e.name} value={e.name}>
+                    {e.name} ({e.count})
+                  </option>
+                ))}
+              </select>
+            )}
+            {["", ...CT_CONDITIONS].map((c) => (
+              <button
+                key={c || "all-conditions"}
+                type="button"
+                onClick={() => setCardCondition(c)}
+                className={`chip cursor-pointer ${cardCondition === c ? "chip-pink" : ""}`}
+                title={c || "Qualsiasi condizione"}
+                aria-pressed={cardCondition === c}
+              >
+                {c ? SIGLE_CONDIZIONE[c] : "Tutte"}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setFirstEdition((v) => !v)}
+              className={`chip cursor-pointer ${firstEdition ? "chip-pink" : ""}`}
+              aria-pressed={firstEdition}
+            >
+              1ª ed.
+            </button>
+            <button
+              type="button"
+              onClick={() => setReverse((v) => !v)}
+              className={`chip cursor-pointer ${reverse ? "chip-pink" : ""}`}
+              aria-pressed={reverse}
+            >
+              Reverse
+            </button>
+            <button
+              type="button"
+              onClick={() => setCartaLuca((v) => !v)}
+              className={`chip cursor-pointer ${cartaLuca ? "chip-pink" : ""}`}
+              aria-pressed={cartaLuca}
+            >
+              🃏 Luca
+            </button>
+            {(cardCondition || firstEdition || cartaLuca || reverse || soloCarte || espansione) && !loading && (
+              <span className="text-xs text-ink-soft">
+                {total} cart{total === 1 ? "a" : "e"}
+                {total > items.length ? ` (ne vedi ${items.length})` : ""}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      {!filtriAperti && filtriAttivi > 0 && !loading && (
+        <p className="text-xs text-ink-soft -mt-2 mb-3">
+          {total} articol{total === 1 ? "o" : "i"} con i filtri attivi
+          {total > items.length ? ` (ne vedi ${items.length})` : ""}
+        </p>
+      )}
 
       {error && <p className="text-pink-ink">⚠ {error}</p>}
       {loading && <p className="text-ink-soft">Caricamento…</p>}
@@ -516,7 +593,7 @@ function ArticlesListContent() {
               }
               leftAction={{ label: "Elimina", icon: "🗑", onTrigger: () => swipeDelete(a) }}
             >
-              <ArticleRow article={a} isDragging={isDragging} dragProps={{ listeners, attributes }} />
+              <ArticleRow article={a} isDragging={isDragging} dragProps={{ listeners, attributes }} onPrezzo={prezzoCambiato} />
             </SwipeRow>
           )}
         />
@@ -532,7 +609,7 @@ function ArticlesListContent() {
               }
               leftAction={{ label: "Elimina", icon: "🗑", onTrigger: () => swipeDelete(a) }}
             >
-              <ArticleRow article={a} />
+              <ArticleRow article={a} onPrezzo={prezzoCambiato} />
             </SwipeRow>
           ))}
         </div>
@@ -624,14 +701,73 @@ function Canali({ a }: { a: Article }) {
   );
 }
 
+/**
+ * Il prezzo nella riga: si tocca e si cambia senza aprire la scheda (invio
+ * salva, Esc annulla). Sta dentro il link alla scheda: i clic non lo aprono.
+ */
+function PrezzoInRiga({ a, spento, onCambiato }: { a: Article; spento: boolean; onCambiato?: (x: Article) => void }) {
+  const [valore, setValore] = useState<string | null>(null);
+  const [salvo, setSalvo] = useState(false);
+  const classe = `display text-base w-14 sm:w-16 text-right flex-shrink-0 ${spento ? "text-ink-soft line-through" : "text-pink-ink"}`;
+  const ferma = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  async function salva() {
+    const v = Number((valore ?? "").replace(",", "."));
+    if (!Number.isFinite(v) || v <= 0 || v === Number(a.price)) {
+      setValore(null);
+      return;
+    }
+    setSalvo(true);
+    try {
+      onCambiato?.(await adminApi.patch<Article>(`/api/articles/${a.id}`, { price: v }));
+      setValore(null);
+    } catch {
+      // resta aperto: si vede che non e' salvato
+    } finally {
+      setSalvo(false);
+    }
+  }
+  if (!onCambiato) return <span className={classe}>{formatPrice(a)}</span>;
+  if (valore === null) {
+    return (
+      <button type="button" className={`${classe} hover:underline decoration-dotted`} title="Tocca per cambiare il prezzo"
+        onClick={(e) => { ferma(e); setValore(String(a.price)); }}>
+        {formatPrice(a)}
+      </button>
+    );
+  }
+  return (
+    <input
+      autoFocus
+      inputMode="decimal"
+      value={valore}
+      disabled={salvo}
+      aria-label="Nuovo prezzo"
+      className="w-16 sm:w-20 text-right text-sm rounded-lg ring-1 ring-lilac-deep/50 px-1.5 py-0.5 flex-shrink-0"
+      onClick={ferma}
+      onChange={(e) => setValore(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") { ferma(e); void salva(); }
+        if (e.key === "Escape") { ferma(e); setValore(null); }
+      }}
+      onBlur={() => void salva()}
+    />
+  );
+}
+
 function ArticleRow({
   article: a,
   isDragging,
   dragProps,
   scelto,
   onScelto,
+  onPrezzo,
 }: {
   article: Article;
+  /** Prezzo cambiato dalla riga (non in modalita' selezione). */
+  onPrezzo?: (a: Article) => void;
   isDragging?: boolean;
   dragProps?: DragProps;
   /** In modalità selezione: la casella al posto del link alla scheda. */
@@ -668,8 +804,7 @@ function ArticleRow({
         aria-label={STATO[a.status]?.nome ?? a.status}
         role="img"
       />
-      <span className={`display text-base w-14 sm:w-16 text-right flex-shrink-0 ${
-        spento ? "text-ink-soft line-through" : "text-pink-ink"}`}>{formatPrice(a)}</span>
+      <PrezzoInRiga a={a} spento={spento} onCambiato={onPrezzo} />
     </>
   );
   if (onScelto) {

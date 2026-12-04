@@ -321,6 +321,8 @@ def list_articles(
     reverse: Optional[bool] = Query(None, description="Solo le carte (non) reverse."),
     solo_carte: bool = Query(False, description="Solo le carte: categoria Carte (e sottocategorie) "
                                                 "o con l'espansione scritta."),
+    da_sistemare: bool = Query(False, description="Solo gli articoli con qualcosa che non va (foto, "
+                                                  "prezzo, categoria, condizione/lingua, rifiuti dei marketplace)."),
     card_collection: Optional[str] = Query(None, max_length=100, description="Solo le carte di questa espansione."),
     article_helper: ArticleHelper = Depends(get_article_helper),
     category_helper: CategoryHelper = Depends(get_category_helper),
@@ -352,6 +354,7 @@ def list_articles(
         carta_luca=carta_luca,
         reverse=reverse,
         solo_carte=solo_carte,
+        da_sistemare=da_sistemare,
         card_collection=card_collection,
     )
 
@@ -465,6 +468,16 @@ def catalog(
     )
     return CatalogResponse(items=[_to_response(a) for a in esito["items"]],
                            total=esito["total"], facets=esito["facets"])
+
+
+@router.get("/status-counts")
+def status_counts(
+    article_helper: ArticleHelper = Depends(get_article_helper),
+    _admin: User = Depends(require_admin),
+):
+    """Quanti articoli per stato (e quanti da sistemare fra pubblicati e
+    bozze): i numeri sui bottoni della lista dell'admin."""
+    return article_helper.conteggi_per_stato()
 
 
 @router.get("/card-collections")

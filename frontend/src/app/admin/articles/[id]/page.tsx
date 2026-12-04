@@ -34,6 +34,26 @@ export default function AdminArticleEditPage({ params }: PageProps) {
   // "Carico 2 di 5…" mentre carica, null quando e' fermo.
   const [uploading, setUploading] = useState<string | null>(null);
 
+  // Dalla lista: dove tornare (coi suoi filtri) e gli articoli prima e dopo,
+  // per scorrerli uno dopo l'altro senza ripassare dalla lista.
+  const [nav, setNav] = useState<{ lista: string; prima: number | null; dopo: number | null }>(
+    { lista: "/admin/articles", prima: null, dopo: null });
+  useEffect(() => {
+    try {
+      const salvato = JSON.parse(window.sessionStorage.getItem("nn_admin_articles_nav") || "null") as
+        { ids: number[]; lista: string } | null;
+      if (!salvato) return;
+      const i = salvato.ids.indexOf(Number(id));
+      setNav({
+        lista: salvato.lista || "/admin/articles",
+        prima: i > 0 ? salvato.ids[i - 1] : null,
+        dopo: i >= 0 && i < salvato.ids.length - 1 ? salvato.ids[i + 1] : null,
+      });
+    } catch {
+      // ignore
+    }
+  }, [id]);
+
   async function reload() {
     setLoading(true);
     try {
@@ -142,9 +162,23 @@ export default function AdminArticleEditPage({ params }: PageProps) {
 
   return (
     <AdminShell>
-      <Link href="/admin/articles" className="btn btn-ghost text-sm mb-6">
-        ← Articoli
-      </Link>
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <Link href={nav.lista} className="btn btn-ghost text-xs px-3 py-1">
+          ← Articoli
+        </Link>
+        <span className="ml-auto inline-flex gap-1.5">
+          {nav.prima != null && (
+            <Link href={`/admin/articles/${nav.prima}`} className="btn btn-ghost text-xs px-3 py-1" title="Articolo precedente nella lista">
+              ‹ Precedente
+            </Link>
+          )}
+          {nav.dopo != null && (
+            <Link href={`/admin/articles/${nav.dopo}`} className="btn btn-ghost text-xs px-3 py-1" title="Articolo successivo nella lista">
+              Successivo ›
+            </Link>
+          )}
+        </span>
+      </div>
 
       {loading && <p className="text-ink-soft">Caricamento…</p>}
       {error && <p className="text-pink-ink mb-4">⚠ {error}</p>}

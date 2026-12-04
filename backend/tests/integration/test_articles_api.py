@@ -335,3 +335,37 @@ def test_filter_reverse_cards(client, db_session, admin_user):
     db_session.commit()
     titoli = {a["title"] for a in client.get("/api/articles/?reverse=true").json()["items"]}
     assert titoli == {"Plusle reverse"}
+
+
+def test_articles_to_fix_and_counts_per_status(client, admin_headers, db_session, admin_user):
+    from models.db import Category, PersonalCard
+    carte = Category(name="Carte", slug="carte")
+    altro = Category(name="Videogiochi", slug="videogiochi")
+    db_session.add_all([carte, altro])
+    db_session.commit()
+    foto = ["https://x.test/a.webp"]
+
+    def art(title, **kw):
+        dati = dict(user_id=admin_user.id, title=title, price=5, status=ArticleStatus.PUBLISHED,
+                    images=foto, category_id=altro.id)
+        a = Article(**{**dati, **kw})
+        db_session.add(a)
+        db_session.commit()
+        return a
+    art("A posto")
+    art("Carta a posto", category_id=carte.id, card_condition="Near Mint", card_language="it")
+    art("Senza foto", images=[])
+    art("Senza categoria", category_id=None)
+    art("Carta senza condizione", category_id=carte.id, card_language="it")
+    rifiutata = art("Carta rifiutata", category_id=carte.id, card_condition="Near Mint", card_language="it")
+    db_session.add(PersonalCard(name="X", article_id=rifiutata.id, cardtrader_error="04/12 10:00 — no"))
+    art("Venduto senza foto", images=[], status=ArticleStatus.SOLD)
+    db_session.commit()
+
+    titoli = {a["title"] for a in client.get("/api/articles/?limit=100&da_sistemare=true&status=PUBLISHED").json()["items"]}
+    assert titoli == {"Senza foto", "Senza categoria", "Carta senza condizione", "Carta rifiutata"}
+
+    r = client.get("/api/articles/status-counts", headers=admin_headers)
+    assert r.status_code == 200
+    assert r.json()["PUBLISHED"] == 6 and r.json()["SOLD"] == 1 and r.json()["da_sistemare"] == 4
+    assert client.get("/api/articles/status-counts").status_code == 401

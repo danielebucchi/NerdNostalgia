@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import List, Optional, Tuple
 
 from fastapi import Depends
-from sqlalchemy import asc, desc, func, or_, select
+from sqlalchemy import and_, asc, desc, func, or_, select
 from sqlalchemy.orm import Session
 
 from helpers import BaseHelper
@@ -18,6 +18,7 @@ from models.db import (
     Category,
     ArticleStatus,
     EbayStatus,
+    PersonalCard,
     VintedStatus,
 )
 from models.entities.article import ArticleUpdate
@@ -100,6 +101,7 @@ class ArticleHelper(BaseHelper):
         carta_luca: Optional[bool] = None,
         reverse: Optional[bool] = None,
         solo_carte: bool = False,
+        da_sistemare: bool = False,
         card_collection: Optional[str] = None,
     ) -> Tuple[List[Article], int]:
         query = self.db.query(Article)
@@ -139,6 +141,8 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.carta_luca.is_(carta_luca))
         if reverse is not None:
             query = query.filter(Article.card_reverse.is_(reverse))
+        if da_sistemare:
+            query = query.filter(self._da_sistemare())
         if solo_carte:
             query = query.filter(or_(Article.category_id.in_(self._categorie_carte()),
                                      Article.card_collection.isnot(None)))
@@ -153,6 +157,35 @@ class ArticleHelper(BaseHelper):
             .all()
         )
         return items, total
+
+    def _da_sistemare(self):
+        """Gli articoli con qualcosa che non va: senza foto, prezzo o
+        categoria; carte senza condizione o lingua; carte della collezione
+        che CardTrader o eBay hanno rifiutato."""
+        carta = or_(Article.category_id.in_(self._categorie_carte()), Article.card_collection.isnot(None))
+        rifiutate = select(PersonalCard.article_id).where(
+            PersonalCard.article_id.isnot(None),
+            or_(PersonalCard.cardtrader_error.isnot(None), PersonalCard.ebay_error.isnot(None)))
+        return or_(
+            Article.images.is_(None),
+            func.json_array_length(Article.images) == 0,
+            Article.price.is_(None),
+            Article.price <= 0,
+            Article.category_id.is_(None),
+            and_(carta, or_(Article.card_condition.is_(None), Article.card_language.is_(None))),
+            Article.id.in_(rifiutate),
+        )
+
+    def conteggi_per_stato(self) -> dict:
+        """Quanti articoli per stato, per i bottoni della lista admin."""
+        righe = self.db.query(Article.status, func.count(Article.id)).group_by(Article.status).all()
+        conteggi = {s.value: 0 for s in ArticleStatus}
+        for stato, n in righe:
+            conteggi[stato.value if hasattr(stato, "value") else str(stato)] = n
+        conteggi["da_sistemare"] = (self.db.query(func.count(Article.id))
+                                    .filter(Article.status.in_((ArticleStatus.PUBLISHED, ArticleStatus.DRAFT)))
+                                    .filter(self._da_sistemare()).scalar())
+        return conteggi
 
     def _categorie_carte(self) -> List[int]:
         """Le categorie delle carte: "Carte" e le sue sottocategorie
