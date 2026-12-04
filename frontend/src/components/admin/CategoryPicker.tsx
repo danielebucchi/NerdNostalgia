@@ -47,16 +47,16 @@ export function CategoryPicker({ value, onChange, label = "Categoria" }: Props) 
   }
 
   return (
-    <div className="grid sm:grid-cols-2 gap-3">
+    <div className="grid sm:grid-cols-2 gap-x-3 gap-y-2">
       <label className="block">
-        <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">
           {label}
         </span>
         <select
           value={topId ?? ""}
           onChange={(e) => handleTopChange(e.target.value)}
           disabled={loading}
-          className="input mt-1"
+          className="input mt-0.5"
         >
           <option value="">— nessuna —</option>
           {tree.map((c) => (
@@ -68,14 +68,14 @@ export function CategoryPicker({ value, onChange, label = "Categoria" }: Props) 
       </label>
 
       <label className="block">
-        <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">
           Sottocategoria <span className="text-ink-soft normal-case font-normal">(opzionale)</span>
         </span>
         <select
           value={subId ?? ""}
           onChange={(e) => handleSubChange(e.target.value)}
           disabled={loading || topId == null || subs.length === 0}
-          className="input mt-1"
+          className="input mt-0.5"
         >
           <option value="">— nessuna —</option>
           {subs.map((s) => (

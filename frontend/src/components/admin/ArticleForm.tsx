@@ -313,7 +313,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-3">
       <Row>
         <Field label="Titolo *" full>
           <input
@@ -337,7 +337,8 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         </Field>
       </Row>
 
-      <Row cols={3}>
+      {/* Prezzo e stato su una riga: si vede tutto a colpo d'occhio. */}
+      <Row cols={5}>
         <Field label="Prezzo *">
           <input
             type="number"
@@ -367,24 +368,6 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
             className="input"
           />
         </Field>
-      </Row>
-
-      <SiteFeeHint
-        price={state.price}
-        categoryId={state.category_id}
-        onApply={(v) => set("price", v)}
-      />
-
-      <Row>
-        <div className="col-span-full">
-          <CategoryPicker
-            value={state.category_id}
-            onChange={(next) => set("category_id", next)}
-          />
-        </div>
-      </Row>
-
-      <Row cols={2}>
         <Field label="Condizione">
           <select
             value={state.condition}
@@ -411,11 +394,26 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         </Field>
       </Row>
 
+      <SiteFeeHint
+        price={state.price}
+        categoryId={state.category_id}
+        onApply={(v) => set("price", v)}
+      />
+
+      <Row>
+        <div className="col-span-full">
+          <CategoryPicker
+            value={state.category_id}
+            onChange={(next) => set("category_id", next)}
+          />
+        </div>
+      </Row>
+
       {/* Le carte di Luca: per tenerle separate nella lista articoli */}
-      <label className="flex items-center gap-2 text-sm text-ink cursor-pointer w-fit">
+      <label className="flex items-center gap-2 text-xs text-ink cursor-pointer w-fit">
         <input
           type="checkbox"
-          className="h-5 w-5 accent-lilac-deep"
+          className="h-4 w-4 accent-lilac-deep"
           checked={state.carta_luca}
           onChange={(e) => set("carta_luca", e.target.checked)}
         />
@@ -806,13 +804,13 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
         .input {
           display: block;
           width: 100%;
-          padding: 0.55rem 0.8rem;
+          padding: 0.35rem 0.65rem;
           border: 1px solid rgba(61, 42, 92, 0.12);
-          border-radius: 12px;
+          border-radius: 10px;
           background: #fffaf3;
           color: #3d2a5c;
           font-family: "Manrope", sans-serif;
-          font-size: 0.95rem;
+          font-size: 0.875rem;
           outline: none;
           transition: box-shadow 120ms ease, border-color 120ms ease;
         }
@@ -827,8 +825,9 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
 
 function Row({ cols = 1, children }: { cols?: number; children: React.ReactNode }) {
   const grid =
-    cols === 3 ? "sm:grid-cols-3" : cols === 2 ? "sm:grid-cols-2" : "";
-  return <div className={`grid gap-3 ${grid}`}>{children}</div>;
+    cols === 5 ? "grid-cols-2 sm:grid-cols-5"
+      : cols === 3 ? "sm:grid-cols-3" : cols === 2 ? "sm:grid-cols-2" : "";
+  return <div className={`grid gap-x-3 gap-y-2 ${grid}`}>{children}</div>;
 }
 
 function Field({
@@ -844,8 +843,8 @@ function Field({
 }) {
   return (
     <label className={`block ${full ? "col-span-full" : ""}`}>
-      <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{label}</span>
-      <div className="mt-1">{children}</div>
+      <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{label}</span>
+      <div className="mt-0.5">{children}</div>
       {hint && (
         <span className="text-[11px] text-ink-soft mt-1 block leading-snug">{hint}</span>
       )}
@@ -1035,7 +1034,7 @@ function SiteFeeHint({
     `${fee.percent}%` + (fee.fixed > 0 ? ` + € ${fee.fixed.toFixed(2)}` : "");
 
   return (
-    <div className="rounded-xl bg-mint-soft/50 ring-1 ring-mint-deep/30 px-3 py-2.5 text-sm leading-snug -mt-2 mb-1">
+    <div className="rounded-xl bg-mint-soft/50 ring-1 ring-mint-deep/30 px-3 py-1.5 text-xs leading-snug">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span>
           Commissione sito <strong>{feeLabel}</strong>
@@ -1050,7 +1049,7 @@ function SiteFeeHint({
         <button
           type="button"
           onClick={() => onApply(gross.toFixed(2))}
-          className="btn btn-ghost text-xs px-3 py-1"
+          className="btn btn-ghost text-xs px-2.5 py-0.5"
         >
           Applica € {gross.toFixed(2)}
         </button>
