@@ -53,6 +53,42 @@ const SORT_LABEL: Record<SortKey, string> = {
 
 const PAGE = 24;
 
+/* Filtri rapidi sotto la ricerca: le scelte più comuni a un tocco, senza
+ * aprire il pannello. Ognuno sa dire se è attivo e come si accende/spegne. */
+interface Rapido {
+  label: string;
+  attivo: (f: FilterState, s: SortKey) => boolean;
+  accendi: (f: FilterState) => { filters?: FilterState; sort?: SortKey };
+  spegni: (f: FilterState) => { filters?: FilterState; sort?: SortKey };
+}
+
+const RAPIDI: Rapido[] = [
+  {
+    label: "🃏 Carte Pokémon",
+    attivo: (f) => f.category === "carte" && f.subcategory === "pokemon",
+    accendi: (f) => ({ filters: { ...f, category: "carte", subcategory: "pokemon" } }),
+    spegni: (f) => ({ filters: { ...f, category: null, subcategory: null } }),
+  },
+  {
+    label: "🎮 Videogiochi",
+    attivo: (f) => f.category === "videogiochi",
+    accendi: (f) => ({ filters: { ...f, category: "videogiochi", subcategory: null } }),
+    spegni: (f) => ({ filters: { ...f, category: null, subcategory: null } }),
+  },
+  {
+    label: "💶 Sotto 5 €",
+    attivo: (f) => f.maxPrice === "5" && f.minPrice === "",
+    accendi: (f) => ({ filters: { ...f, minPrice: "", maxPrice: "5" } }),
+    spegni: (f) => ({ filters: { ...f, maxPrice: "" } }),
+  },
+  {
+    label: "⬆ Prima i più economici",
+    attivo: (_f, s) => s === "price_asc",
+    accendi: () => ({ sort: "price_asc" }),
+    spegni: () => ({ sort: "recent" }),
+  },
+];
+
 interface Props {
   /** Prima pagina e conteggi, gia' pronti dal server (SSR). */
   initial: CatalogPage;
@@ -210,6 +246,12 @@ export function CatalogSection({ initial }: Props) {
     setFilters(EMPTY);
   }
 
+  function rapido(r: Rapido) {
+    const esito = r.attivo(filters, sort) ? r.spegni(filters) : r.accendi(filters);
+    if (esito.filters) setFilters(esito.filters);
+    if (esito.sort) setSort(esito.sort);
+  }
+
   // Dai conteggi del server alle prop del pannello filtri (invariato).
   const categoryNames: Record<string, string> = {};
   const catCounts: Record<string, number> = {};
@@ -253,6 +295,7 @@ export function CatalogSection({ initial }: Props) {
         resultsCount={total}
         sort={sort}
         onSort={setSort}
+        onRapido={rapido}
       />
 
       {error && <p className="text-pink-ink text-sm mb-4">⚠ {error}</p>}
@@ -323,6 +366,7 @@ interface FiltersProps {
   resultsCount: number;
   sort: SortKey;
   onSort: (s: SortKey) => void;
+  onRapido: (r: Rapido) => void;
 }
 
 function Filters({
@@ -351,6 +395,7 @@ function Filters({
   resultsCount,
   sort,
   onSort,
+  onRapido,
 }: FiltersProps) {
   // Prima dell'hydration teniamo il pannello CHIUSO (coerente col nuovo
   // default): niente flash di filtri aperti al primo paint.
@@ -368,8 +413,7 @@ function Filters({
 
   return (
     <div className="mb-6 sm:mb-8">
-      {/* Riga compatta: search prende tutto, bottone filtri solo icona
-          su mobile, label completa da sm+ */}
+      {/* Riga compatta: la ricerca prende tutto, poi il bottone filtri */}
       <div className="mb-3 flex items-stretch gap-2">
         <div className="relative flex-1 min-w-0">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft text-lg pointer-events-none">
@@ -393,19 +437,16 @@ function Filters({
           aria-label={panelVisible ? "Nascondi filtri" : "Mostra filtri"}
           className={
             "btn text-sm flex-shrink-0 inline-flex items-center justify-center gap-1.5 relative " +
-            // Mobile: quadrato compatto; sm+: padding standard + label
-            "w-11 px-0 sm:w-auto sm:px-4 " +
+            "px-3 sm:px-4 " +
             // Logica colore invertita: chiuso = primary (invita ad aprire),
             // aperto = ghost (azione neutra). Il badge col numero indica
             // gia' se ci sono filtri attivi, niente bisogno di tinta extra.
             (panelVisible ? "btn-ghost" : "btn-primary")
           }
         >
-          {/* Su mobile il glifo cambia in base allo stato (+/−) */}
-          <span aria-hidden="true" className="sm:hidden text-lg leading-none font-bold">
-            {panelVisible ? "−" : "+"}
-          </span>
-          <span aria-hidden="true" className="hidden sm:inline">⚙</span>
+          {/* Su mobile "Filtri" per esteso: il "+" di prima non si capiva */}
+          <span aria-hidden="true">⚙</span>
+          <span className="sm:hidden">Filtri</span>
           <span className="hidden sm:inline">
             {panelVisible ? "Nascondi filtri" : "Mostra filtri"}
           </span>
@@ -455,6 +496,28 @@ function Filters({
             <span className="hidden sm:inline">✕ Azzera</span>
           </button>
         )}
+      </div>
+
+      <div className="-mx-4 px-4 sm:mx-0 sm:px-0 mb-1 flex gap-2 overflow-x-auto sm:flex-wrap scrollbar-none" style={{ scrollbarWidth: "none" }}>
+        {RAPIDI.map((r) => {
+          const on = r.attivo(filters, sort);
+          return (
+            <button
+              key={r.label}
+              type="button"
+              onClick={() => onRapido(r)}
+              aria-pressed={on}
+              className={
+                "flex-shrink-0 inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all " +
+                (on
+                  ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
+                  : "bg-white/70 text-ink ring-1 ring-ink/10 hover:bg-white hover:ring-ink/20")
+              }
+            >
+              {r.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Backdrop del bottom-sheet (solo mobile) */}
