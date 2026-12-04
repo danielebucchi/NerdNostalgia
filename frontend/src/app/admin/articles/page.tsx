@@ -73,6 +73,25 @@ function ArticlesListContent() {
       .catch(() => setEspansioni([]));
   }, []);
   const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
+
+  // I filtri stanno nell'indirizzo: entrando in un articolo e tornando
+  // indietro la lista e' quella di prima (e si puo' salvare fra i preferiti).
+  useEffect(() => {
+    const qs = new URLSearchParams();
+    qs.set("status", status); // anche vuoto: "Tutti" e' diverso dal default PUBLISHED
+    if (sort !== "manual") qs.set("sort", sort);
+    if (debouncedQuery) qs.set("search", debouncedQuery);
+    if (unlinked) qs.set("unlinked", unlinked);
+    if (cardCondition) qs.set("card_condition", cardCondition);
+    if (firstEdition) qs.set("first_edition", "true");
+    if (cartaLuca) qs.set("carta_luca", "true");
+    if (soloCarte) qs.set("solo_carte", "true");
+    if (espansione) qs.set("card_collection", espansione);
+    const url = `${window.location.pathname}?${qs}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, soloCarte, espansione]);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
