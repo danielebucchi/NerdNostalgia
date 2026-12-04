@@ -62,32 +62,35 @@ def test_vinted_title_keeps_letter_codes_and_flags():
     assert vinted_title(c) == "Mago Nero LOB-IT005 reverse legend of blue eyes IT yu-gi-oh near mint"
 
 
-def test_vinted_price_is_cardtrader_minimum_plus_two_rounded_up():
-    """La regola usata su Vinted: +2..3 € sul minimo, all'euro superiore."""
+def test_vinted_price_is_the_site_price_plus_two_rounded_up():
+    """La regola usata su Vinted: +2..3 € sul prezzo, all'euro superiore.
+    Senza articolo sul sito la base e' il prezzo della carta."""
     from decimal import Decimal
     from utils.card_listing import vinted_price
-    assert vinted_price(_carta(cardtrader_price=Decimal("2.60"))) == 5.0     # +2,40
-    assert vinted_price(_carta(cardtrader_price=Decimal("12.10"))) == 15.0   # +2,90
-    assert vinted_price(_carta(cardtrader_price=Decimal("3.00"))) == 5.0     # +2 esatti
+
+    def v(prezzo):
+        return vinted_price(_carta(list_price=Decimal(prezzo)))
+    assert v("2.60") == 5.0      # +2,40
+    assert v("12.10") == 15.0    # +2,90
+    assert v("3.00") == 5.0      # +2 esatti
     # Sopra i 15 € il ricarico cresce (+15% della parte sopra i 15), senza salti
-    assert vinted_price(_carta(cardtrader_price=Decimal("15.00"))) == 17.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("20.00"))) == 23.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("30.00"))) == 35.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("50.00"))) == 58.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("100.00"))) == 115.0
+    assert (v("15.00"), v("20.00"), v("30.00"), v("50.00"), v("100.00")) == (17.0, 23.0, 35.0, 58.0, 115.0)
     # Carte economiche: sotto 0,90 → 1 €; intorno all'euro (±0,10) → 2 €
-    assert vinted_price(_carta(cardtrader_price=Decimal("0.13"))) == 1.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("0.89"))) == 1.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("0.90"))) == 2.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("1.10"))) == 2.0
+    assert (v("0.13"), v("0.89"), v("0.90"), v("1.10")) == (1.0, 1.0, 2.0, 2.0)
     # Da 1,11 a 1,90 → 3 €, poi la regola +2 riprende senza salti
-    assert vinted_price(_carta(cardtrader_price=Decimal("1.11"))) == 3.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("1.20"))) == 3.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("1.90"))) == 3.0
-    assert vinted_price(_carta(cardtrader_price=Decimal("1.95"))) == 4.0
-    # Senza minimo CardTrader: dal prezzo della carta
-    assert vinted_price(_carta(cardtrader_price=None, list_price=Decimal("1.50"))) == 3.0  # scalino 1,11-1,90
-    assert vinted_price(_carta(cardtrader_price=None)) is None
+    assert (v("1.11"), v("1.20"), v("1.90"), v("1.95")) == (3.0, 3.0, 3.0, 4.0)
+    assert vinted_price(_carta()) is None                    # niente prezzo: niente proposta
+
+
+def test_vinted_price_starts_from_the_site_not_from_cardtrader():
+    """Dusclops Poor inglese: sul sito a 2 €, su CardTrader una sola offerta
+    a 14,21. Vinted parte dai 2 del sito (→ 4), non dai 14 (→ 17)."""
+    from decimal import Decimal
+    from models.db import Article
+    from utils.card_listing import vinted_price
+    carta = _carta(cardtrader_price=Decimal("14.21"), list_price=Decimal("15.25"))
+    carta.article = Article(title="Dusclops", price=Decimal("2.00"))
+    assert vinted_price(carta) == 4.0
 
 
 def test_variations_menu_is_ordered_by_set_and_printed_number():

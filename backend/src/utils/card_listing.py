@@ -672,12 +672,19 @@ def regola_carte(base: float, scalini) -> float:
 
 
 def vinted_price(card: PersonalCard) -> Optional[float]:
-    """Prezzo per Vinted: la regola (regola_carte) sul minimo CardTrader, o
-    sul prezzo della carta se il minimo non c'e'."""
-    try:
-        base = base_regola(card)
-    except ValueError:
-        return None
+    """Prezzo per Vinted: la regola (regola_carte) sul prezzo del SITO
+    dell'articolo, o della carta se non e' sul sito. Non sul minimo
+    CardTrader: con poche offerte (una sola Poor inglese a 14 euro) il
+    minimo e' il prezzo di un singolo venditore, e Vinted usciva a 17 euro
+    per una carta venduta a 2 sul sito."""
+    articolo = getattr(card, "article", None)
+    if articolo is not None and articolo.price is not None and float(articolo.price) > 0:
+        base = float(articolo.price)
+    else:
+        try:
+            base = sale_price(card)
+        except ValueError:
+            return None
     return regola_carte(base, VINTED_SCALINI)
 
 
