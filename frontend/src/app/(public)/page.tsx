@@ -61,9 +61,7 @@ export default async function HomePage() {
               </span>
             )}
             <h1 className="display text-2xl sm:text-4xl text-ink leading-[1.1] mb-2 sm:mb-3">
-              Le tue <span className="text-pink-ink">nerderie</span>,
-              <br className="hidden sm:inline" />{" "}
-              casa dolce casa.
+              Nerd <span className="text-pink-ink">Nostalgia</span>
             </h1>
             <p className="text-ink-soft text-sm sm:text-base max-w-md mx-auto md:mx-0 leading-relaxed">
               Videogiochi vintage, carte Pokémon, Funko e gadget retro selezionati
