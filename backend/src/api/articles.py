@@ -499,6 +499,8 @@ def get_article(
         risposta.vinted_description = vinted_description(carta)
         risposta.vinted_price_suggested = vinted_price(carta)
         risposta.collection_card_id = carta.id
+        risposta.collection_cardtrader_error = carta.cardtrader_error
+        risposta.collection_ebay_error = carta.ebay_error
     return risposta
 
 

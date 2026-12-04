@@ -185,6 +185,7 @@ def _pubblica_gruppo(db: Session, chiave: str, titolo: str, carte: List[Personal
     for c in carte:
         c.ebay_listing_id = listing_id
         c.ebay_synced_at = adesso
+        c.ebay_error = None
     db.commit()
 
 

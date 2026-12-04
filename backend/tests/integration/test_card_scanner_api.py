@@ -1230,3 +1230,27 @@ def test_cards_from_before_get_the_cover_once(client, admin_headers, db_session)
     assert len(card.images) == len(carta["images"])
     assert client.post("/api/card-scanner/copertine", headers=admin_headers).json()["carte"] == 0
     assert client.post("/api/card-scanner/copertine").status_code == 401
+
+
+def test_marketplace_refusal_stays_written_on_the_card(client, admin_headers, db_session, monkeypatch):
+    """CardTrader che rifiuta: il motivo resta sulla carta e nella scheda
+    dell'articolo, finche' una pubblicazione non riesce."""
+    from utils import cardtrader_client as ct_mod
+    carta = _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+
+    def rifiuta(**kw):
+        raise ct_mod.CardTraderError("properties non valide", 422)
+    monkeypatch.setattr(ct_mod, "create_product", rifiuta)
+    r = client.post(f"/api/card-scanner/cards/{carta['id']}/publish", headers=admin_headers,
+                    json={"cardtrader": True})
+    assert r.json()["cardtrader"]["ok"] is False
+    card = db_session.get(PersonalCard, carta["id"])
+    db_session.refresh(card)
+    assert "properties non valide" in card.cardtrader_error
+    assert "properties non valide" in client.get(f"/api/articles/{art_id}").json()["collection_cardtrader_error"]
+
+    monkeypatch.setattr(ct_mod, "create_product", lambda **kw: {"resource": {"id": 9}})
+    assert client.post(f"/api/card-scanner/cards/{carta['id']}/cardtrader", headers=admin_headers).status_code == 200
+    db_session.refresh(card)
+    assert card.cardtrader_error is None and card.cardtrader_product_id == 9

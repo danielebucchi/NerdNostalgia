@@ -203,6 +203,9 @@ export function CardTraderBox({
           ) : (
             <p className="text-ink-soft">Non è su CardTrader.</p>
           )}
+          {article.collection_cardtrader_error && (
+            <p className="text-pink-ink font-semibold">⚠ CardTrader ha rifiutato: {article.collection_cardtrader_error}</p>
+          )}
           <p className="text-ink-soft">
             È una carta della collezione: su CardTrader si mette, si aggiorna e si ritira dallo scanner carte (Collezione).
           </p>

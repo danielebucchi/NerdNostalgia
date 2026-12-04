@@ -109,6 +109,9 @@ export interface Article {
   /** Carta della collezione (scanner) venduta tramite l'articolo: su
    * CardTrader ed eBay si gestisce dalla collezione. Solo nel singolo articolo. */
   collection_card_id?: number | null;
+  /** L'ultimo rifiuto di CardTrader / eBay sulla carta della collezione. */
+  collection_cardtrader_error?: string | null;
+  collection_ebay_error?: string | null;
   cardtrader_synced_at: string | null;
   created_at: string;
   updated_at: string;
@@ -346,6 +349,10 @@ export interface PersonalCard {
   /** Inserzione eBay con varianti di cui la carta e' una voce. */
   ebay_group_key?: string | null;
   ebay_synced_at?: string | null;
+  /** L'ultimo rifiuto di CardTrader / eBay ("30/11 14:20 — motivo"), finche'
+   *  una pubblicazione su quel canale non riesce. */
+  cardtrader_error?: string | null;
+  ebay_error?: string | null;
   article_id?: number | null;
   site_status?: "DRAFT" | "PUBLISHED" | "SOLD" | "ARCHIVED" | null;
   ebay_url?: string | null;

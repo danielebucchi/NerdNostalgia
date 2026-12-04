@@ -113,6 +113,10 @@ class PersonalCard(BaseModel):
     # Inserzione con varianti di cui la carta e' una voce (None = da sola).
     ebay_group_key = Column(String(50), index=True)
     ebay_synced_at = Column(DateTime)
+    # L'ultimo rifiuto del canale ("30/11 14:20 — motivo"): resta finche'
+    # una pubblicazione su quel canale non riesce.
+    cardtrader_error = Column(Text)
+    ebay_error = Column(Text)
     # Articolo del sito (vetrina) con cui la carta e' in vendita anche li'.
     # Gli ordini passano dagli articoli: la carta ne ha uno solo, che si
     # ripubblica invece di duplicarlo.

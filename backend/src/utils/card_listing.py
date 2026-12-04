@@ -259,8 +259,22 @@ def publish_cardtrader(db: Session, card: PersonalCard) -> Dict[str, Any]:
         card.cardtrader_product_id = _extract_product_id(resp)
         azione = "created"
     card.cardtrader_synced_at = _now()
+    card.cardtrader_error = None
     db.commit()
     return {"action": azione, "product_id": card.cardtrader_product_id, "price_eur": prezzo}
+
+
+def segna_errore(db: Session, card: PersonalCard, canale: str, motivo: str) -> None:
+    """Il rifiuto di CardTrader o eBay resta scritto sulla carta, con la
+    data, finche' una pubblicazione su quel canale non riesce. Da chiamare
+    dopo il rollback del tentativo fallito."""
+    campo = {"cardtrader": "cardtrader_error", "ebay": "ebay_error"}.get(canale)
+    if campo is None:
+        return
+    from zoneinfo import ZoneInfo
+    quando = datetime.now(ZoneInfo("Europe/Rome")).strftime("%d/%m %H:%M")
+    setattr(card, campo, f"{quando} — {motivo}"[:1000])
+    db.commit()
 
 
 def unpublish_cardtrader(db: Session, card: PersonalCard) -> None:
@@ -504,6 +518,7 @@ def publish_ebay(db: Session, card: PersonalCard) -> Dict[str, Any]:
         card.ebay_listing_id = pub.get("listingId")
         eb.promuovi(card.ebay_listing_id)
     card.ebay_synced_at = _now()
+    card.ebay_error = None
     db.commit()
     return {"action": azione, "listing_id": card.ebay_listing_id, "price_eur": prezzo,
             "url": ebay_listing_url(card)}
@@ -895,6 +910,7 @@ def riallinea_canali(db: Session, card: PersonalCard, cambiati: set, admin_id: i
         except (ValueError, ct.CardTraderError, eb.EbayError) as exc:
             db.rollback()
             avvisi[canale] = str(exc)
+            segna_errore(db, card, canale, str(exc))
 
     if card.cardtrader_product_id:
         def cardtrader():

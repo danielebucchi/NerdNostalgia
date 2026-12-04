@@ -138,6 +138,9 @@ class PersonalCardResponse(BaseModel):
     # Chiave dell'inserzione con varianti di cui la carta e' una voce.
     ebay_group_key: Optional[str] = None
     ebay_synced_at: Optional[datetime] = None
+    # L'ultimo rifiuto di CardTrader / eBay, finche' non si riesce a pubblicare.
+    cardtrader_error: Optional[str] = None
+    ebay_error: Optional[str] = None
     article_id: Optional[int] = None
     # Stato dell'articolo sul sito: PUBLISHED / SOLD / ARCHIVED / DRAFT
     site_status: Optional[str] = None

@@ -2124,10 +2124,16 @@ function RigaCarta({
       <CampoPrezzo etichetta="CardTrader" valore={c.list_price_cardtrader} auto={c.cardtrader_price_auto}
         onSalva={(v) => salvaPrezzo("list_price_cardtrader", v)} />
       {statoCardTrader}
+      {c.cardtrader_error && (
+        <span className="col-span-3 text-pink-ink whitespace-normal">⚠ CardTrader ha rifiutato: {c.cardtrader_error}</span>
+      )}
       <span>eBay</span>
       <CampoPrezzo etichetta="eBay" valore={c.list_price_ebay} auto={c.ebay_price_auto}
         onSalva={(v) => salvaPrezzo("list_price_ebay", v)} />
       {statoEbay}
+      {c.ebay_error && (
+        <span className="col-span-3 text-pink-ink whitespace-normal">⚠ eBay ha rifiutato: {c.ebay_error}</span>
+      )}
     </div>
   );
 

@@ -186,6 +186,9 @@ export function EbayPublishBox({
           ) : (
             <p className="text-ink-soft">Non è su eBay.</p>
           )}
+          {article.collection_ebay_error && (
+            <p className="text-pink-ink font-semibold">⚠ eBay ha rifiutato: {article.collection_ebay_error}</p>
+          )}
           <p className="text-ink-soft">
             È una carta della collezione: su eBay si mette, si aggiorna e si ritira dallo scanner carte (Collezione).
           </p>

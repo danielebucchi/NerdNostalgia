@@ -818,14 +818,20 @@ def ebay_sold_url(card_id: int, db: Session = Depends(get_db), _admin: User = De
 
 # ── Collezione: vendita ───────────────────────────────────────────
 
-def _esegui(fn, db: Session, card: PersonalCard):
+def _esegui(fn, db: Session, card: PersonalCard, canale: Optional[str] = None):
+    """`canale` (cardtrader / ebay): il rifiuto resta scritto sulla carta."""
     try:
         return fn(db, card)
     except ValueError as exc:
+        db.rollback()
+        if canale:
+            cl.segna_errore(db, card, canale, str(exc))
         raise HTTPException(400, str(exc)) from exc
     except (ct.CardTraderError, eb.EbayError) as exc:
         db.rollback()
         detail = f"{exc} (body={exc.body})" if getattr(exc, "body", None) else str(exc)
+        if canale:
+            cl.segna_errore(db, card, canale, detail)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail) from exc
 
 
@@ -872,10 +878,12 @@ def publish_everywhere(
         except (ValueError, ct.CardTraderError, eb.EbayError) as exc:
             db.rollback()
             esiti[nome] = EsitoCanale(ok=False, detail=str(exc))
+            cl.segna_errore(db, card, nome, str(exc))
         except Exception as exc:  # noqa: BLE001 — un canale non ferma gli altri
             db.rollback()
             LOGGER.exception("Pubblicazione %s della carta %s fallita", nome, card_id)
             esiti[nome] = EsitoCanale(ok=False, detail=str(exc))
+            cl.segna_errore(db, card, nome, str(exc))
         db.refresh(card)
     return esiti
 
@@ -883,7 +891,7 @@ def publish_everywhere(
 @router.post("/cards/{card_id}/cardtrader")
 def publish_cardtrader(card_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
     _guard_cardtrader()
-    return _esegui(cl.publish_cardtrader, db, _card_or_404(db, card_id))
+    return _esegui(cl.publish_cardtrader, db, _card_or_404(db, card_id), "cardtrader")
 
 
 @router.delete("/cards/{card_id}/cardtrader")
@@ -932,6 +940,8 @@ def publish_ebay_group(payload: EbayGroupRequest, db: Session = Depends(get_db),
     except eb.EbayError as exc:
         db.rollback()
         detail = f"{exc} (body={exc.body})" if getattr(exc, "body", None) else str(exc)
+        for c in carte:
+            cl.segna_errore(db, c, "ebay", f"inserzione con varianti: {detail}")
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail) from exc
 
 
@@ -988,7 +998,7 @@ def list_ebay_groups(db: Session = Depends(get_db), _admin: User = Depends(requi
 
 @router.post("/cards/{card_id}/ebay")
 def publish_ebay(card_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
-    return _esegui(cl.publish_ebay, db, _card_or_404(db, card_id))
+    return _esegui(cl.publish_ebay, db, _card_or_404(db, card_id), "ebay")
 
 
 @router.delete("/cards/{card_id}/ebay")
