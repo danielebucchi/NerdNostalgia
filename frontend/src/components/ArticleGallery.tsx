@@ -12,7 +12,7 @@ interface Props {
 export function ArticleGallery({ images, title }: Props) {
   const [open, setOpen] = useState(false);
   const [startIndex, setStartIndex] = useState(0);
-  // Indice slide corrente nello swipe mobile (per i pallini)
+  // Indice slide corrente nello swipe mobile (per le miniature)
   const [current, setCurrent] = useState(0);
   const stripRef = useRef<HTMLDivElement>(null);
 
@@ -22,6 +22,12 @@ export function ArticleGallery({ images, title }: Props) {
   function openAt(i: number) {
     setStartIndex(i);
     setOpen(true);
+  }
+
+  function vaiA(i: number) {
+    const el = stripRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+    setCurrent(i);
   }
 
   function onStripScroll() {
@@ -66,21 +72,28 @@ export function ArticleGallery({ images, title }: Props) {
                 </button>
               ))}
             </div>
+            {/* Miniature al posto dei pallini: si vede subito che c'e' il
+                retro (o il difetto fotografato) e ci si va con un tocco. */}
             {images.length > 1 && (
-              <div className="flex justify-center gap-1.5 mt-3" aria-hidden="true">
-                {images.map((_, i) => (
-                  <span
-                    key={i}
-                    className={`h-2 rounded-full transition-all duration-200 ${
-                      i === current ? "w-5 bg-pink-deep" : "w-2 bg-ink/20"
+              <div className="flex justify-center gap-2 mt-3">
+                {images.map((img, i) => (
+                  <button
+                    key={img}
+                    type="button"
+                    onClick={() => vaiA(i)}
+                    aria-label={`Foto ${i + 1} di ${images.length}`}
+                    aria-current={i === current}
+                    className={`w-12 h-12 rounded-xl overflow-hidden bg-white p-0.5 transition-all ${
+                      i === current ? "ring-2 ring-pink-deep" : "ring-1 ring-ink/15 opacity-70"
                     }`}
-                  />
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={thumbs[i] ?? img} alt="" loading="lazy" className="w-full h-full object-cover rounded-lg" />
+                  </button>
                 ))}
               </div>
             )}
-            <p className="text-[11px] text-ink-soft mt-2 text-center">
-              {images.length > 1 ? "Scorri per le altre foto · " : ""}Tocca per ingrandire
-            </p>
+            <p className="text-[11px] text-ink-soft mt-2 text-center">Tocca la foto per ingrandire</p>
           </>
         )}
       </div>
