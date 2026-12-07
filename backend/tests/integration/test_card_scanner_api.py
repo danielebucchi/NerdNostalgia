@@ -1444,3 +1444,23 @@ def test_identical_cards_in_an_ebay_variations_listing_are_merged(client, admin_
     db_session.expire_all()
     tenuta = db_session.get(PersonalCard, nel_gruppo["id"])
     assert tenuta.ebay_group_key == "NN-GRP-1" and tenuta.article.quantity == 3
+
+
+def test_next_copy_of_a_card_in_an_ebay_variations_listing_updates_its_entry(
+        client, admin_headers, db_session, monkeypatch):
+    """Staryu 65_02 su una carta nell'inserzione eBay con varianti: la sua
+    voce si riscrive con la quantita' 2 (prima restava a 1 su eBay)."""
+    from utils import ebay_variations
+    riscritte = []
+    monkeypatch.setattr(ebay_variations, "stato_voci", lambda db, card: ({}, {}))
+    monkeypatch.setattr(ebay_variations, "aggiorna_voce",
+                        lambda db, card, prima: riscritte.append((card.id, card.quantity)))
+    prima = client.post(f"/api/card-scanner/scans/{_carica(client, admin_headers, '65_001.jpg').json()['id']}/confirm",
+                        json={"blueprint_id": 10}, headers=admin_headers).json()
+    card = db_session.get(PersonalCard, prima["id"])
+    card.ebay_group_key, card.ebay_listing_id = "NN-GRP-1", "LST9"
+    db_session.commit()
+    seconda = client.post(f"/api/card-scanner/scans/{_carica(client, admin_headers, '65_002.jpg').json()['id']}/confirm",
+                          json={"blueprint_id": 10}, headers=admin_headers).json()
+    assert seconda["id"] == prima["id"] and seconda["quantity"] == 2
+    assert riscritte == [(prima["id"], 2)]

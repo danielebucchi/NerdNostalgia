@@ -62,23 +62,14 @@ def _guard_cardtrader():
         )
 
 
-def _riallinea_quantita(db: Session, card: PersonalCard, admin_id: int) -> None:
+def _riallinea_quantita(db: Session, card: PersonalCard, admin_id: int, voci_prima=None) -> None:
     """Copia in piu' di una carta gia' in vendita: le inserzioni prendono la
-    quantita' nuova. Best-effort per canale; le inserzioni eBay con varianti
-    si aggiornano ripubblicandole dallo scanner."""
-    canali = []
-    if card.article is not None and card.article.status.value == "PUBLISHED":
-        canali.append(("sito", lambda: cl.publish_site(db, card, admin_id)))
-    if card.cardtrader_product_id:
-        canali.append(("cardtrader", lambda: cl.publish_cardtrader(db, card)))
-    if card.ebay_listing_id and not card.ebay_group_key:
-        canali.append(("ebay", lambda: cl.publish_ebay(db, card)))
-    for nome, fn in canali:
-        try:
-            fn()
-        except Exception as exc:  # noqa: BLE001
-            db.rollback()
-            LOGGER.warning("Quantita' della carta %s non aggiornata su %s: %s", card.id, nome, exc)
+    quantita' nuova su ogni canale, compresa la voce dell'inserzione eBay con
+    varianti (prima restava alla quantita' vecchia). Ogni canale va per
+    conto suo; un rifiuto resta scritto sulla carta (riallinea_canali)."""
+    avvisi = cl.riallinea_canali(db, card, {"quantity"}, admin_id, voci_prima)
+    for nome, errore in avvisi.items():
+        LOGGER.warning("Quantita' della carta %s non aggiornata su %s: %s", card.id, nome, errore)
 
 
 def _nomi_italiani(db: Session, card: PersonalCard) -> None:
@@ -367,7 +358,10 @@ def _scarta_se_ricaricato(db: Session, scan: CardScan) -> None:
     for g in gemelli:
         if learn._somiglianza(g.dhash, scan.dhash) >= SOGLIA_RICARICATO:
             scan.status = CardScanStatus.DISCARDED
-            scan.error = f"Gia' caricato: e' lo stesso file dello scan #{g.id}"
+            base, punto, est = (scan.original_filename or "").rpartition(".")
+            altra = f"{base}_02.{est}" if punto else f"{scan.original_filename}_02"
+            scan.error = (f"Gia' caricato: e' lo stesso file dello scan #{g.id}. Se e' un'altra copia "
+                          f"della carta, ricaricala come {altra}")
             db.commit()
             return
 
@@ -539,6 +533,7 @@ def confirm_scan(
                         PersonalCard.status == PersonalCardStatus.IN_STOCK)
                 .order_by(PersonalCard.id).first())
     if copia_di is not None:
+        voci_prima = ebay_variations.stato_voci(db, copia_di)
         copia_di.quantity = int(copia_di.quantity or 1) + payload.quantity
         scan.status = CardScanStatus.CONFIRMED
         scan.personal_card_id = copia_di.id
@@ -547,7 +542,7 @@ def confirm_scan(
             img = _immagine_salvata(scan.image_url)
             scan.dhash = ci.dhash(img) if img is not None else None
         learn.learn_from_confirmation(db, scan, copia_di, bp.expansion_code or "")
-        _riallinea_quantita(db, copia_di, _admin.id)
+        _riallinea_quantita(db, copia_di, _admin.id, voci_prima)
         db.refresh(copia_di)
         return _to_response(copia_di)
 
