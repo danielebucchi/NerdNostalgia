@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { CameraCapture, supportsInAppCamera } from "@/components/admin/CameraCapture";
+import { AccorpaDoppie } from "@/components/admin/AccorpaDoppie";
 import { ExpansionCombobox } from "@/components/admin/ExpansionCombobox";
 import { thumbUrlFor } from "@/lib/images";
 import type { PersonalCard } from "@/lib/types";
@@ -1292,6 +1293,7 @@ function Collezione({
 }) {
   const [selezione, setSelezione] = useState<Set<number>>(new Set());
   const [cerca, setCerca] = useState("");
+  const [doppieAperte, setDoppieAperte] = useState(false);
   // La vista resta quella dell'ultima volta: di solito si torna per
   // mettere in vendita le carte appena confermate.
   const [vista, setVistaStato] = useState<Vista>("da_caricare");
@@ -1536,8 +1538,21 @@ function Collezione({
             }}>
             🔄 Controlla vendite
           </button>
+          <button type="button" className="btn btn-ghost text-sm" disabled={busy}
+            title="Trova le copie identiche (stessa carta, lingua, condizione, reverse, 1ª ed.) e le accorpa in una con la quantità sommata, su sito, CardTrader ed eBay"
+            onClick={() => setDoppieAperte(true)}>
+            🧩 Accorpa uguali
+          </button>
         </div>
       </div>
+      {doppieAperte && (
+        <AccorpaDoppie
+          onChiudi={(cambiate) => {
+            setDoppieAperte(false);
+            if (cambiate) onCerca(cerca);
+          }}
+        />
+      )}
 
       <div className="flex gap-2 mb-3 flex-wrap items-center">
       <div className="flex gap-1 overflow-x-auto max-w-full rounded-2xl bg-white/50 ring-1 ring-ink/8 p-1 whitespace-nowrap" role="tablist">

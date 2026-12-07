@@ -307,6 +307,24 @@ export interface EsitoVendite {
 }
 export const controllaVendite = () => adminApi.post<EsitoVendite>(`${B}/sync-sales`);
 
+/** Carte identiche in collezione (stessa carta, lingua, condizione,
+ *  reverse, 1ª ed.): la prima di ogni gruppo è quella che si tiene. */
+export interface GruppoDoppie {
+  nome: string;
+  dettagli: string;
+  carte: { id: number; quantity: number; canali: string[]; bloccata: string }[];
+}
+export interface EsitoAccorpa {
+  card_id: number;
+  quantity: number;
+  accorpate: number[];
+  canali: string[];
+  avvisi: Record<string, string>;
+}
+export const carteDoppie = () => adminApi.get<GruppoDoppie[]>(`${B}/duplicates`);
+export const accorpaCarte = (cardIds: number[]) =>
+  adminApi.post<EsitoAccorpa>(`${B}/merge`, { card_ids: cardIds });
+
 export const gruppiEbay = () => adminApi.get<GruppoEbay[]>(`${B}/ebay-groups`);
 
 /** Le carte in un'unica inserzione con varianti; con groupKey si aggiungono

@@ -1317,3 +1317,68 @@ def test_sold_card_page_lists_the_other_copies_on_sale(client, admin_headers, db
     copie = client.get(f"/api/articles/{venduta}").json()["other_copies"]
     assert [c["id"] for c in copie] == [in_vendita]
     assert copie[0]["price"] == 4.40
+
+
+def test_identical_cards_merge_into_one_with_the_quantity_everywhere(client, admin_headers, db_session, mondo_finto, monkeypatch):
+    """Due copie identiche: si tiene quella con piu' canali, l'altra si
+    ritira e si cancella, e la tenuta va a quantita' 2 su sito e CardTrader
+    (anche dove era in vendita solo l'altra)."""
+    from models.db import Article, ArticleStatus
+    from utils import cardtrader_client as ct
+    aggiornati = []
+    monkeypatch.setattr(ct, "update_product", lambda pid, **kw: aggiornati.append((pid, kw)))
+    tolti = []
+    monkeypatch.setattr(ct, "delete_product", lambda pid: tolti.append(pid))
+    a = _carta_confermata(client, admin_headers)
+    b = _carta_confermata(client, admin_headers)
+    client.post(f"/api/card-scanner/cards/{a['id']}/site", headers=admin_headers)
+    client.post(f"/api/card-scanner/cards/{a['id']}/cardtrader", headers=admin_headers)
+    art_b = client.post(f"/api/card-scanner/cards/{b['id']}/site", headers=admin_headers).json()["article_id"]
+
+    gruppi = client.get("/api/card-scanner/duplicates", headers=admin_headers).json()
+    assert len(gruppi) == 1
+    assert [c["id"] for c in gruppi[0]["carte"]] == [a["id"], b["id"]]   # prima quella con piu' canali
+    assert gruppi[0]["carte"][0]["canali"] == ["sito", "cardtrader"]
+
+    r = client.post("/api/card-scanner/merge", headers=admin_headers, json={"card_ids": [b["id"], a["id"]]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"card_id": a["id"], "quantity": 2, "accorpate": [b["id"]],
+                        "canali": ["cardtrader", "sito"], "avvisi": {}}
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, b["id"]) is None
+    assert db_session.get(Article, art_b).status == ArticleStatus.ARCHIVED
+    tenuta = db_session.get(PersonalCard, a["id"])
+    assert tenuta.quantity == 2 and tenuta.article.quantity == 2
+    assert aggiornati[-1][1]["quantity"] == 2
+    assert client.get("/api/card-scanner/duplicates", headers=admin_headers).json() == []
+
+
+def test_cards_in_different_condition_are_not_merged(client, admin_headers, db_session):
+    a = _carta_confermata(client, admin_headers)
+    b = _carta_confermata(client, admin_headers)
+    db_session.get(PersonalCard, b["id"]).condition = "Poor"
+    db_session.commit()
+    assert client.get("/api/card-scanner/duplicates", headers=admin_headers).json() == []
+    r = client.post("/api/card-scanner/merge", headers=admin_headers, json={"card_ids": [a["id"], b["id"]]})
+    assert r.status_code == 400 and "identiche" in r.json()["detail"]
+
+
+def test_merge_stops_if_a_marketplace_does_not_answer(client, admin_headers, db_session, monkeypatch):
+    """Se CardTrader non risponde ritirando la copia, la copia resta com'e'
+    (in vendita e in collezione) e la tenuta non cambia."""
+    from utils import cardtrader_client as ct
+    a = _carta_confermata(client, admin_headers)
+    b = _carta_confermata(client, admin_headers)
+    client.post(f"/api/card-scanner/cards/{a['id']}/site", headers=admin_headers)
+    client.post(f"/api/card-scanner/cards/{a['id']}/cardtrader", headers=admin_headers)
+    db_session.get(PersonalCard, b["id"]).cardtrader_product_id = 888
+    db_session.commit()
+
+    def giu(pid):
+        raise ct.CardTraderError("CardTrader non risponde", status=503)
+    monkeypatch.setattr(ct, "delete_product", giu)
+    r = client.post("/api/card-scanner/merge", headers=admin_headers, json={"card_ids": [a["id"], b["id"]]})
+    assert r.status_code == 400 and "ritirare la carta" in r.json()["detail"]
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, b["id"]).cardtrader_product_id == 888
+    assert db_session.get(PersonalCard, a["id"]).quantity == 1

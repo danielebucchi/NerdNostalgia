@@ -913,6 +913,63 @@ def unpublish_site(card_id: int, db: Session = Depends(get_db), _admin: User = D
     return {"ok": True}
 
 
+# ── Collezione: carte identiche ───────────────────────────────────
+
+class CartaDoppia(BaseModel):
+    id: int
+    quantity: int
+    canali: List[str]
+    bloccata: str = ""
+
+
+class GruppoDoppie(BaseModel):
+    nome: str
+    dettagli: str
+    carte: List[CartaDoppia]
+
+
+@router.get("/duplicates", response_model=List[GruppoDoppie])
+def duplicates(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Le carte identiche in collezione, a gruppi: la prima e' quella che
+    si tiene accorpando."""
+    from utils import accorpa_carte as acc
+    out = []
+    for gruppo in acc.gruppi(db):
+        c = gruppo[0]
+        dettagli = " · ".join(p for p in (
+            cl.set_vetrina(c), c.printed_code or c.card_number, (c.language or "").upper(), c.condition,
+            "Reverse" if c.reverse else "", "1ª ed." if c.first_edition else "") if p)
+        out.append(GruppoDoppie(nome=cl.nome_vetrina(c), dettagli=dettagli, carte=[
+            CartaDoppia(id=x.id, quantity=x.quantity or 1, canali=acc.canali_attivi(x), bloccata=acc.bloccata(x))
+            for x in gruppo]))
+    return out
+
+
+class MergeRequest(BaseModel):
+    card_ids: List[int] = Field(..., min_length=2, max_length=50)
+
+
+class MergeResponse(BaseModel):
+    card_id: int
+    quantity: int
+    accorpate: List[int]
+    canali: List[str]
+    # Canali in cui la quantita' nuova non e' arrivata: canale → errore
+    avvisi: Dict[str, str] = {}
+
+
+@router.post("/merge", response_model=MergeResponse)
+def merge(payload: MergeRequest, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Accorpa carte identiche in una, con la quantita' sommata: le altre si
+    ritirano da ogni canale e si cancellano, quella tenuta si ripubblica con
+    la quantita' nuova dove almeno una era in vendita."""
+    from utils import accorpa_carte as acc
+    try:
+        return acc.accorpa(db, payload.card_ids, _admin.id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.post("/sync-sales")
 def sync_sales(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
     """Il controllo delle vendite su CardTrader/eBay subito, senza
