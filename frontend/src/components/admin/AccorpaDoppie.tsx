@@ -46,9 +46,10 @@ export function AccorpaDoppie({ onChiudi }: { onChiudi: (cambiate: boolean) => v
           <div>
             <h3 className="display text-lg text-ink">🧩 Accorpa carte uguali</h3>
             <p className="text-xs text-ink-soft mt-1">
-              Copie identiche (carta, lingua, condizione, reverse, 1ª ed.) diventano una carta con la quantità
-              sommata. Le altre si ritirano da sito, CardTrader ed eBay e si cancellano; quella tenuta va in
-              vendita con la quantità nuova dove almeno una lo era.
+              Copie identiche (carta, lingua, condizione, reverse, 1ª ed.), in vendita o ancora da mettere in
+              vendita, diventano una carta con la quantità sommata. Le altre si ritirano da sito, CardTrader ed
+              eBay e si cancellano; quella tenuta va in vendita con la quantità nuova dove almeno una lo era
+              (se nessuna era in vendita, resta da mettere in vendita).
             </p>
           </div>
           <button type="button" className="btn btn-ghost text-sm" onClick={() => onChiudi(cambiate)} aria-label="Chiudi">✕</button>

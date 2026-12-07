@@ -1382,3 +1382,25 @@ def test_merge_stops_if_a_marketplace_does_not_answer(client, admin_headers, db_
     db_session.expire_all()
     assert db_session.get(PersonalCard, b["id"]).cardtrader_product_id == 888
     assert db_session.get(PersonalCard, a["id"]).quantity == 1
+
+
+def test_identical_cards_not_yet_on_sale_are_merged_too(client, admin_headers, db_session, monkeypatch):
+    """Anche tra quelle da mettere in vendita: accorpate restano una, non
+    in vendita, con la quantita' sommata (nessun canale da toccare)."""
+    from utils import cardtrader_client as ct
+    chiamate = []
+    monkeypatch.setattr(ct, "create_product", lambda **kw: chiamate.append(kw))
+    a = _carta_confermata(client, admin_headers)
+    b = _carta_confermata(client, admin_headers)
+    c = _carta_confermata(client, admin_headers)
+    gruppi = client.get("/api/card-scanner/duplicates", headers=admin_headers).json()
+    assert [x["canali"] for x in gruppi[0]["carte"]] == [[], [], []]
+
+    r = client.post("/api/card-scanner/merge", headers=admin_headers,
+                    json={"card_ids": [a["id"], b["id"], c["id"]]})
+    assert r.status_code == 200, r.text
+    assert r.json()["quantity"] == 3 and r.json()["canali"] == []
+    assert chiamate == []
+    db_session.expire_all()
+    tenuta = db_session.get(PersonalCard, a["id"])
+    assert tenuta.quantity == 3 and tenuta.article_id is None
