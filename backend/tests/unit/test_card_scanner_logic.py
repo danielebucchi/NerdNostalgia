@@ -402,3 +402,23 @@ def test_orientation_without_tesseract_leaves_the_photo_as_is(monkeypatch):
         raise FileNotFoundError("tesseract")
     monkeypatch.setattr(subprocess, "run", manca)
     assert card_ocr.orientation(Image.new("RGB", (630, 880), "navy")) == 0
+
+
+def test_parallel_ocr_puts_each_reading_in_its_place(monkeypatch):
+    """Le letture girano insieme: ognuna deve finire nella sua zona (nome,
+    numero, carta intera) come leggendole una per volta."""
+    import time
+    from utils import card_ocr
+
+    def finto(img, psm, whitelist=None):
+        time.sleep(0.05 if img.height > 500 else 0)  # la carta intera finisce per ultima
+        return f"{img.size[0]}x{img.size[1]}/psm{psm}"
+    monkeypatch.setattr(card_ocr, "_tesseract", finto)
+    testi = card_ocr.ocr_card(Image.new("RGB", (630, 880), "white"))
+    g = card_ocr._grigio(Image.new("RGB", (630, 880), "white"), card_ocr.OCR_CARD_HEIGHT / 880)
+    fascia = card_ocr._fascia(g, 0.0, 0.12)
+    assert testi["top"] == "\n".join([
+        finto(fascia, 6), finto(fascia.resize((fascia.width * 2, fascia.height * 2)), 11),
+        finto(fascia.resize((fascia.width * 2, fascia.height * 2)), 6)])
+    assert testi["full"] == finto(g, 11)
+    assert testi["bottom"].endswith("/psm11") and testi["bottom"] != testi["full"]
