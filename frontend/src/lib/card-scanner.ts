@@ -186,6 +186,8 @@ export function nomeDelFronte(nome: string): string | null {
 export const analizza = (scanId: number, blueprint_id: number) =>
   adminApi.post<Scan>(`${B}/scans/${scanId}/features`, { blueprint_id });
 
+/** Scan scartato come doppione per sbaglio: torna in coda da confermare. */
+export const riprendiScan = (scanId: number) => adminApi.post<Scan>(`${B}/scans/${scanId}/restore`);
 export const scanInAttesa = () => adminApi.get<Scan[]>(`${B}/scans?status=PENDING`);
 
 export const ricerca = (

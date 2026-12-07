@@ -19,6 +19,7 @@ import {
   analizza,
   caricaRetro,
   caricaScan,
+  riprendiScan,
   cercaNellIndice,
   collezione,
   conferma,
@@ -674,7 +675,7 @@ function Caricamento({
 /* ── Coda da confermare ───────────────────────────────────────── */
 
 function CodaConferma({
-  coda,
+  coda: tutteLeScan,
   imp,
   onConfermata,
   onAggiornata,
@@ -688,6 +689,10 @@ function CodaConferma({
 }) {
   const [busy, setBusy] = useState(false);
   const [avanzamento, setAvanzamento] = useState<string | null>(null);
+  // Gli scartati al caricamento (doppioni) non si confermano: stanno a parte,
+  // col motivo e la scelta di riprenderli se non lo erano.
+  const coda = tutteLeScan.filter((s) => s.status !== "DISCARDED");
+  const scartate = tutteLeScan.filter((s) => s.status === "DISCARDED");
   const sicure = coda.filter((s) => s.confidence === "alta" && s.candidates.length && !s.note);
   const scelte = useRef<Record<number, SceltaRiga>>({});
   const chiavi = useRef<Record<number, string | null>>({});
@@ -788,6 +793,13 @@ function CodaConferma({
         )}
       </div>
       {avanzamento && <p className="text-sm text-ink-soft mb-2">{avanzamento}</p>}
+      {scartate.length > 0 && (
+        <ul className="mb-4 space-y-2">
+          {scartate.map((s) => (
+            <ScanScartata key={s.id} scan={s} onRipresa={onAggiornata} onTogli={onScartata} />
+          ))}
+        </ul>
+      )}
       {coda.length === 0 ? (
         <p className="text-ink-soft text-sm">Nessuno scan in attesa.</p>
       ) : (
@@ -806,6 +818,34 @@ function CodaConferma({
         </ul>
       )}
     </section>
+  );
+}
+
+/* Scan scartato al caricamento perché sembrava lo stesso file già caricato.
+ * Se era un'altra carta (o un'altra copia) si riprende e torna da confermare. */
+function ScanScartata({ scan, onRipresa, onTogli }: {
+  scan: Scan;
+  onRipresa: (s: Scan) => void;
+  onTogli: (id: number) => void;
+}) {
+  const [errore, setErrore] = useState<string | null>(null);
+  return (
+    <li className="flex flex-wrap items-center gap-3 rounded-xl bg-pink-soft/40 ring-1 ring-pink-deep/20 px-3 py-2 text-sm">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={thumbUrlFor(scan.image_url)} alt="" className="w-10 h-14 rounded object-cover" />
+      <span className="flex-1 min-w-0">
+        <strong className="text-ink">{scan.original_filename || `Scan #${scan.id}`}</strong> non caricato:{" "}
+        <span className="text-ink-soft">{scan.error}</span>
+        {errore && <span className="block text-pink-ink">⚠ {errore}</span>}
+      </span>
+      <button type="button" className="btn btn-primary text-xs px-3 py-1.5"
+        onClick={() => riprendiScan(scan.id).then(onRipresa).catch((e) => setErrore(msg(e)))}>
+        Non è un doppione: tienila
+      </button>
+      <button type="button" className="btn btn-ghost text-xs px-3 py-1.5" onClick={() => onTogli(scan.id)}>
+        Ok, era un doppione
+      </button>
+    </li>
   );
 }
 

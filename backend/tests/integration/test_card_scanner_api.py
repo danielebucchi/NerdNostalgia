@@ -1464,3 +1464,27 @@ def test_next_copy_of_a_card_in_an_ebay_variations_listing_updates_its_entry(
                           json={"blueprint_id": 10}, headers=admin_headers).json()
     assert seconda["id"] == prima["id"] and seconda["quantity"] == 2
     assert riscritte == [(prima["id"], 2)]
+
+
+def test_same_file_name_days_later_is_a_new_card_not_a_reload(client, admin_headers, db_session):
+    """69.jpg confermato due settimane fa e 69.jpg oggi: e' un'altra carta
+    (un Weedle 1a edizione dopo un Weedle normale), non la cartella
+    ricaricata. Due copie della stessa carta in foto si somigliano quanto
+    lo stesso file."""
+    from datetime import datetime, timedelta, timezone
+    from models.db import CardScan
+    primo = _carica(client, admin_headers, "69.jpg").json()
+    client.post(f"/api/card-scanner/scans/{primo['id']}/confirm", json={"blueprint_id": 10}, headers=admin_headers)
+    db_session.get(CardScan, primo["id"]).created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=14)
+    db_session.commit()
+    assert _carica(client, admin_headers, "69.jpg").json()["status"] == "PENDING"
+
+
+def test_scan_discarded_as_duplicate_can_be_restored(client, admin_headers):
+    primo = _carica(client, admin_headers, "48_NM.jpg").json()
+    di_nuovo = _carica(client, admin_headers, "48_NM.jpg").json()
+    assert di_nuovo["status"] == "DISCARDED" and "48_NM_02.jpg" in di_nuovo["error"]
+    r = client.post(f"/api/card-scanner/scans/{di_nuovo['id']}/restore", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "PENDING" and r.json()["error"] is None
+    assert client.post(f"/api/card-scanner/scans/{primo['id']}/restore", headers=admin_headers).status_code == 409

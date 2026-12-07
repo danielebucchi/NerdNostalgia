@@ -16,7 +16,7 @@ import csv
 import io
 import logging
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -344,15 +344,23 @@ def upload_scan(
 # lo stesso scan caricato di nuovo (cartella ricaricata), non un'altra
 # copia. Le copie hanno un nome diverso ("_002"), quindi non c'entrano.
 SOGLIA_RICARICATO = 0.95
+# Ricaricare la cartella e' una cosa di oggi: un gemello confermato giorni fa
+# con lo stesso nome e' un'altra carta (69.jpg il 22/11 un Weedle normale, il
+# 7/12 un Weedle 1a edizione), e due copie della stessa carta in foto si
+# somigliano quanto lo stesso file. Doppione solo se il gemello e' ancora in
+# coda o e' stato caricato nelle ultime ore.
+RICARICATO_ENTRO = timedelta(hours=12)
 
 
 def _scarta_se_ricaricato(db: Session, scan: CardScan) -> None:
     if not scan.original_filename or not scan.dhash:
         return
+    recente = datetime.now(timezone.utc).replace(tzinfo=None) - RICARICATO_ENTRO
     gemelli = (db.query(CardScan)
                .filter(CardScan.id != scan.id,
                        CardScan.original_filename == scan.original_filename,
-                       CardScan.status.in_([CardScanStatus.PENDING, CardScanStatus.CONFIRMED]),
+                       or_(CardScan.status == CardScanStatus.PENDING,
+                           (CardScan.status == CardScanStatus.CONFIRMED) & (CardScan.created_at >= recente)),
                        CardScan.dhash.isnot(None))
                .all())
     for g in gemelli:
@@ -641,6 +649,21 @@ def discard_scan(scan_id: int, db: Session = Depends(get_db), _admin: User = Dep
             if url:
                 storage.delete_file_for_url(url)
     return None
+
+
+@router.post("/scans/{scan_id}/restore", response_model=ScanResponse)
+def restore_scan(scan_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Scartato come doppione ma non lo era (un'altra copia, o un'altra
+    carta con lo stesso nome di file): torna in coda da confermare."""
+    scan = _scan_or_404(db, scan_id)
+    if scan.status != CardScanStatus.DISCARDED or not scan.image_url:
+        raise HTTPException(409, "Si riprendono solo gli scan scartati come doppioni")
+    if _immagine_salvata(scan.image_url) is None:
+        raise HTTPException(409, "L'immagine dello scan non c'e' piu': ricaricalo")
+    scan.status = CardScanStatus.PENDING
+    scan.error = None
+    db.commit()
+    return _scan_response(scan)
 
 
 @router.get("/blueprints/search")
