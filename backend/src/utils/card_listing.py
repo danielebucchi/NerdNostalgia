@@ -819,6 +819,55 @@ def on_article_sold(db: Session, article: Article, piattaforma: str = "sito") ->
             LOGGER.warning("Carta %s venduta sul sito ma non ritirata da %s: %s", card.id, nome, exc)
 
 
+def file_non_condivisi(db: Session, urls, card_id: int) -> List[str]:
+    """Tra i file di una carta da cancellare, quelli che nessun'altra carta
+    usa: la copia venduta (vendita_parziale) ha le stesse foto della carta
+    da cui viene, e cancellarne una non deve lasciare l'altra senza."""
+    usati = set()
+    for (immagini,) in db.query(PersonalCard.images).filter(PersonalCard.id != card_id):
+        usati.update(immagini or [])
+    return [u for u in set(urls) if u and u not in usati]
+
+
+# Colonne che la copia venduta NON prende dalla carta: identita', annunci e
+# canali restano alla carta che resta in vendita.
+_NON_COPIARE = {"id", "created_at", "updated_at", "article_id", "cardtrader_product_id",
+                "cardtrader_synced_at", "ebay_sku", "ebay_offer_id", "ebay_listing_id",
+                "ebay_group_key", "ebay_synced_at", "cardtrader_error", "ebay_error",
+                "vendite_contate", "status", "quantity"}
+
+
+def vendita_parziale(db: Session, card: PersonalCard, piattaforma: str, copie: int,
+                     prezzo: Optional[float]) -> List[str]:
+    """Vendute `copie` di una carta che ne ha di piu': nelle Vendute entra
+    una carta con le copie vendute (data, piattaforma, prezzo), a questa si
+    abbassa la quantita' e la si riallinea su ogni canale dove e' in
+    vendita, cosi' nessuno vende copie che non ci sono piu'. Ritorna i
+    canali dove la quantita' nuova non e' arrivata (da sistemare a mano)."""
+    from utils import ebay_variations
+    restano = int(card.quantity or 1) - copie
+    if copie < 1 or restano < 1:
+        raise ValueError("Vendita parziale: servono copie vendute tra 1 e la quantita' meno una")
+    venduta = PersonalCard(**{col.name: getattr(card, col.name) for col in PersonalCard.__table__.columns
+                              if col.name not in _NON_COPIARE})
+    venduta.images = list(card.images or [])
+    venduta.quantity = copie
+    venduta.status = PersonalCardStatus.SOLD
+    venduta.sold_date = _now().date()
+    venduta.sold_platform = piattaforma
+    venduta.sale_price = prezzo
+    db.add(venduta)
+    voci_prima = ebay_variations.stato_voci(db, card)
+    card.quantity = restano
+    db.commit()
+    admin_id = card.article.user_id if card.article is not None else 0
+    avvisi = riallinea_canali(db, card, {"quantity"}, admin_id, voci_prima)
+    for canale, motivo in avvisi.items():
+        LOGGER.warning("Carta %s: venduta %s su %s, quantita' non aggiornata su %s: %s",
+                       card.id, copie, piattaforma, canale, motivo)
+    return sorted(avvisi)
+
+
 def is_collection_article(db: Session, article: Article) -> bool:
     if not getattr(article, "id", None):
         return False

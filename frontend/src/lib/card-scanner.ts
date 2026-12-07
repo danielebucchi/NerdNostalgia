@@ -302,7 +302,11 @@ export function descriviGruppo(g: GruppoEbay): string {
 
 /** Vendite su CardTrader/eBay subito (il server lo fa da solo ogni 15 minuti). */
 export interface EsitoVendite {
-  vendute: { card_id: number; nome: string; piattaforma: string; prezzo: number | null; da_ritirare_a_mano: string[] }[];
+  vendute: {
+    card_id: number; nome: string; piattaforma: string; prezzo: number | null; da_ritirare_a_mano: string[];
+    /** Vendita parziale: copie vendute e quante ne restano in vendita. */
+    copie?: number; restano?: number;
+  }[];
   errori: Record<string, string>;
 }
 export const controllaVendite = () => adminApi.post<EsitoVendite>(`${B}/sync-sales`);

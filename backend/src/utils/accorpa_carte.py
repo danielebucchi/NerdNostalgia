@@ -105,8 +105,9 @@ def _cancella(db: Session, card: PersonalCard) -> List[str]:
     for scan in db.query(CardScan).filter(CardScan.personal_card_id == card.id):
         file += [scan.image_url, scan.back_image_url]
         db.delete(scan)
+    file = cl.file_non_condivisi(db, file, card.id)
     db.delete(card)
-    return [u for u in file if u]
+    return file
 
 
 def accorpa(db: Session, ids: List[int], admin_id: int) -> Dict[str, Any]:

@@ -712,9 +712,10 @@ def delete_card(card_id: int, db: Session = Depends(get_db), _admin: User = Depe
     for scan in db.query(CardScan).filter(CardScan.personal_card_id == card.id):
         file += [scan.image_url, scan.back_image_url]
         db.delete(scan)
+    file = cl.file_non_condivisi(db, file, card.id)
     db.delete(card)
     db.commit()
-    for url in {u for u in file if u}:
+    for url in file:
         storage.delete_file_for_url(url)
     return None
 

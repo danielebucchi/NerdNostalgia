@@ -12,8 +12,11 @@ Questo controllo, ogni 15 minuti, lo chiude:
     (listing.soldQuantity). Basta lo scope sell.inventory del consenso che
     c'e' gia': niente Fulfillment API, niente nuovo consenso.
 
-Una carta da piu' copie diventa venduta quando le copie vendute arrivano
-alla quantita'. Ogni errore resta nel suo canale: CardTrader che non
+Una carta da piu' copie: ogni copia venduta abbassa la quantita' della
+carta e la riallinea sugli altri canali (cl.vendita_parziale), e la copia
+entra nelle Vendute; quando si vende l'ultima la carta e' venduta. Le
+vendite gia' applicate restano segnate sulla carta (vendite_contate): ogni
+giro rilegge gli stessi ordini e non deve contarle due volte. Ogni errore resta nel suo canale: CardTrader che non
 risponde non ferma il controllo su eBay.
 
 Lo stesso per gli articoli del sito messi su eBay o CardTrader dalla loro
@@ -101,8 +104,11 @@ def _vendute_cardtrader(db: Session, carte: List[PersonalCard]) -> Dict[int, dic
             card = per_prodotto.get(voce.get("product_id"))
             if card is None or voce.get("deleted_at"):
                 continue
-            v = vendute.setdefault(card.id, {"quantita": 0, "prezzo": None})
-            v["quantita"] += int(voce.get("quantity") or 1)
+            v = vendute.setdefault(card.id, {"quantita": 0, "prezzo": None, "righe": {}})
+            copie = int(voce.get("quantity") or 1)
+            v["quantita"] += copie
+            riga = str(voce.get("id") or f"{ordine.get('id')}:{voce.get('product_id')}")
+            v["righe"][riga] = copie
             cents = ct._price_to_cents(voce.get("seller_price"))
             if cents is not None:
                 v["prezzo"] = cents / 100
@@ -119,8 +125,30 @@ def _vendute_ebay(carte: List[PersonalCard]) -> Dict[int, dict]:
             venduti = int(((offerta.get("listing") or {}).get("soldQuantity")) or 0)
             if venduti:
                 prezzo = ((offerta.get("pricingSummary") or {}).get("price") or {}).get("value")
-                vendute[card.id] = {"quantita": venduti, "prezzo": float(prezzo) if prezzo else None}
+                vendute[card.id] = {"quantita": venduti, "prezzo": float(prezzo) if prezzo else None,
+                                    "offerta": str(offerta.get("offerId") or card.ebay_offer_id or "")}
     return vendute
+
+
+def copie_nuove(card: PersonalCard, piattaforma: str, v: dict) -> int:
+    """Le copie vendute su `piattaforma` non ancora applicate alla carta, e le
+    segna come applicate. CardTrader: le righe d'ordine mai viste (la finestra
+    di 30 giorni scorre, un conto totale perderebbe le vendite nuove quando le
+    vecchie escono); eBay: il venduto dell'offerta oltre quello gia' contato."""
+    contate = dict(card.vendite_contate or {})
+    if piattaforma == "cardtrader":
+        viste = set(contate.get("cardtrader") or [])
+        nuove = {r: q for r, q in (v.get("righe") or {}).items() if r not in viste}
+        contate["cardtrader"] = sorted(viste | set(nuove))
+        n = sum(nuove.values())
+    else:
+        per_offerta = dict(contate.get("ebay") or {})
+        offerta = v.get("offerta") or ""
+        n = max(int(v["quantita"]) - int(per_offerta.get(offerta, 0)), 0)
+        per_offerta[offerta] = max(int(v["quantita"]), int(per_offerta.get(offerta, 0)))
+        contate["ebay"] = per_offerta
+    card.vendite_contate = contate
+    return n
 
 
 # ── Articoli del sito su eBay / CardTrader ───────────────────────
@@ -256,8 +284,19 @@ def run(db: Session) -> Dict[str, object]:
             card = per_id.get(card_id)
             if card is None or card.status == PersonalCardStatus.SOLD:
                 continue
-            if v["quantita"] < int(card.quantity or 1):
-                continue  # ne restano copie: resta in vendita
+            copie = copie_nuove(card, piattaforma, v)
+            db.commit()
+            if copie < 1:
+                continue  # gia' applicate in un giro precedente
+            if copie < int(card.quantity or 1):
+                # Ne restano copie: resta in vendita con la quantita' abbassata
+                # ovunque, e la copia venduta entra nelle Vendute.
+                rimasti = cl.vendita_parziale(db, card, piattaforma, copie, v["prezzo"])
+                esito["vendute"].append({"card_id": card.id, "nome": cl.nome_vetrina(card),
+                                         "piattaforma": piattaforma, "prezzo": v["prezzo"],
+                                         "copie": copie, "restano": card.quantity,
+                                         "da_ritirare_a_mano": rimasti})
+                continue
             rimasti = segna_venduta(db, card, piattaforma, v["prezzo"])
             esito["vendute"].append({"card_id": card.id, "nome": cl.nome_vetrina(card),
                                      "piattaforma": piattaforma, "prezzo": v["prezzo"],
@@ -273,6 +312,13 @@ def _avvisa(vendute: List[dict]) -> None:
     righe = []
     for v in vendute:
         prezzo = f" a {v['prezzo']:.2f} €" if v["prezzo"] is not None else ""
+        if v.get("restano"):
+            riga = (f"- {v['nome']}: {v['copie']} copia/e vendute su {v['piattaforma']}{prezzo}, "
+                    f"ne restano {v['restano']} (quantita' aggiornata sugli altri canali)")
+            if v["da_ritirare_a_mano"]:
+                riga += f" TRANNE {', '.join(v['da_ritirare_a_mano'])}: quantita' da correggere a mano"
+            righe.append(riga)
+            continue
         riga = f"- {v['nome']}: venduto su {v['piattaforma']}{prezzo}, ritirato dagli altri canali"
         if v["da_ritirare_a_mano"]:
             riga += f" TRANNE {', '.join(v['da_ritirare_a_mano'])}: da togliere a mano"

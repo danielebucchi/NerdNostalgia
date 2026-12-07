@@ -117,6 +117,9 @@ class PersonalCard(BaseModel):
     # una pubblicazione su quel canale non riesce.
     cardtrader_error = Column(Text)
     ebay_error = Column(Text)
+    # Vendite gia' applicate (vedi sales_sync): {"cardtrader": [id delle
+    # righe d'ordine], "ebay": {"<offerId>": copie}}.
+    vendite_contate = Column(JSON)
     # Articolo del sito (vetrina) con cui la carta e' in vendita anche li'.
     # Gli ordini passano dagli articoli: la carta ne ha uno solo, che si
     # ripubblica invece di duplicarlo.

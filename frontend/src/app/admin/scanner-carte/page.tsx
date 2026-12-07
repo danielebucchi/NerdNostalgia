@@ -1525,8 +1525,10 @@ function Collezione({
               setBusy(true);
               try {
                 const r = await controllaVendite();
-                const righe = r.vendute.map((v) =>
-                  `${v.nome}: venduta su ${v.piattaforma}${v.da_ritirare_a_mano.length ? ` (ritira a mano da ${v.da_ritirare_a_mano.join(", ")})` : ""}`);
+                const righe = r.vendute.map((v) => v.restano
+                  ? `${v.nome}: ${v.copie} venduta/e su ${v.piattaforma}, ne restano ${v.restano}` +
+                    (v.da_ritirare_a_mano.length ? ` (quantità da correggere a mano su ${v.da_ritirare_a_mano.join(", ")})` : "")
+                  : `${v.nome}: venduta su ${v.piattaforma}${v.da_ritirare_a_mano.length ? ` (ritira a mano da ${v.da_ritirare_a_mano.join(", ")})` : ""}`);
                 Object.entries(r.errori).forEach(([k, e]) => righe.push(`${k} non risponde: ${e}`));
                 setEsito(righe.length ? righe.join("\n") : "Nessuna vendita nuova su CardTrader o eBay");
                 if (r.vendute.length) onCerca(cerca);

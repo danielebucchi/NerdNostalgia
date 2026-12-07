@@ -77,19 +77,48 @@ def mark_sold(db: Session, order: Order) -> None:
     """Pagamento incassato: i pezzi diventano VENDUTI e lasciano la
     prenotazione. Non tocchiamo gli articoli gia' venduti né quelli finiti nel
     frattempo su un altro ordine."""
+    parziali = []
     for article in _articles_of(db, order):
         if article.reserved_order_id in (order.id, None):
-            article.status = ArticleStatus.SOLD
             article.reserved_order_id = None
             article.reserved_at = None
+            carta = _carta_con_copie_in_piu(db, order, article)
+            if carta is not None:
+                parziali.append((carta, article))
+                continue  # ne restano copie: resta in vendita
+            article.status = ArticleStatus.SOLD
     db.commit()
     LOGGER.info("Articoli dell'ordine %s marcati VENDUTI", order.id)
+    # Carta della collezione da piu' copie comprata in parte: la quantita'
+    # scende sul sito e sugli altri canali, la copia va nelle Vendute.
+    from utils import card_listing as cl
+    for carta, article in parziali:
+        copie = _copie_nell_ordine(order, article)
+        try:
+            cl.vendita_parziale(db, carta, "sito", copie, float(article.price or 0))
+        except Exception as exc:  # noqa: BLE001 — il pagamento e' gia' incassato
+            db.rollback()
+            LOGGER.warning("Ordine %s: quantita' della carta %s non aggiornata: %s", order.id, carta.id, exc)
     # Venduti col pagamento online: le stesse pulizie della vendita a mano
     # (via da CardTrader; carte della collezione vendute e ritirate).
     from utils import cardtrader_sync as cts
     for article in _articles_of(db, order):
         if article.status == ArticleStatus.SOLD:
             cts.auto_unpublish_on_sold(db, article)
+
+
+def _copie_nell_ordine(order: Order, article: Article) -> int:
+    return sum(int(it.quantity or 1) for it in order.items if it.article_id == article.id)
+
+
+def _carta_con_copie_in_piu(db: Session, order: Order, article: Article):
+    """La carta della collezione dietro l'articolo, se l'ordine ne compra
+    meno copie di quante ce ne sono (None altrimenti: venduta tutta)."""
+    from models.db import PersonalCard, PersonalCardStatus
+    carta = db.query(PersonalCard).filter(PersonalCard.article_id == article.id).first()
+    if carta is None or carta.status == PersonalCardStatus.SOLD:
+        return None
+    return carta if _copie_nell_ordine(order, article) < int(carta.quantity or 1) else None
 
 
 def scadi_non_pagati(db: Session) -> int:

@@ -467,6 +467,7 @@ CREATE TABLE IF NOT EXISTS personal_cards (
     ebay_synced_at TIMESTAMP,
     cardtrader_error TEXT,
     ebay_error TEXT,
+    vendite_contate JSON,
     article_id INTEGER REFERENCES articles(id) ON DELETE SET NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

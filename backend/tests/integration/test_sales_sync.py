@@ -126,3 +126,94 @@ def test_unsold_article_stays_on_sale(client, admin_headers, db_session, admin_u
     client.post("/api/card-scanner/sync-sales", headers=admin_headers)
     db_session.refresh(art)
     assert art.status == ArticleStatus.PUBLISHED and canali_finti["email"] == []
+
+
+# --- carte da piu' copie: vendite parziali -------------------------------
+
+
+def _tre_copie(client, admin_headers, db_session, monkeypatch):
+    """Carta da 3 su sito, CardTrader ed eBay; registra le quantita' mandate."""
+    from utils import card_listing as cl, cardtrader_client as ct
+    mandate = {"cardtrader": [], "ebay": []}
+    monkeypatch.setattr(ct, "update_product", lambda pid, **kw: mandate["cardtrader"].append(kw["quantity"]))
+    monkeypatch.setattr(cl, "publish_ebay", lambda db, card: mandate["ebay"].append(card.quantity))
+    card, art_id = _in_vendita_ovunque(client, admin_headers, db_session)
+    card.quantity = 3
+    db_session.commit()
+    client.post(f"/api/card-scanner/cards/{card.id}/site", headers=admin_headers)
+    return card, art_id, mandate
+
+
+def test_one_copy_sold_on_cardtrader_lowers_the_quantity_everywhere(
+        client, admin_headers, db_session, canali_finti, monkeypatch):
+    """Una copia di tre venduta su CardTrader: la carta scende a 2 su sito,
+    CardTrader ed eBay e resta in vendita; la copia entra nelle Vendute.
+    Il giro dopo rilegge lo stesso ordine e non tocca niente."""
+    card, art_id, mandate = _tre_copie(client, admin_headers, db_session, monkeypatch)
+    canali_finti["ordini"] = [{"id": 1, "state": "paid", "order_items": [
+        {"id": 501, "product_id": 777, "quantity": 1, "seller_price": {"cents": 450, "currency": "EUR"}}]}]
+    esito = client.post("/api/card-scanner/sync-sales", headers=admin_headers).json()
+    assert esito["vendute"][0]["copie"] == 1 and esito["vendute"][0]["restano"] == 2
+    db_session.expire_all()
+    card = db_session.get(PersonalCard, card.id)
+    assert (card.status, card.quantity) == ("IN_STOCK", 2)
+    assert db_session.get(Article, art_id).quantity == 2
+    assert db_session.get(Article, art_id).status == ArticleStatus.PUBLISHED
+    assert mandate["cardtrader"][-1] == 2 and mandate["ebay"] == [2]
+    venduta = db_session.query(PersonalCard).filter(PersonalCard.status == "SOLD").one()
+    assert (venduta.quantity, venduta.sold_platform, float(venduta.sale_price)) == (1, "cardtrader", 4.50)
+    assert venduta.article_id is None and venduta.cardtrader_product_id is None
+    assert "ne restano 2" in canali_finti["email"][0]["text_body"]
+
+    esito = client.post("/api/card-scanner/sync-sales", headers=admin_headers).json()
+    assert esito["vendute"] == []
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, card.id).quantity == 2
+
+    # Un ordine nuovo con le ultime due: la carta e' venduta tutta
+    canali_finti["ordini"].append({"id": 2, "state": "paid", "order_items": [
+        {"id": 502, "product_id": 777, "quantity": 2, "seller_price": {"cents": 450, "currency": "EUR"}}]})
+    client.post("/api/card-scanner/sync-sales", headers=admin_headers)
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, card.id).status == "SOLD"
+    assert db_session.get(Article, art_id).status == ArticleStatus.ARCHIVED
+
+
+def test_ebay_sold_count_is_applied_once_per_copy(client, admin_headers, db_session, canali_finti, monkeypatch):
+    card, art_id, mandate = _tre_copie(client, admin_headers, db_session, monkeypatch)
+    canali_finti["offerte"][card.ebay_sku] = [{"offerId": "O1", "listing": {"soldQuantity": 1}}]
+    client.post("/api/card-scanner/sync-sales", headers=admin_headers)
+    client.post("/api/card-scanner/sync-sales", headers=admin_headers)
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, card.id).quantity == 2
+
+    canali_finti["offerte"][card.ebay_sku] = [{"offerId": "O1", "listing": {"soldQuantity": 2}}]
+    client.post("/api/card-scanner/sync-sales", headers=admin_headers)
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, card.id).quantity == 1
+    assert db_session.get(Article, art_id).quantity == 1
+    assert db_session.query(PersonalCard).filter(PersonalCard.status == "SOLD").count() == 2
+
+
+def test_site_order_for_one_copy_keeps_the_card_on_sale(client, admin_headers, db_session, canali_finti, monkeypatch):
+    """Ordine pagato sul sito per una copia di tre: l'articolo resta in
+    vendita con 2, e CardTrader ed eBay scendono a 2 invece di ritirarla."""
+    from decimal import Decimal
+    from helpers.reservation import mark_sold
+    from models.db import Order, OrderItem
+    card, art_id, mandate = _tre_copie(client, admin_headers, db_session, monkeypatch)
+    art = db_session.get(Article, art_id)
+    order = Order(buyer_name="Mario", buyer_email="m@example.test", ship_street="Via Roma 1",
+                  ship_city="Pisa", ship_postal_code="56100", subtotal=art.price,
+                  shipping_total=Decimal("0"), grand_total=art.price, items=[OrderItem(article_id=art_id, title_snapshot=art.title,
+                                                    price_snapshot=art.price, quantity=1)])
+    db_session.add(order)
+    db_session.commit()
+    mark_sold(db_session, order)
+    db_session.expire_all()
+    art = db_session.get(Article, art_id)
+    assert (art.status, art.quantity) == (ArticleStatus.PUBLISHED, 2)
+    card = db_session.get(PersonalCard, card.id)
+    assert (card.status, card.quantity) == ("IN_STOCK", 2)
+    assert canali_finti["ritirate_ct"] == [] and mandate["cardtrader"][-1] == 2
+    assert db_session.query(PersonalCard).filter(PersonalCard.status == "SOLD").one().sold_platform == "sito"
