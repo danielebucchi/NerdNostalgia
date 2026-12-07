@@ -7,10 +7,12 @@ e' abbinata), stessa lingua, condizione, reverse, 1a edizione, gradazione e
 proprietario: su CardTrader ed eBay un annuncio ha una sola condizione e una
 sola lingua, quindi copie diverse anche solo in questo restano separate.
 
-Si tiene la carta con piu' canali attivi (a parita', la quantita' piu' alta,
-poi la piu' vecchia); le altre si ritirano da sito, CardTrader ed eBay e si
-cancellano, e quella tenuta si pubblica con la quantita' nuova su ogni canale
-dove almeno una del gruppo era in vendita.
+Si tiene la carta che e' in un'inserzione eBay con varianti, se ce n'e' una
+(cosi' la voce resta nel menu' e si aggiorna solo la quantita'), poi quella
+con piu' canali attivi, la quantita' piu' alta, la piu' vecchia. Le altre si
+ritirano da sito, CardTrader ed eBay (dall'inserzione con varianti si toglie
+la loro voce) e si cancellano; quella tenuta si pubblica con la quantita'
+nuova su ogni canale dove almeno una del gruppo era in vendita.
 """
 import logging
 from decimal import Decimal
@@ -59,16 +61,18 @@ def gruppi(db: Session) -> List[List[PersonalCard]]:
     return [_ordina(v) for v in per_chiave.values() if len(v) > 1]
 
 
+def _in_varianti(card: PersonalCard) -> bool:
+    return bool(card.ebay_group_key and card.ebay_listing_id)
+
+
 def _ordina(carte: List[PersonalCard]) -> List[PersonalCard]:
-    return sorted(carte, key=lambda c: (-len(canali_attivi(c)), -(c.quantity or 1), c.id))
+    return sorted(carte, key=lambda c: (not _in_varianti(c), -len(canali_attivi(c)), -(c.quantity or 1), c.id))
 
 
 def bloccata(card: PersonalCard) -> str:
     """Perche' la carta non si puo' accorpare ('' se si puo')."""
     if card.status != PersonalCardStatus.IN_STOCK:
         return "non e' in collezione (venduta o prenotata)"
-    if card.ebay_group_key:
-        return "e' in un'inserzione eBay con varianti: toglila prima dal gruppo"
     if card.article is not None and card.article.reserved_order_id is not None:
         return "ha un ordine in attesa sul sito"
     return ""
@@ -89,8 +93,8 @@ def _ritira(db: Session, card: PersonalCard) -> None:
     resterebbe vivo senza piu' la carta che lo ricorda)."""
     if card.cardtrader_product_id:
         cl.unpublish_cardtrader(db, card)
-    if card.ebay_listing_id:
-        cl.unpublish_ebay(db, card)
+    if card.ebay_listing_id or card.ebay_group_key:
+        cl.unpublish_ebay(db, card)  # dalle varianti toglie solo la sua voce
     if card.article is not None and card.article.status == ArticleStatus.PUBLISHED:
         cl.unpublish_site(db, card)
 
@@ -145,9 +149,19 @@ def accorpa(db: Session, ids: List[int], admin_id: int) -> Dict[str, Any]:
     # La tenuta in vendita con la quantita' nuova dove almeno una lo era
     # (le publish_* creano o aggiornano).
     avvisi: Dict[str, str] = {}
+
+    def ebay():
+        if _in_varianti(tenuta):
+            # Voce dell'inserzione con varianti: si riscrive con la quantita'
+            # nuova e si ripubblica il gruppo, le altre voci restano.
+            from utils import ebay_variations
+            ebay_variations.aggiorna_voce(db, tenuta, ebay_variations.stato_voci(db, tenuta))
+        else:
+            cl.publish_ebay(db, tenuta)
+
     pubblica = {"sito": lambda: cl.publish_site(db, tenuta, admin_id),
                 "cardtrader": lambda: cl.publish_cardtrader(db, tenuta),
-                "ebay": lambda: cl.publish_ebay(db, tenuta)}
+                "ebay": ebay}
     for canale in CANALI:
         if canale not in canali:
             continue

@@ -1404,3 +1404,43 @@ def test_identical_cards_not_yet_on_sale_are_merged_too(client, admin_headers, d
     db_session.expire_all()
     tenuta = db_session.get(PersonalCard, a["id"])
     assert tenuta.quantity == 3 and tenuta.article_id is None
+
+
+def test_identical_cards_in_an_ebay_variations_listing_are_merged(client, admin_headers, db_session, monkeypatch):
+    """Copie nell'inserzione eBay con varianti: si tiene quella nel gruppo
+    (anche se un'altra ha piu' canali), alla copia si toglie la voce, e la
+    voce tenuta si riscrive con la quantita' nuova."""
+    from utils import ebay_variations
+    tolte, riscritte = [], []
+
+    def togli(db, card):
+        tolte.append(card.id)
+        card.ebay_group_key = card.ebay_listing_id = card.ebay_offer_id = None
+        db.commit()
+    monkeypatch.setattr(ebay_variations, "remove_card", togli)
+    monkeypatch.setattr(ebay_variations, "stato_voci", lambda db, card: ({}, {}))
+    monkeypatch.setattr(ebay_variations, "aggiorna_voce", lambda db, card, prima: riscritte.append((card.id, card.quantity)))
+    nel_gruppo = _carta_confermata(client, admin_headers)
+    copia = _carta_confermata(client, admin_headers)
+    sola = _carta_confermata(client, admin_headers)
+    client.post(f"/api/card-scanner/cards/{sola['id']}/site", headers=admin_headers)
+    client.post(f"/api/card-scanner/cards/{sola['id']}/cardtrader", headers=admin_headers)
+    for c in (nel_gruppo, copia):
+        card = db_session.get(PersonalCard, c["id"])
+        card.ebay_group_key, card.ebay_listing_id = "NN-GRP-1", "LST9"
+    db_session.commit()
+
+    gruppi = client.get("/api/card-scanner/duplicates", headers=admin_headers).json()
+    assert gruppi[0]["carte"][0]["id"] == nel_gruppo["id"]
+    assert all(c["bloccata"] == "" for c in gruppi[0]["carte"])
+
+    r = client.post("/api/card-scanner/merge", headers=admin_headers,
+                    json={"card_ids": [sola["id"], copia["id"], nel_gruppo["id"]]})
+    assert r.status_code == 200, r.text
+    assert r.json()["card_id"] == nel_gruppo["id"] and r.json()["quantity"] == 3
+    assert r.json()["avvisi"] == {}
+    assert tolte == [copia["id"]]
+    assert riscritte == [(nel_gruppo["id"], 3)]
+    db_session.expire_all()
+    tenuta = db_session.get(PersonalCard, nel_gruppo["id"])
+    assert tenuta.ebay_group_key == "NN-GRP-1" and tenuta.article.quantity == 3
