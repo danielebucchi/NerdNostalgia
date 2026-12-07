@@ -1488,3 +1488,22 @@ def test_scan_discarded_as_duplicate_can_be_restored(client, admin_headers):
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "PENDING" and r.json()["error"] is None
     assert client.post(f"/api/card-scanner/scans/{primo['id']}/restore", headers=admin_headers).status_code == 409
+
+
+def test_first_edition_only_from_the_file_name(client, admin_headers, monkeypatch):
+    """Anche se lo scan "vede" il timbro, la carta e' 1a edizione solo con
+    1ed nel nome del file: la stima dava si' a carte che non lo erano."""
+    from utils import card_features
+    monkeypatch.setattr(card_features, "analyze", lambda *a, **kw: {
+        "supports": {"reverse": True, "first_edition": True},
+        "first_edition": {"value": True, "score": 0.9, "calibrated": True},
+        "condition": {"value": "Slightly Played"}})
+    senza = _carica(client, admin_headers, "4_SP.jpg").json()
+    assert senza["features"]["first_edition"]["value"] is False
+    carta = client.post(f"/api/card-scanner/scans/{senza['id']}/confirm", json={"blueprint_id": 10},
+                        headers=admin_headers).json()
+    assert carta["first_edition"] is False
+    con = _carica(client, admin_headers, "4_1ed_SP.jpg").json()
+    carta = client.post(f"/api/card-scanner/scans/{con['id']}/confirm", json={"blueprint_id": 10},
+                        headers=admin_headers).json()
+    assert carta["first_edition"] is True

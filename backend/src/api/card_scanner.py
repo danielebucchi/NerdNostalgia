@@ -62,6 +62,10 @@ def _guard_cardtrader():
         )
 
 
+def _prima_edizione_dal_nome(scan: CardScan) -> bool:
+    return bool(((scan.ocr or {}).get("from_filename") or {}).get("prima_edizione"))
+
+
 def _riallinea_quantita(db: Session, card: PersonalCard, admin_id: int, voci_prima=None) -> None:
     """Copia in piu' di una carta gia' in vendita: le inserzioni prendono la
     quantita' nuova su ogni canale, compresa la voce dell'inserzione eBay con
@@ -261,10 +265,14 @@ def _analizza(db: Session, scan: CardScan, blueprint_id: int, card_img=None) -> 
             tarate=learn.load_thresholds(db),
         )
         scan.features = {"blueprint_id": bp.id, **analisi}
-        # "1ed" nel nome del file: deciso guardando la carta, vale piu' del
-        # timbro cercato nello scan.
-        if ((scan.ocr or {}).get("from_filename") or {}).get("prima_edizione"):
-            scan.features["first_edition"] = {"value": True, "source": "nome file"}
+        # Prima edizione: la decide solo il nome del file ("66_1ed_SP.jpg"),
+        # scritto guardando la carta. Il timbro cercato nello scan dava "si'"
+        # a carte che non lo erano: la misura resta come indizio, non decide.
+        misura = scan.features.get("first_edition") or {}
+        scan.features["first_edition"] = {
+            "value": _prima_edizione_dal_nome(scan), "source": "nome file",
+            **({"score": misura["score"]} if "score" in misura else {}),
+        }
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         LOGGER.warning("Analisi scan %s fallita: %s", scan.id, exc)
@@ -523,7 +531,9 @@ def confirm_scan(
     condizione = (payload.condition or letto.get("condition_forced")
                   or (analisi.get("condition") or {}).get("value") or "Near Mint")
     reverse = payload.reverse if payload.reverse is not None else dall_analisi("reverse")
-    prima = payload.first_edition if payload.first_edition is not None else dall_analisi("first_edition")
+    # Prima edizione solo se scelta a mano o scritta nel nome del file, mai
+    # dalla stima sullo scan (vedi _riconosci).
+    prima = payload.first_edition if payload.first_edition is not None else _prima_edizione_dal_nome(scan)
 
     lingua = (payload.language or letto.get("language") or _default_language(db) or "it").lower()
     # Un'altra copia di una carta gia' in magazzino (stessa carta, condizione,
