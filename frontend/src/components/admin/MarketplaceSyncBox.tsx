@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { feeLabel, getFeesFor, priceCoveringFee, useMarketplaceFees } from "@/lib/useMarketplaceFees";
+import { condizioneVetrina, testoVetrina } from "@/lib/condizioni";
 import type { Article, MarketplaceStatus } from "@/lib/types";
 
 export type MarketplaceKey = "vinted" | "ebay";
@@ -123,7 +124,7 @@ function buildDescription(article: Article, footer: string): string {
   if (article.brand) meta.push(`Marca: ${article.brand}`);
   if (article.model) meta.push(`Modello: ${article.model}`);
   // Per le carte conta la condizione della carta (Near Mint…), non "USED".
-  if (article.card_condition) meta.push(`Condizione: ${article.card_condition}`);
+  if (article.card_condition) meta.push(`Condizione: ${condizioneVetrina(article.card_condition)}`);
   else if (article.condition) meta.push(`Condizione: ${article.condition}`);
   if (article.dimensions_cm) meta.push(`Dimensioni: ${article.dimensions_cm} cm`);
   if (article.weight_kg) meta.push(`Peso: ${article.weight_kg} kg`);
@@ -228,6 +229,7 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
           && !text.toLowerCase().includes(cond.toLowerCase())) {
         text = `${text} ${cond.toLowerCase()}`;
       }
+      text = testoVetrina(text);
     } else if (field === "description") {
       text = vintedCarta
         ? [article.vinted_description, footer].filter(Boolean).join("\n")
@@ -235,6 +237,8 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
       // Anche la descrizione dell'articolo: quelle importate da Vinted
       // citano spesso il profilo o altri annunci.
       if (config.key === "ebay") text = withoutOffEbayContacts(text);
+      // "Slightly Played" vende meno di "Excellent": anche nei testi vecchi.
+      text = testoVetrina(text);
     } else {
       // Prezzo: number puro (senza simbolo/valuta) — Vinted/eBay hanno un
       // input numerico che vuole solo cifre + punto/virgola decimale.
