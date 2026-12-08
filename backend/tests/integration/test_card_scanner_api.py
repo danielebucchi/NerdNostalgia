@@ -726,8 +726,8 @@ def test_cards_go_on_ebay_as_one_listing_with_variations(client, admin_headers, 
     assert gruppo["variantSKUs"] == [f"NN-PC-{a['id']}", f"NN-PC-{b['id']}"]
     voci = gruppo["variesBy"]["specifications"][0]["values"]
     # Stessa carta due volte: la seconda voce si distingue, eBay le vuole diverse
-    assert voci[0] == "Durant ex 004/191 Slightly Played"
-    assert voci[1] == f"Durant ex 004/191 Slightly Played #{b['id']}"
+    assert voci[0] == "Durant ex 004/191 Excellent"
+    assert voci[1] == f"Durant ex 004/191 Excellent #{b['id']}"
     assert ebay_finto["items"][f"NN-PC-{b['id']}"]["product"]["aspects"]["Carta"] == [voci[1]]
     # Le offerte si creano ma si pubblica solo il gruppo
     assert len(ebay_finto["offers"]) == 2 and ebay_finto["published"] == [esito["group_key"]]
@@ -756,7 +756,7 @@ def test_deleting_a_card_takes_it_out_of_the_group_without_rewriting_the_others(
     gruppo = ebay_finto["groups"][chiave]
     assert gruppo["variantSKUs"] == [f"NN-PC-{b['id']}", f"NN-PC-{c['id']}"]
     voci = gruppo["variesBy"]["specifications"][0]["values"]
-    assert voci == ["Durant ex 004/191 Slightly Played", f"Durant ex 004/191 Slightly Played #{c['id']}"]
+    assert voci == ["Durant ex 004/191 Excellent", f"Durant ex 004/191 Excellent #{c['id']}"]
     # Solo b cambia voce (perde il "#id": ora e' la prima): solo b si riscrive
     assert list(ebay_finto["items"]) == [f"NN-PC-{b['id']}"]
     assert cancellati == [f"NN-PC-{a['id']}"]
@@ -1173,7 +1173,7 @@ def test_site_article_joins_an_existing_listing_with_variations(client, admin_he
     carta = db_session.query(PersonalCard).filter(PersonalCard.article_id == art.id).one()
     assert carta.name == "Vaporeon" and carta.game_id == 5 and carta.ebay_group_key == chiave
     voci = ebay_finto["groups"][chiave]["variesBy"]["specifications"][0]["values"]
-    assert "Vaporeon 12/64 Slightly Played" in voci
+    assert "Vaporeon 12/64 Excellent" in voci
     # La scheda ora lo mostra come carta della collezione in vendita su eBay
     anteprima = client.get(f"/api/articles/{art.id}/ebay/preview", headers=admin_headers).json()
     assert anteprima["collection_card"] and anteprima["collection_ebay_variations"]

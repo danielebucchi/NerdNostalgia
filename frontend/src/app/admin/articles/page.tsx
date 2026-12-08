@@ -41,7 +41,7 @@ const UNLINKED_OPTIONS: { value: string; label: string }[] = [
 
 // Le sigle di CardTrader, come nei titoli delle carte sul sito.
 const SIGLE_CONDIZIONE: Record<string, string> = {
-  Mint: "M", "Near Mint": "NM", "Slightly Played": "SP",
+  Mint: "M", "Near Mint": "NM", "Slightly Played": "EX",
   "Moderately Played": "MP", Played: "PL", Poor: "PO",
 };
 

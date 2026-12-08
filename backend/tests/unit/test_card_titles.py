@@ -50,7 +50,7 @@ def test_vinted_title_says_only_the_top_conditions_the_description_all():
     from utils.card_listing import vinted_description, vinted_title
     c = _carta(condition="Slightly Played")
     assert "played" not in vinted_title(c).lower()
-    assert "Condizione: Slightly played" in vinted_description(c)
+    assert "Condizione: Excellent" in vinted_description(c)
     assert vinted_title(_carta(condition="Mint")).endswith("pokemon mint")
     assert not vinted_title(_carta(), con_condizione=False).endswith("near mint")
 
@@ -135,3 +135,14 @@ def test_ebay_price_starts_from_the_site_not_from_cardtrader(monkeypatch):
     carta = _carta(cardtrader_price=Decimal("14.21"), list_price=Decimal("15.25"))
     carta.article = Article(title="Dusclops", price=Decimal("2.00"))
     assert cl.ebay_price_auto(None, carta) == 5.0
+
+
+def test_slightly_played_is_shown_as_excellent_to_buyers():
+    """Il valore resta quello di CardTrader; a chi compra si mostra
+    "Excellent" (EX), che vende di piu' di "Slightly Played"."""
+    from utils.card_listing import ebay_title, site_description, site_title
+    c = _carta(condition="Slightly Played")
+    assert site_title(c).endswith("(IT, EX)")
+    assert "Excellent" in ebay_title(c) and "Slightly" not in ebay_title(c)
+    assert "Condizione: Excellent" in site_description(c)
+    assert c.condition == "Slightly Played"

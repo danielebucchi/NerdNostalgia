@@ -330,7 +330,7 @@ def ebay_title(card: PersonalCard) -> str:
     if lingua:
         parti.append(lingua.upper()[:3])
     if card.condition:
-        parti.append(card.condition)
+        parti.append(condizione_vetrina(card.condition))
     titolo = " ".join(p for p in parti if p)
     gioco = NOMI_GIOCO.get(card.game_id or 0)
     if gioco and len(titolo) + len(gioco) + 1 <= 80:
@@ -361,7 +361,7 @@ def _descrizione(db: Session, card: PersonalCard) -> str:
         ("Espansione", set_vetrina(card)),
         ("Numero", card.printed_code or card.card_number),
         ("Lingua", LINGUE_EBAY.get((card.language or "").lower(), card.language)),
-        ("Condizione", card.condition),
+        ("Condizione", condizione_vetrina(card.condition)),
         ("Prima edizione", "Sì" if card.first_edition else None),
         ("Reverse / foil", "Sì" if card.reverse else None),
     ):
@@ -558,9 +558,20 @@ def unpublish_ebay(db: Session, card: PersonalCard) -> None:
 # game_id CardTrader → sottocategoria di "Carte" sul sito
 CATEGORIA_GIOCO = {5: "pokemon", 1: "magic-the-gathering", 4: "yu-gi-oh", 15: "one-piece"}
 
+# Come si mostra la condizione a chi compra (sito, eBay, Vinted). Il valore
+# salvato resta quello di CardTrader; "Slightly Played" si mostra come
+# "Excellent": e' la stessa fascia (eBay la chiama "Lightly played
+# (Excellent)"), e "Excellent" vende di piu' di "Slightly Played".
+CONDIZIONI_VETRINA = {"Slightly Played": "Excellent"}
+
+
+def condizione_vetrina(condizione: Optional[str]) -> Optional[str]:
+    return CONDIZIONI_VETRINA.get(condizione or "", condizione)
+
+
 CONDIZIONI_IT = {
     "Mint": "Mint", "Near Mint": "Near Mint (come nuova)",
-    "Slightly Played": "Slightly Played (lievi segni d'uso)",
+    "Slightly Played": "Excellent (lievi segni d'uso)",
     "Moderately Played": "Moderately Played (segni d'uso evidenti)",
     "Played": "Played (molto giocata)", "Poor": "Poor (danneggiata)",
 }
@@ -580,9 +591,10 @@ def _categoria(db: Session, card: PersonalCard) -> Optional[int]:
 GIOCHI_VETRINA = {5: "Pokémon", 1: "Magic", 4: "Yu-Gi-Oh!", 15: "One Piece"}
 
 
-# Le sigle di CardTrader: chi compra carte le riconosce al volo.
+# Le sigle che chi compra carte riconosce al volo (EX e non SP: vedi
+# CONDIZIONI_VETRINA).
 SIGLE_CONDIZIONE = {
-    "Mint": "M", "Near Mint": "NM", "Slightly Played": "SP",
+    "Mint": "M", "Near Mint": "NM", "Slightly Played": "EX",
     "Moderately Played": "MP", "Played": "PL", "Poor": "PO",
 }
 
@@ -706,7 +718,7 @@ def vinted_description(card: PersonalCard) -> str:
     if lingua:
         righe.append(f"Lingua: {lingua}")
     if card.condition:
-        righe.append(f"Condizione: {card.condition.capitalize()}")
+        righe.append(f"Condizione: {condizione_vetrina(card.condition).capitalize()}")
     return "\n".join(righe)
 
 

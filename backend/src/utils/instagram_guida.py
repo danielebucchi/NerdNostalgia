@@ -29,7 +29,7 @@ SECONDI_SCHERMATA = 4.5   # testo da leggere: piu' lento delle schede dei pezzi
 # Le condizioni dalla migliore alla peggiore, con la spiegazione breve.
 CONDIZIONI = [
     ("Near Mint", "NM", "Come nuova: bordi e angoli puliti, nessun graffio visibile."),
-    ("Slightly Played", "SP", "Lievi segni d'uso: qualche puntino bianco sui bordi del retro."),
+    ("Excellent", "EX", "Lievi segni d'uso: qualche puntino bianco sui bordi del retro."),
     ("Moderately Played", "MP", "Usura evidente: bordi segnati, angoli un po' consumati."),
     ("Played", "PL", "Molto giocata: graffi, angoli arrotondati, piccole pieghe."),
     ("Poor", "PO", "Danneggiata: pieghe nette, strappi o macchie."),

@@ -67,7 +67,7 @@ import {
 const CONDIZIONI = ["Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Poor"];
 // Le sigle di CardTrader, per i filtri.
 const SIGLA_CONDIZIONE: Record<string, string> = {
-  Mint: "M", "Near Mint": "NM", "Slightly Played": "SP", "Moderately Played": "MP", Played: "PL", Poor: "PO",
+  Mint: "M", "Near Mint": "NM", "Slightly Played": "EX", "Moderately Played": "MP", Played: "PL", Poor: "PO",
 };
 
 const LINGUE = [

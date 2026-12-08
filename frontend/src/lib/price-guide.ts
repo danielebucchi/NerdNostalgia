@@ -56,7 +56,7 @@ export const LINGUE: { id: Lingua; nome: string }[] = [
 /** Le condizioni, dalla migliore, con una spiegazione per chi vende. */
 export const CONDIZIONI: { id: Condizione; nome: string; spiegazione: string }[] = [
   { id: "NM", nome: "Near Mint", spiegazione: "Come nuova: angoli e bordi perfetti, nessun graffio." },
-  { id: "SP", nome: "Slightly Played", spiegazione: "Quasi perfetta: qualche segno leggero sui bordi o sul retro." },
+  { id: "SP", nome: "Excellent", spiegazione: "Quasi perfetta: qualche segno leggero sui bordi o sul retro." },
   { id: "MP", nome: "Moderately Played", spiegazione: "Usata: bordi e angoli consumati, graffi visibili, nessuna piega." },
   { id: "PL", nome: "Played", spiegazione: "Molto usata: usura forte, graffi evidenti, piccole pieghe." },
   { id: "PO", nome: "Poor", spiegazione: "Rovinata: pieghe, strappi, macchie o scritte." },
