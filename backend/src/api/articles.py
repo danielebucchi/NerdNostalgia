@@ -596,6 +596,8 @@ def get_article(
         risposta.vinted_description = vinted_description(carta)
         risposta.vinted_price_suggested = vinted_price(carta)
         risposta.collection_card_id = carta.id
+        from utils.article_ebay import nata_dall_articolo
+        risposta.collection_card_from_article = nata_dall_articolo(carta)
         risposta.collection_cardtrader_error = carta.cardtrader_error
         risposta.collection_ebay_error = carta.ebay_error
     return risposta

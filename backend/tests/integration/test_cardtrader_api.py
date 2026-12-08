@@ -79,3 +79,25 @@ def test_archiving_or_deleting_withdraws_from_cardtrader(client, admin_headers, 
     db_session.commit()
     assert client.delete(f"/api/articles/{b.id}", headers=admin_headers).status_code == 204
     assert ritirati == [555, 556]
+
+
+def test_article_in_an_ebay_variations_listing_still_goes_on_cardtrader(client, admin_headers, db_session,
+                                                                        admin_user, monkeypatch):
+    """La carta nata dall'articolo per le varianti non va su CardTrader: ci va
+    l'articolo, dalla sua scheda."""
+    from models.db import PersonalCard
+    from utils import cardtrader_client as ct
+    from utils.article_ebay import NOTA_DA_ARTICOLO
+    monkeypatch.setattr(ct, "is_configured", lambda: True)
+    monkeypatch.setattr(ct, "create_product", lambda **kw: {"resource": {"id": 999}})
+    monkeypatch.setattr(ct, "blueprint_editable_properties", lambda bp: [])
+    art = _articolo_su_cardtrader(db_session, admin_user)
+    art.cardtrader_product_id = None
+    db_session.add(PersonalCard(name="Venusaur", quantity=1, article_id=art.id,
+                                notes=f"{NOTA_DA_ARTICOLO}{art.id} (per le inserzioni eBay con varianti)"))
+    db_session.commit()
+    r = client.post(f"/api/cardtrader/publish/{art.id}", json={"condition": "Poor", "price_eur": 50},
+                    headers=admin_headers)
+    assert r.status_code == 200, r.text
+    dettaglio = client.get(f"/api/articles/{art.id}", headers=admin_headers).json()
+    assert dettaglio["collection_card_from_article"] is True

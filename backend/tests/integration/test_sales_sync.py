@@ -217,3 +217,49 @@ def test_site_order_for_one_copy_keeps_the_card_on_sale(client, admin_headers, d
     assert (card.status, card.quantity) == ("IN_STOCK", 2)
     assert canali_finti["ritirate_ct"] == [] and mandate["cardtrader"][-1] == 2
     assert db_session.query(PersonalCard).filter(PersonalCard.status == "SOLD").one().sold_platform == "sito"
+
+
+# --- articolo entrato in un'inserzione eBay con varianti ------------------
+# eBay sta sulla carta (nata dall'articolo), CardTrader e Vinted sull'articolo.
+
+
+def _articolo_ibrido(db_session, admin_user):
+    from models.db import ArticleCondition
+    from models.db.articles import VintedStatus
+    from utils.article_ebay import NOTA_DA_ARTICOLO
+    art = Article(user_id=admin_user.id, title="Pokémon · Aerodactyl · Fossil 016 (IT, NM)", price=8,
+                  condition=ArticleCondition.USED, status=ArticleStatus.PUBLISHED,
+                  cardtrader_blueprint_id=5, cardtrader_product_id=889, vinted_status=VintedStatus.LISTED)
+    db_session.add(art)
+    db_session.commit()
+    carta = PersonalCard(name="Aerodactyl", quantity=1, article_id=art.id, condition="Near Mint",
+                         ebay_sku="NN-PC-334", ebay_offer_id="O334", ebay_listing_id="801019291265",
+                         notes=f"{NOTA_DA_ARTICOLO}{art.id} (per le inserzioni eBay con varianti)")
+    db_session.add(carta)
+    db_session.commit()
+    return art, carta
+
+
+def test_hybrid_sold_on_ebay_leaves_cardtrader_of_the_article(client, admin_headers, db_session, admin_user,
+                                                                canali_finti):
+    art, carta = _articolo_ibrido(db_session, admin_user)
+    canali_finti["offerte"]["NN-PC-334"] = [{"listing": {"soldQuantity": 1},
+                                            "pricingSummary": {"price": {"value": "12.00"}}}]
+    client.post("/api/card-scanner/sync-sales", headers=admin_headers)
+    db_session.refresh(art)
+    db_session.refresh(carta)
+    assert carta.status == "SOLD" and art.status == ArticleStatus.SOLD
+    assert canali_finti["ritirate_ct"] == [889]  # il CardTrader dell'articolo
+    assert "vinted" in canali_finti["email"][0]["text_body"]
+
+
+def test_hybrid_sold_on_cardtrader_leaves_the_ebay_listing(client, admin_headers, db_session, admin_user,
+                                                           canali_finti):
+    art, carta = _articolo_ibrido(db_session, admin_user)
+    canali_finti["ordini"] = [{"state": "paid", "order_items": [
+        {"product_id": 889, "quantity": 1, "seller_price": {"cents": 800, "currency": "EUR"}}]}]
+    client.post("/api/card-scanner/sync-sales", headers=admin_headers)
+    db_session.refresh(art)
+    db_session.refresh(carta)
+    assert art.status == ArticleStatus.SOLD and carta.status == "SOLD"
+    assert canali_finti["ritirate_ebay"] == ["O334"]  # via da eBay la carta

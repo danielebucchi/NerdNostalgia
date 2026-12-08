@@ -12,6 +12,7 @@ const SOLO_DETTAGLIO = [
   "vinted_description",
   "vinted_price_suggested",
   "collection_card_id",
+  "collection_card_from_article",
 ] as const;
 
 /** L'articolo nuovo, con i campi di dettaglio presi dal precedente se il

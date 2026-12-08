@@ -46,7 +46,9 @@ export function CardTraderBox({
 
   // Carta della collezione: su CardTrader la mette lo scanner. Resta vero
   // anche se l'articolo arriva poi da un endpoint che non lo dice.
-  const [collezione] = useState(!!article.collection_card_id);
+  // (Non per un articolo entrato in un'inserzione eBay con varianti: la sua
+  // carta non va su CardTrader, ci va l'articolo da qui.)
+  const [collezione] = useState(!!article.collection_card_id && !article.collection_card_from_article);
   const bpId = article.cardtrader_blueprint_id;
   const productId = article.cardtrader_product_id;
 

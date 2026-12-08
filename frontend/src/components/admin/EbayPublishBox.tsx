@@ -25,6 +25,8 @@ interface Anteprima {
   /** Inserzione fatta a mano su eBay e collegata col link: l'API non la gestisce. */
   linked_by_hand: boolean;
   collection_card: boolean;
+  /** Articolo entrato in un'inserzione con varianti (non una carta dello scanner). */
+  collection_from_article?: boolean;
   collection_card_id?: number | null;
   /** Prezzo con cui la carta dello scanner va su eBay da sola. */
   collection_ebay_price?: number | null;
@@ -208,8 +210,10 @@ export function EbayPublishBox({
         <div className="text-sm space-y-2">
           {info.collection_ebay_url ? (
             <p className="text-ink">
-              ✅ In vendita su eBay come carta della collezione
-              {info.collection_ebay_variations ? " (inserzione con varianti)" : ""}:{" "}
+              ✅ In vendita su eBay
+              {info.collection_from_article
+                ? (info.collection_ebay_variations ? " in un'inserzione con varianti" : "")
+                : ` come carta della collezione${info.collection_ebay_variations ? " (inserzione con varianti)" : ""}`}:{" "}
               <a href={info.collection_ebay_url} target="_blank" rel="noreferrer" className="underline text-lilac-ink">
                 vedi su eBay ↗
               </a>
@@ -239,7 +243,9 @@ export function EbayPublishBox({
             </>
           ))}
           <p className="text-[11px] text-ink-soft">
-            È una carta della collezione: si gestisce come dallo scanner carte (Collezione), dove si cambia anche il prezzo eBay.
+            {info.collection_from_article
+              ? "L'articolo è entrato in un'inserzione con varianti: su eBay si gestisce da qui (o dalla Collezione carte, dove si cambia anche il prezzo eBay). Sito, Vinted e CardTrader restano quelli dell'articolo."
+              : "È una carta della collezione: si gestisce come dallo scanner carte (Collezione), dove si cambia anche il prezzo eBay."}
           </p>
         </div>
       ) : (

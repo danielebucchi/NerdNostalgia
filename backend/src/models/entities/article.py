@@ -187,6 +187,9 @@ class ArticleResponse(BaseModel):
     # Carta della collezione (scanner) venduta tramite l'articolo: su
     # CardTrader ed eBay si gestisce dalla collezione. Solo nel singolo articolo.
     collection_card_id: Optional[int] = None
+    # La carta collegata e' nata dall'articolo per un'inserzione eBay con
+    # varianti (non dallo scanner): per CardTrader l'articolo resta articolo.
+    collection_card_from_article: Optional[bool] = None
     created_at: str
     updated_at: str
     published_at: Optional[str]

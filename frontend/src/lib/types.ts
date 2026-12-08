@@ -113,6 +113,9 @@ export interface Article {
   /** Carta della collezione (scanner) venduta tramite l'articolo: su
    * CardTrader ed eBay si gestisce dalla collezione. Solo nel singolo articolo. */
   collection_card_id?: number | null;
+  /** La carta collegata è nata dall'articolo per un'inserzione eBay con
+   * varianti: per CardTrader l'articolo resta un articolo. */
+  collection_card_from_article?: boolean | null;
   /** L'ultimo rifiuto di CardTrader / eBay sulla carta della collezione. */
   collection_cardtrader_error?: string | null;
   collection_ebay_error?: string | null;

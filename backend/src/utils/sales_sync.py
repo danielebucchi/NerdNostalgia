@@ -60,9 +60,13 @@ def segna_venduta(db: Session, card: PersonalCard, piattaforma: str,
     if prezzo is not None:
         card.sale_price = prezzo
     db.commit()
+    from utils.article_ebay import nata_dall_articolo
+    # Articolo entrato in un'inserzione eBay con varianti: sito, CardTrader e
+    # Vinted sono dell'articolo, e si chiudono come per un articolo venduto.
+    dell_articolo = nata_dall_articolo(card) and card.article is not None
     rimasti = []
     altri = [
-        ("sito", cl.unpublish_site, card.article is not None),
+        ("sito", cl.unpublish_site, card.article is not None and not dell_articolo),
         ("cardtrader", cl.unpublish_cardtrader, bool(card.cardtrader_product_id)),
         ("ebay", cl.unpublish_ebay, bool(card.ebay_listing_id)),
     ]
@@ -75,6 +79,8 @@ def segna_venduta(db: Session, card: PersonalCard, piattaforma: str,
             db.rollback()
             LOGGER.warning("Carta %s venduta su %s ma non ritirata da %s: %s", card.id, piattaforma, nome, exc)
             rimasti.append(nome)
+    if dell_articolo and card.article.status != ArticleStatus.SOLD:
+        rimasti += [r for r in segna_articolo_venduto(db, card.article, piattaforma) if r not in rimasti]
     return rimasti
 
 
@@ -154,7 +160,13 @@ def copie_nuove(card: PersonalCard, piattaforma: str, v: dict) -> int:
 # ── Articoli del sito su eBay / CardTrader ───────────────────────
 
 def _articoli_in_vendita(db: Session) -> List[Article]:
-    carte = {r[0] for r in db.query(PersonalCard.article_id).filter(PersonalCard.article_id.isnot(None))}
+    # Fuori gli articoli delle carte dello scanner (le controlla il giro delle
+    # carte); dentro quelli entrati in un'inserzione con varianti, che su
+    # CardTrader ci sono come articolo.
+    from utils.article_ebay import NOTA_DA_ARTICOLO
+    carte = {r[0] for r in db.query(PersonalCard.article_id)
+             .filter(PersonalCard.article_id.isnot(None))
+             .filter((PersonalCard.notes.is_(None)) | (~PersonalCard.notes.startswith(NOTA_DA_ARTICOLO)))}
     return [a for a in (db.query(Article)
                         .filter(Article.status != ArticleStatus.SOLD)
                         .filter((Article.ebay_listing_id.isnot(None)) | (Article.cardtrader_product_id.isnot(None)))
@@ -232,6 +244,11 @@ def segna_articolo_venduto(db: Session, article: Article, piattaforma: str) -> L
         from utils import vinted_da_togliere
         vinted_da_togliere.segna_cardmarket(article)
         db.commit()
+    # Entrato in un'inserzione eBay con varianti: la sua carta esce dal menu.
+    from utils.article_ebay import _carta, nata_dall_articolo
+    carta = _carta(db, article)
+    if nata_dall_articolo(carta) and carta.status != PersonalCardStatus.SOLD:
+        rimasti += [r for r in segna_venduta(db, carta, piattaforma, None) if r not in rimasti]
     return rimasti
 
 

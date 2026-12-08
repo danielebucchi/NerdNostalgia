@@ -259,9 +259,11 @@ def publish_article(
     caratteristiche. Solleva ValueError (dati) o ct.CardTraderError (API)."""
     if not article.cardtrader_blueprint_id:
         raise ValueError("Articolo non abbinato a un blueprint CardTrader")
-    from models.db import PersonalCard
-    if db.query(PersonalCard.id).filter(PersonalCard.article_id == article.id).first():
+    from utils.article_ebay import carta_scanner
+    if carta_scanner(db, article) is not None:
         # Pubblicarla anche da qui farebbe due inserzioni della stessa carta.
+        # (Un articolo entrato in un'inserzione eBay con varianti no: la sua
+        # carta non va su CardTrader, ci va l'articolo.)
         raise ValueError("E' una carta della collezione: su CardTrader si mette dallo scanner carte (Collezione)")
 
     # Attributi effettivi: argomento esplicito → campo articolo → default

@@ -75,6 +75,24 @@ def carta_della_collezione(db: Session, article: Article) -> bool:
     return _carta(db, article) is not None
 
 
+# Le carte create da carta_da_articolo hanno questa nota: sono articoli
+# inseriti a mano entrati in un'inserzione con varianti, non carte dello
+# scanner. Per l'articolo restano un articolo (CardTrader dalla scheda,
+# vendite dell'articolo).
+NOTA_DA_ARTICOLO = "Dall'articolo #"
+
+
+def nata_dall_articolo(carta: Optional[PersonalCard]) -> bool:
+    return carta is not None and (carta.notes or "").startswith(NOTA_DA_ARTICOLO)
+
+
+def carta_scanner(db: Session, article: Article) -> Optional[PersonalCard]:
+    """La carta dello scanner venduta tramite l'articolo (None se non c'e' o
+    se e' nata dall'articolo per le varianti)."""
+    carta = _carta(db, article)
+    return None if nata_dall_articolo(carta) else carta
+
+
 def ebay_price_auto(db: Session, article: Article) -> float:
     """La regola delle carte sul prezzo dell'articolo con la commissione eBay
     della sua categoria (sul lordo)."""
@@ -417,6 +435,8 @@ def anteprima(db: Session, article: Article) -> Dict[str, Any]:
         # Inserzione fatta a mano su eBay e collegata col link: l'API non la gestisce.
         "linked_by_hand": bool(article.ebay_listing_id and not article.ebay_offer_id),
         "collection_card": carta is not None,
+        # Articolo entrato in un'inserzione con varianti (non dallo scanner)
+        "collection_from_article": nata_dall_articolo(carta),
         "collection_card_id": carta.id if carta is not None else None,
         # Il prezzo con cui la carta va su eBay da sola (regola carte o scritto).
         "collection_ebay_price": _prezzo_carta(db, carta),
@@ -555,7 +575,7 @@ def carta_da_articolo(db: Session, article: Article) -> PersonalCard:
         list_price_ebay=article.ebay_price,
         images=_immagini(article),
         article_id=article.id,
-        notes=f"Dall'articolo #{article.id} (per le inserzioni eBay con varianti)",
+        notes=f"{NOTA_DA_ARTICOLO}{article.id} (per le inserzioni eBay con varianti)",
     )
     db.add(carta)
     db.commit()
