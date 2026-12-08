@@ -244,7 +244,7 @@ export function EbayPublishBox({
           ))}
           <p className="text-[11px] text-ink-soft">
             {info.collection_from_article
-              ? "L'articolo è entrato in un'inserzione con varianti: su eBay si gestisce da qui (o dalla Collezione carte, dove si cambia anche il prezzo eBay). Sito, Vinted e CardTrader restano quelli dell'articolo."
+              ? "L'articolo è entrato in un'inserzione con varianti: la sua voce segue i dati dell'articolo (prezzo, condizione, foto…) quando li salvi. Sito, Vinted e CardTrader restano quelli dell'articolo."
               : "È una carta della collezione: si gestisce come dallo scanner carte (Collezione), dove si cambia anche il prezzo eBay."}
           </p>
         </div>

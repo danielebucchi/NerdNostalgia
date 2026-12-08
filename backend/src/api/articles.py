@@ -653,6 +653,13 @@ def update_article(
         except Exception as exc:  # noqa: BLE001
             article_helper.db.rollback()
             logger.warning("Articolo %s salvato ma inserzione eBay non aggiornata: %s", article.id, exc)
+    # Entrato in un'inserzione con varianti: la sua voce segue l'articolo.
+    if article.status != ArticleStatus.SOLD:
+        try:
+            article_ebay.allinea_carta(article_helper.db, article)
+        except Exception as exc:  # noqa: BLE001
+            article_helper.db.rollback()
+            logger.warning("Articolo %s salvato ma carta delle varianti non allineata: %s", article.id, exc)
 
     # Alla transizione a PUBLISHED: avvisi iscritti + auto-push CardTrader
     # (solo carte abbinate); entrambi best-effort. Se torna SOLD, togli da CT.

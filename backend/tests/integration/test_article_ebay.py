@@ -306,3 +306,35 @@ def test_first_publication_needs_a_chosen_category(client, admin_headers, db_ses
     r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
     assert r.status_code == 200, r.text
     assert ebay_finto["offers"][-1]["categoryId"] == "139973"
+
+
+def test_article_in_a_variations_listing_carries_its_changes_to_its_entry(
+        client, admin_headers, db_session, admin_user, monkeypatch):
+    """La carta nata per le varianti non si vede dalla Collezione: si
+    aggiorna salvando l'articolo, e la sua voce su eBay con lei."""
+    from models.db import PersonalCard
+    from utils import ebay_variations
+    from utils.article_ebay import NOTA_DA_ARTICOLO
+    art = _articolo(db_session, admin_user, title="Pokémon · Aerodactyl · Fossil 016 (IT, NM)", price=8)
+    carta = PersonalCard(name="Aerodactyl", quantity=1, article_id=art.id, condition="Near Mint", list_price=8,
+                         ebay_sku="NN-PC-334", ebay_offer_id="O334", ebay_listing_id="801019291265",
+                         ebay_group_key="NN-GRP-x", notes=f"{NOTA_DA_ARTICOLO}{art.id} (varianti)")
+    db_session.add(carta)
+    db_session.commit()
+    riscritte = []
+    monkeypatch.setattr(ebay_variations, "stato_voci", lambda db, c: ({}, {}))
+    monkeypatch.setattr(ebay_variations, "aggiorna_voce", lambda db, c, prima: riscritte.append(c.id))
+
+    r = client.patch(f"/api/articles/{art.id}", json={"price": "11.00", "title": "Pokémon · Aerodactyl · Fossil 016 (IT, EX)"},
+                     headers=admin_headers)
+    assert r.status_code == 200, r.text
+    db_session.refresh(carta)
+    assert float(carta.list_price) == 11.0 and carta.condition == "Slightly Played"
+    assert riscritte == [carta.id]
+    # Il sito resta quello dell'articolo
+    db_session.refresh(art)
+    assert art.title.endswith("(IT, EX)")
+
+    # Salvare senza cambiare niente per la carta non tocca eBay
+    client.patch(f"/api/articles/{art.id}", json={"cost": "2.00"}, headers=admin_headers)
+    assert riscritte == [carta.id]

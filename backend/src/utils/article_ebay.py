@@ -163,7 +163,9 @@ def imposta_titolo(db: Session, article: Article, titolo: Optional[str]) -> None
 # la dice: le sigle e le parole che si usano scrivendo gli annunci.
 CONDIZIONI_NEL_TESTO = (
     (r"near\s*mint|\bnm\b", "Near Mint"),
-    (r"slightly\s*played|lightly\s*played|\bsp\b|\blp\b|\bexc(ellent)?\b", "Slightly Played"),
+    # EX solo come sigla nel titolo del sito, "(IT, EX)": "ex" da solo e'
+    # anche nei nomi delle carte (Charizard ex).
+    (r"slightly\s*played|lightly\s*played|\bsp\b|\blp\b|\bexc(ellent)?\b|[(,]\s*ex\s*[,)]", "Slightly Played"),
     (r"moderately\s*played|\bmp\b", "Moderately Played"),
     (r"heavily\s*played|\bhp\b|\bplayed\b", "Played"),
     (r"\bpoor\b|\bdamaged\b|danneggiat", "Poor"),
@@ -580,6 +582,63 @@ def carta_da_articolo(db: Session, article: Article) -> PersonalCard:
     db.add(carta)
     db.commit()
     return carta
+
+
+def _dati_per_la_carta(article: Article, carta: PersonalCard) -> Dict[str, Any]:
+    """Quello dell'articolo che la sua carta (nata per le varianti) ripete."""
+    dati: Dict[str, Any] = dict(
+        name=_nome_carta(article),
+        collection=article.card_collection,
+        card_number=article.card_number,
+        printed_code=article.card_number,
+        language=(article.card_language or "it").lower(),
+        reverse=bool(article.card_reverse),
+        first_edition=bool(article.card_first_edition),
+        game_id=_gioco(article) or carta.game_id,
+        quantity=max(_quantita(article), 1),
+        purchase_cost=article.cost,
+        list_price=article.price,
+        list_price_ebay=article.ebay_price,
+        images=_immagini(article) or carta.images,
+    )
+    try:
+        dati["condition"] = _condizione_carta(article)
+    except ValueError:
+        pass  # condizione non detta: resta quella che aveva
+    return dati
+
+
+def allinea_carta(db: Session, article: Article) -> Optional[str]:
+    """L'articolo e' entrato in un'inserzione con varianti tramite la sua
+    carta, che dalla Collezione non si vede (non e' abbinata a CardTrader):
+    salvando l'articolo la carta prende i suoi dati, e la voce su eBay si
+    riallinea. Solo eBay: sito, CardTrader e Vinted sono dell'articolo.
+    Ritorna l'errore di eBay, se c'e'."""
+    from utils import ebay_variations
+    carta = _carta(db, article)
+    if not nata_dall_articolo(carta) or carta.status == "SOLD":
+        return None
+    voci_prima = ebay_variations.stato_voci(db, carta)
+    nuovi = _dati_per_la_carta(article, carta)
+    cambiati = {k for k, v in nuovi.items() if getattr(carta, k) != v}
+    if not cambiati:
+        return None
+    for k in cambiati:
+        setattr(carta, k, nuovi[k])
+    db.commit()
+    if not carta.ebay_listing_id or not (cambiati - {"purchase_cost"}):
+        return None  # il costo d'acquisto su eBay non si vede
+    try:
+        if carta.ebay_group_key:
+            if voci_prima is not None:
+                ebay_variations.aggiorna_voce(db, carta, voci_prima)
+        else:
+            cl.publish_ebay(db, carta)
+    except (ValueError, eb.EbayError) as exc:
+        db.rollback()
+        LOGGER.warning("Articolo %s: carta %s aggiornata ma voce eBay no: %s", article.id, carta.id, exc)
+        return str(exc)
+    return None
 
 
 def _perche_non_nel_gruppo(db: Session, article: Article) -> Optional[str]:
