@@ -229,9 +229,10 @@ def delete_file_for_url(url: str) -> bool:
             pass
 
     # Best-effort: rimuove anche i gemelli .thumb.webp e .carta.webp (la
-    # carta nuda delle foto sul tappetino, vedi card_sfondo)
+    # carta nuda delle foto sul tappetino, vedi card_sfondo) e la copia JPEG
+    # fatta per scaricarla (vedi jpeg_for_url)
     if path is not None and path.name.endswith(".webp") and not path.name.endswith(".thumb.webp"):
-        for suffisso in (".thumb.webp", ".carta.webp"):
+        for suffisso in (".thumb.webp", ".carta.webp", ".jpg"):
             gemello = path.with_name(path.stem + suffisso)
             if gemello.exists():
                 try:
@@ -241,6 +242,29 @@ def delete_file_for_url(url: str) -> bool:
                     pass
 
     return removed
+
+
+JPEG_QUALITY = 90
+
+
+def jpeg_for_url(url: str) -> Optional[Path]:
+    """La foto (WebP sul server) in JPEG, per scaricarla e caricarla sui
+    marketplace: si apre ovunque, e il telefono non deve convertirla lui.
+    Fatta la prima volta e tenuta accanto all'originale ({uuid}.jpg). None
+    se l'URL non e' una foto interna."""
+    path = path_from_internal_url(url)
+    if path is None or not path.exists() or path.suffix.lower() != ".webp":
+        return None
+    jpeg = path.with_name(path.stem + ".jpg")
+    if not jpeg.exists() or jpeg.stat().st_mtime < path.stat().st_mtime:
+        with Image.open(path) as img:
+            img.load()
+            fondo = Image.new("RGB", img.size, (255, 255, 255))
+            fondo.paste(img.convert("RGBA"), mask=img.convert("RGBA").split()[-1])
+        tmp = jpeg.with_name(jpeg.name + ".tmp")
+        fondo.save(tmp, format="JPEG", quality=JPEG_QUALITY, optimize=True)
+        tmp.replace(jpeg)
+    return jpeg
 
 
 def delete_upload_dir(scope: str, entity_id: int) -> None:

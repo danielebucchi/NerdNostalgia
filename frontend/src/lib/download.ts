@@ -59,13 +59,31 @@ async function inJpeg(blob: Blob): Promise<Blob> {
   }
 }
 
+/** Le foto del sito (WebP in /static) il server le da' gia' in JPEG:
+ *  convertirle sul telefono era la parte lenta di "Scarica foto". */
+export function urlJpeg(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (!u.pathname.startsWith("/static/") || !u.pathname.endsWith(".webp")) return null;
+    return `${u.origin}/api/media/jpeg?url=${encodeURIComponent(url)}`;
+  } catch {
+    return null;
+  }
+}
+
+async function scarica(url: string): Promise<Blob> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Download foto fallito (${res.status})`);
+  return res.blob();
+}
+
 function fetchBlob(url: string): Promise<Blob> {
   let p = blobCache.get(url);
   if (!p) {
-    p = fetch(url, { cache: "no-store" }).then(async (res) => {
-      if (!res.ok) throw new Error(`Download foto fallito (${res.status})`);
-      return inJpeg(await res.blob());
-    });
+    const jpeg = urlJpeg(url);
+    // JPEG dal server; se non risponde, la foto com'e' convertita qui.
+    p = (jpeg ? scarica(jpeg) : Promise.reject(new Error("non interna")))
+      .catch(async () => inJpeg(await scarica(url)));
     p.catch(() => blobCache.delete(url));
     blobCache.set(url, p);
   }
