@@ -29,8 +29,11 @@ def segna(article: Article) -> None:
     if not (article.vinted_url or article.vinted_item_id):
         return
     meta = dict(article.article_metadata or {})
+    nuovo = CHIAVE not in meta
     meta.setdefault(CHIAVE, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
     article.article_metadata = meta  # nuovo dict: SQLAlchemy vede il cambio del JSON
+    if nuovo:
+        _avvisa("Vinted", article, article.vinted_url)
 
 
 def segna_cardmarket(article: Article) -> None:
@@ -38,8 +41,19 @@ def segna_cardmarket(article: Article) -> None:
     if not article.cardmarket_listed:
         return
     meta = dict(article.article_metadata or {})
+    nuovo = CHIAVE_CM not in meta
     meta.setdefault(CHIAVE_CM, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
     article.article_metadata = meta
+    if nuovo:
+        _avvisa("Cardmarket", article, None)
+
+
+def _avvisa(dove: str, article: Article, link) -> None:
+    """Notifica sul telefono: venduto altrove, l'annuncio va tolto a mano.
+    Una volta sola per articolo (al primo segno)."""
+    from utils import notify
+    notify.invia(f"Da togliere da {dove}", f"{article.title} si e' venduto altrove: togli l'annuncio.",
+                 click=link, tags="warning")
 
 
 def togli(article: Article, piattaforma: str = "vinted") -> bool:
