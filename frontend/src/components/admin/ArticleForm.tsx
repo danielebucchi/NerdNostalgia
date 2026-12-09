@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { compressImage } from "@/lib/image-compress";
+import { compressInAnticipo } from "@/lib/image-compress";
 import { uploadWithRetry } from "@/lib/upload-retry";
 import { adminApi } from "@/lib/admin-api";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
@@ -172,6 +172,15 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  // "Crea e metti su eBay": ricordato fra un articolo e l'altro.
+  const [ebaySubito, setEbaySubito] = useState(false);
+  useEffect(() => {
+    setEbaySubito(window.localStorage.getItem("nn_crea_ebay_subito") === "1");
+  }, []);
+  function cambiaEbaySubito(v: boolean) {
+    setEbaySubito(v);
+    window.localStorage.setItem("nn_crea_ebay_subito", v ? "1" : "0");
+  }
   const [vinted, setVinted] = useState<MarketplaceSeed>({
     enabled: false,
     status: "LISTED",
@@ -190,6 +199,8 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
     // Copia subito: la FileList e' "viva" e si svuota quando il campo viene
     // azzerato; l'aggiornamento qui sotto non deve dipendere da quando gira.
     const nuovi = Array.from(files).map(makePending);
+    // Si comprimono subito, mentre si compila il resto: al salvataggio sono pronte.
+    nuovi.forEach((p) => void compressInAnticipo(p.file).catch(() => undefined));
     setPendingFiles((curr) => [...curr, ...nuovi]);
   }
 
@@ -271,7 +282,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
           setUploadProgress(`Carico immagine ${i + 1} di ${pendingFiles.length}…`);
           const fd = new FormData();
           // Le foto del telefono superano i 5 MB (e su iPhone sono HEIC).
-          fd.append("file", await compressImage(pending.file));
+          fd.append("file", await compressInAnticipo(pending.file));
           try {
             result = await uploadWithRetry<Article>(`/api/articles/${result.id}/upload-image`, fd);
           } catch (err) {
@@ -298,6 +309,17 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
               vinted_price: vinted.price.trim() ? Number(vinted.price) : null,
             },
           );
+        }
+        // Subito su eBay, con prezzo suggerito e categoria proposta da eBay:
+        // se non va, l'articolo c'e' gia' e l'errore lo mostra la sua scheda.
+        if (ebaySubito) {
+          setUploadProgress("Metto su eBay…");
+          try {
+            await adminApi.post(`/api/articles/${result.id}/ebay/publish`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            window.sessionStorage.setItem(`nn_ebay_errore_${result.id}`, `Articolo creato, ma su eBay non è andato: ${msg}`);
+          }
         }
         setUploadProgress(null);
       }
@@ -757,6 +779,20 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
       )}
 
       {!isEdit && (
+        <label className="flex items-start gap-3 border border-dashed border-ink/20 rounded-big p-4 bg-white/40 cursor-pointer">
+          <input type="checkbox" className="h-5 w-5 mt-0.5 accent-lilac-deep" checked={ebaySubito}
+            onChange={(e) => cambiaEbaySubito(e.target.checked)} />
+          <span>
+            <span className="display text-base text-ink block">🤖 Metti subito su eBay</span>
+            <span className="text-xs text-ink-soft">
+              Dopo il salvataggio e le foto: prezzo suggerito e categoria proposta da eBay. Titolo, prezzo e
+              categoria eBay si cambiano poi dalla scheda. Per le carte scrivi la condizione nel titolo (NM, EX, PO…).
+            </span>
+          </span>
+        </label>
+      )}
+
+      {!isEdit && (
         <div className="border border-dashed border-ink/20 rounded-big p-4 bg-white/40">
           <h3 className="display text-base text-ink mb-1">
             Sincronizza subito su marketplace
@@ -789,7 +825,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
             ? uploadProgress ?? "Salvataggio…"
             : isEdit
               ? "Salva modifiche"
-              : buildCreateLabel(pendingFiles.length, vinted.enabled)}
+              : buildCreateLabel(pendingFiles.length, vinted.enabled, ebaySubito)}
         </button>
         <button
           type="button"
@@ -855,10 +891,12 @@ function Field({
 function buildCreateLabel(
   fileCount: number,
   vintedOn: boolean,
+  ebayOn = false,
 ): string {
   const extras: string[] = [];
   if (fileCount > 0) extras.push(`+${fileCount} foto`);
   if (vintedOn) extras.push("Vinted");
+  if (ebayOn) extras.push("eBay");
   return extras.length > 0
     ? `Crea articolo (${extras.join(" · ")})`
     : "Crea articolo";

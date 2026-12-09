@@ -71,3 +71,35 @@ export async function compressImage(file: File): Promise<File> {
   const name = file.name.replace(/\.\w+$/, "") || "foto";
   return new File([blob], `${name}.jpg`, { type: "image/jpeg" });
 }
+
+/* Compressione in anticipo: parte appena le foto sono scelte, due alla
+ * volta, e il risultato resta pronto per l'upload. Era la parte lenta del
+ * caricamento (decodifica e ricompressione sul telefono, foto per foto,
+ * solo dopo "Salva"). L'upload resta in fila: il server aggiunge ogni foto
+ * alla lista dell'articolo, e due upload insieme potrebbero perderne una. */
+const PARALLELE = 2;
+const pronte = new WeakMap<File, Promise<File>>();
+let attive = 0;
+const inAttesa: (() => void)[] = [];
+
+async function aTurno<T>(fn: () => Promise<T>): Promise<T> {
+  if (attive >= PARALLELE) await new Promise<void>((ok) => inAttesa.push(ok));
+  attive++;
+  try {
+    return await fn();
+  } finally {
+    attive--;
+    inAttesa.shift()?.();
+  }
+}
+
+/** La foto compressa: la stessa promessa per lo stesso file, cosi' quella
+ * cominciata alla scelta serve anche all'upload. */
+export function compressInAnticipo(file: File): Promise<File> {
+  let p = pronte.get(file);
+  if (!p) {
+    p = aTurno(() => compressImage(file));
+    pronte.set(file, p);
+  }
+  return p;
+}

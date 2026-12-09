@@ -95,6 +95,17 @@ export function EbayPublishBox({
     }
   }
 
+  // Errore della pubblicazione fatta alla creazione dell'articolo (vedi
+  // ArticleForm, "Metti subito su eBay"): si mostra una volta, qui.
+  useEffect(() => {
+    const chiave = `nn_ebay_errore_${article.id}`;
+    const msg = window.sessionStorage.getItem(chiave);
+    if (msg) {
+      setError(msg);
+      window.sessionStorage.removeItem(chiave);
+    }
+  }, [article.id]);
+
   const carica = useCallback(() => {
     adminApi
       .get<Anteprima>(`/api/articles/${article.id}/ebay/preview`)

@@ -13,7 +13,7 @@ import { conDettagli } from "@/lib/articleDetail";
 import { Sortable } from "@/components/admin/Sortable";
 import { adminApi } from "@/lib/admin-api";
 import { downloadAll } from "@/lib/download";
-import { compressImage } from "@/lib/image-compress";
+import { compressInAnticipo } from "@/lib/image-compress";
 import { uploadWithRetry } from "@/lib/upload-retry";
 import type { Article } from "@/lib/types";
 
@@ -102,11 +102,14 @@ export default function AdminArticleEditPage({ params }: PageProps) {
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
     setError(null);
+    // Tutte in compressione subito (due alla volta): mentre una sale, la
+    // prossima e' gia' pronta.
+    files.forEach((f) => void compressInAnticipo(f).catch(() => undefined));
     try {
       for (let i = 0; i < files.length; i++) {
         setUploading(`Carico ${i + 1} di ${files.length}…`);
         const fd = new FormData();
-        fd.append("file", await compressImage(files[i]));
+        fd.append("file", await compressInAnticipo(files[i]));
         setArticle(await uploadWithRetry<Article>(`/api/articles/${id}/upload-image`, fd));
       }
     } catch (err) {
