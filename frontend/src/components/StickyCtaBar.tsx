@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { InquiryDialog } from "@/components/InquiryDialog";
 import { PurchaseDialog } from "@/components/PurchaseDialog";
-import { shippingFor } from "@/lib/cart";
+import { BUSTA_PREZZO, eUnaCarta, metodiDisponibili, shippingFor } from "@/lib/cart";
 import { formatPrice } from "@/lib/api";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
@@ -30,6 +30,8 @@ export function StickyCtaBar({ article }: { article: Article }) {
   const sold = article.status === "SOLD";
   const acquistabile = paymentsEnabled && article.status === "PUBLISHED";
   const ship = shippingFor(Number(article.price || 0), freeShippingAll);
+  // Una carta puo' viaggiare in busta: si sceglie al pagamento.
+  const inBusta = metodiDisponibili(eUnaCarta(article), 1, Number(article.price || 0)).length > 1;
   // Indirizzo costruito, non window.location: uguale su server e browser
   // (altrimenti l'idratazione non combacia).
   const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}/articles/${article.id}`;
@@ -51,7 +53,8 @@ export function StickyCtaBar({ article }: { article: Article }) {
             </p>
           ) : acquistabile ? (
             <p className="text-[10px] text-ink-soft mt-0.5">
-              + spedizione {ship === 0 ? "gratis" : `€ ${ship.toFixed(2)}`}
+              + spedizione {ship === 0 ? "gratis"
+                : inBusta ? `da € ${BUSTA_PREZZO.toFixed(2)}` : `€ ${ship.toFixed(2)}`}
             </p>
           ) : null}
         </div>

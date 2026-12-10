@@ -237,6 +237,8 @@ export interface OrderCreateInput {
   /** Assicurazione spedizione scelta dal compratore. Omesso = default della
    *  fascia (attiva dai 50 € in su). */
   insured?: boolean;
+  /** Corriere (casa o locker) o, per sole carte, busta. Omesso = corriere. */
+  shipping_method?: "corriere" | "busta" | "busta_tracciata";
   /** Dichiarazione di maggiore eta': senza, il server rifiuta l'ordine. */
   adult_confirmed: boolean;
   website?: string; // honeypot

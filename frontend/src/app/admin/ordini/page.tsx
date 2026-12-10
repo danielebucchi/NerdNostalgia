@@ -24,6 +24,8 @@ interface Order {
   ship_city: string;
   inpost_point_id?: string | null;
   inpost_point_name?: string | null;
+  /** corriere | busta | busta_tracciata */
+  shipping_method?: string;
   insured?: boolean;
   insurance_fee?: string;
   ship_postal_code: string;
@@ -406,7 +408,10 @@ export default function AdminOrdersPage() {
 
                     <div>
                       <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft mb-2">
-                        {o.inpost_point_id ? "Ritiro al locker InPost" : "Spedizione"}
+                        {o.inpost_point_id ? "Ritiro al locker InPost"
+                          : o.shipping_method === "busta" ? "✉️ In busta non tracciata"
+                          : o.shipping_method === "busta_tracciata" ? "✉️ In busta tracciata"
+                          : "Spedizione"}
                       </h3>
                       <address className="text-sm not-italic bg-pink-soft/20 rounded-lg p-3 mb-3">
                         {o.buyer_name}<br />

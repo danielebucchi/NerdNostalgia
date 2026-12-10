@@ -13,6 +13,11 @@ import {
   PERCENT_MAX,
   PERCENT_MIN,
   PERCENT_RATE,
+  BUSTA_MAX_CARTE,
+  BUSTA_MAX_VALORE,
+  BUSTA_NON_TRACCIATA_MAX_VALORE,
+  BUSTA_PREZZO,
+  BUSTA_TRACCIATA_PREZZO,
 } from "@/lib/shipping";
 
 export const metadata: Metadata = {
@@ -143,6 +148,13 @@ export default function CondizioniPage() {
             </ul>
           </li>
           <li>
+            Per gli ordini di <strong>sole carte</strong>, fino a {BUSTA_MAX_CARTE} carte e{" "}
+            {eur(BUSTA_MAX_VALORE)}, può scegliere al pagamento anche la spedizione in busta:{" "}
+            <strong>busta tracciata {eur(BUSTA_TRACCIATA_PREZZO)}</strong>, oppure{" "}
+            <strong>busta non tracciata {eur(BUSTA_PREZZO)}</strong> (solo fino a{" "}
+            {eur(BUSTA_NON_TRACCIATA_MAX_VALORE)}). La spedizione con corriere resta sempre disponibile.
+          </li>
+          <li>
             Il costo dell&apos;assicurazione è parte del prezzo della spedizione, non un servizio a scelta. In ogni
             caso, per i consumatori, se il pacco si perde o arriva danneggiato prima della consegna Le rimborsiamo
             gli articoli o li sostituiamo, con qualsiasi importo (sezione 7).
@@ -161,7 +173,14 @@ export default function CondizioniPage() {
 
       <Section title="7. Spedizione e consegna">
         <ul>
-          <li>Spediamo in Italia, a domicilio o in un punto di ritiro InPost.</li>
+          <li>
+            Spediamo in Italia, a domicilio o in un punto di ritiro InPost; le carte, se lo sceglie, in busta a
+            domicilio.
+          </li>
+          <li>
+            La busta non tracciata non ha un codice di tracciamento. Il rischio del trasporto resta comunque nostro
+            fino alla consegna: se la busta non Le arriva, ci scriva e Le rimborsiamo o sostituiamo le carte.
+          </li>
           <li>
             Spediamo entro [NUMERO] giorni lavorativi dal pagamento e Le mandiamo per email il codice di
             tracciamento. In ogni caso la consegna avviene entro 30 giorni dall&apos;ordine (art. 61 Codice del

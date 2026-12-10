@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PurchaseDialog } from "@/components/PurchaseDialog";
-import { FREE_SHIPPING_FROM, shippingFor, useCart } from "@/lib/cart";
+import { BUSTA_PREZZO, eUnaCarta, FREE_SHIPPING_FROM, metodiDisponibili, shippingFor, useCart } from "@/lib/cart";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { SITE_URL } from "@/lib/seo";
@@ -99,9 +99,11 @@ export function BuyControls({ article }: Props) {
         <p className="text-[11px] text-mint-ink font-semibold mt-1.5 leading-snug">
           {freeShippingAll
             ? "🚚 Spedizione gratuita su tutto il catalogo"
-            : ship > 0
-              ? `🚚 Spedizione gratuita per ordini da € ${FREE_SHIPPING_FROM.toFixed(2)}`
-              : ""}
+            : metodiDisponibili(eUnaCarta(article), 1, price).length > 1
+              ? `✉️ Carte in busta da € ${BUSTA_PREZZO.toFixed(2)} (si sceglie al pagamento)`
+              : ship > 0
+                ? `🚚 Spedizione gratuita per ordini da € ${FREE_SHIPPING_FROM.toFixed(2)}`
+                : ""}
         </p>
       )}
       {paymentsEnabled && (

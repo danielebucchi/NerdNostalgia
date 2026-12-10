@@ -31,7 +31,7 @@ import logging
 import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -39,9 +39,15 @@ from sqlalchemy.orm import Session
 
 from helpers.auth import get_current_user, require_admin
 from helpers.shipping import (
+    BUSTA_MAX_CARTE,
+    BUSTA_MAX_VALORE,
+    BUSTA_NON_TRACCIATA_MAX_VALORE,
+    CORRIERE,
     base_shipping,
     calc_shipping,
+    costo_busta,
     insurance_fee,
+    metodi_disponibili,
     resolve_insured,
 )
 from helpers.reservation import (
@@ -57,6 +63,12 @@ from utils.session import get_db
 LOGGER = logging.getLogger("orders")
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
+
+
+def _e_una_carta(article) -> bool:
+    """Una carta (categoria Carte o una sua sottocategoria): puo' andare in busta."""
+    cat = article.category
+    return cat is not None and (cat.slug == "carte" or (cat.parent is not None and cat.parent.slug == "carte"))
 
 
 # ─────────────────── Schemas Pydantic ───────────────────
@@ -86,6 +98,9 @@ class OrderCreate(BaseModel):
     # Carrello
     items: List[OrderItemIn] = Field(..., min_length=1, max_length=20)
     notes: Optional[str] = Field(None, max_length=2000)
+    # Come spedire: il corriere (casa o locker), o per ordini di sole carte
+    # la busta (helpers/shipping.metodi_disponibili). Il server ricontrolla.
+    shipping_method: Literal["corriere", "busta", "busta_tracciata"] = "corriere"
     # Assicurazione spedizione. None = lascia decidere al default della
     # fascia (attiva dai 50 € in su); True/False = scelta esplicita del
     # compratore, che puo' assicurare un ordine piccolo o rinunciare su uno
@@ -128,6 +143,8 @@ class OrderResponse(BaseModel):
     tracking_code: Optional[str] = None
     tracking_url: Optional[str] = None
     completed_at: Optional[datetime] = None
+    # corriere | busta | busta_tracciata
+    shipping_method: str = "corriere"
     # Locker di ritiro scelto dal compratore
     inpost_point_id: Optional[str] = None
     inpost_point_name: Optional[str] = None
@@ -248,7 +265,11 @@ def create_order(
     # giorno in cui arriva il token InPost il sito passa al locker da solo, e
     # finche' non arriva continua a vendere con la consegna a domicilio.
     from api.inpost import is_configured as inpost_configured
-    if inpost_configured() and not (payload.inpost_point_id or "").strip():
+    # In busta si spedisce a casa: niente locker.
+    in_busta = payload.shipping_method != CORRIERE
+    if in_busta:
+        payload.inpost_point_id = payload.inpost_point_name = None
+    if inpost_configured() and not in_busta and not (payload.inpost_point_id or "").strip():
         raise HTTPException(
             status_code=400,
             detail="Scegli sulla mappa il locker InPost dove ritirare il pacco.",
@@ -288,9 +309,25 @@ def create_order(
     # azzera la riga intera: e' una promozione, non uno sconto sul singolo
     # ordine, quindi la decisione sta nelle settings e non nel payload.
     free_all = _free_shipping_all(db)
-    insured = resolve_insured(subtotal, payload.insured)
-    insurance = Decimal("0.00") if free_all else insurance_fee(subtotal, insured)
-    shipping_total = Decimal("0.00") if free_all else base_shipping(subtotal) + insurance
+    if in_busta:
+        # Solo carte, fino a 20 carte e 50 € (la non tracciata fino a 20 €):
+        # lo ricontrolla il server, il browser puo' essere aggirato.
+        carte = sum(it.quantity for it in payload.items)
+        solo_carte = all(_e_una_carta(art_by_id[it.article_id]) for it in payload.items)
+        if payload.shipping_method not in metodi_disponibili(solo_carte, carte, subtotal):
+            raise HTTPException(
+                status_code=400,
+                detail=("La spedizione in busta vale solo per ordini di sole carte, fino a "
+                        f"{BUSTA_MAX_CARTE} carte e {BUSTA_MAX_VALORE} € (non tracciata fino a "
+                        f"{BUSTA_NON_TRACCIATA_MAX_VALORE} €)."),
+            )
+        insured = False
+        insurance = Decimal("0.00")
+        shipping_total = Decimal("0.00") if free_all else costo_busta(payload.shipping_method)
+    else:
+        insured = resolve_insured(subtotal, payload.insured)
+        insurance = Decimal("0.00") if free_all else insurance_fee(subtotal, insured)
+        shipping_total = Decimal("0.00") if free_all else base_shipping(subtotal) + insurance
     grand_total = subtotal + shipping_total
 
     order = Order(
@@ -311,6 +348,7 @@ def create_order(
         insured=insured,
         insurance_fee=insurance,
         inpost_point_name=(payload.inpost_point_name or "").strip() or None,
+        shipping_method=payload.shipping_method,
         public_token=secrets.token_urlsafe(24),
         status=OrderStatus.PENDING,
         items=items_to_insert,

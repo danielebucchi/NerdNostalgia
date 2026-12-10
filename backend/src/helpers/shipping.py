@@ -107,3 +107,41 @@ def missing_for_free_shipping(subtotal) -> Decimal:
     if amount >= FREE_SHIPPING_FROM:
         return Decimal("0.00")
     return _round(FREE_SHIPPING_FROM - amount)
+
+
+# ── Carte in busta ────────────────────────────────────────────────
+#
+# Una carta da 0,25 € con 6,21 € di corriere non la compra nessuno. Gli
+# ordini di SOLE carte, fino a 20 carte e 50 €, possono viaggiare in busta:
+#   - busta tracciata  2,50 €
+#   - busta non tracciata 1,50 €, solo fino a 20 € (senza tracciamento il
+#     rischio di smarrimento e' nostro: lo si tiene sui valori piccoli)
+# Il corriere resta sempre disponibile. In busta non c'e' assicurazione (e
+# sotto i 50 € non c'e' comunque) ne' locker: si spedisce a casa.
+# Gemelle in frontend/src/lib/cart.ts (opzioniSpedizione).
+
+CORRIERE = "corriere"
+BUSTA = "busta"
+BUSTA_TRACCIATA = "busta_tracciata"
+METODI = (CORRIERE, BUSTA_TRACCIATA, BUSTA)
+
+BUSTA_PREZZO = Decimal("1.50")
+BUSTA_TRACCIATA_PREZZO = Decimal("2.50")
+BUSTA_MAX_CARTE = 20
+BUSTA_MAX_VALORE = Decimal("50.00")
+BUSTA_NON_TRACCIATA_MAX_VALORE = Decimal("20.00")
+
+
+def metodi_disponibili(solo_carte: bool, carte: int, subtotal) -> list:
+    """I metodi di spedizione per quest'ordine, il corriere sempre."""
+    amount = Decimal(subtotal or 0)
+    metodi = [CORRIERE]
+    if solo_carte and 0 < carte <= BUSTA_MAX_CARTE and amount <= BUSTA_MAX_VALORE:
+        metodi.append(BUSTA_TRACCIATA)
+        if amount <= BUSTA_NON_TRACCIATA_MAX_VALORE:
+            metodi.append(BUSTA)
+    return metodi
+
+
+def costo_busta(metodo: str) -> Decimal:
+    return BUSTA_TRACCIATA_PREZZO if metodo == BUSTA_TRACCIATA else BUSTA_PREZZO

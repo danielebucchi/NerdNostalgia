@@ -12,6 +12,9 @@ import {
   INSURANCE_FEE,
   insuranceFeeFor,
   INSURED_FROM,
+  BUSTA_PREZZO,
+  eUnaCarta,
+  metodiDisponibili,
   missingForFreeShipping,
   PERCENT_BAND_FROM,
   PERCENT_MAX,
@@ -233,6 +236,12 @@ function CartContent() {
                 {insuranceCost > 0 && (
                   <p className="text-xs text-ink-soft -mt-1">
                     Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
+                  </p>
+                )}
+                {/* Solo carte: la busta si sceglie al pagamento. */}
+                {!freeShippingAll && metodiDisponibili(articles.every(eUnaCarta), articles.length, subtotal).length > 1 && (
+                  <p className="text-xs text-mint-ink font-semibold -mt-1">
+                    ✉️ Solo carte: al pagamento può sceglierle in busta, da € {BUSTA_PREZZO.toFixed(2)}.
                   </p>
                 )}
                 <div className="flex justify-between font-bold text-lg text-pink-ink pt-2 border-t border-ink/10">

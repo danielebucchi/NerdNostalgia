@@ -105,6 +105,9 @@ class Order(BaseModel):
     # destinazione della spedizione.
     inpost_point_id = Column(String(64))
     inpost_point_name = Column(String(255))
+    # corriere (casa o locker) | busta | busta_tracciata: le carte in busta
+    # (helpers/shipping.metodi_disponibili).
+    shipping_method = Column(String(20), nullable=False, default="corriere")
 
     # Assicurazione: scelta del compratore + quanto gli e' costata. La cifra
     # la salviamo perche' le tariffe cambiano e l'ordine deve restare

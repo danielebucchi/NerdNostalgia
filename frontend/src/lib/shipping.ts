@@ -66,3 +66,45 @@ export function missingForFreeShipping(subtotal: number): number {
   if (!Number.isFinite(subtotal) || subtotal >= FREE_SHIPPING_FROM) return 0;
   return round2(FREE_SHIPPING_FROM - Math.max(0, subtotal));
 }
+
+/* ── Carte in busta ─────────────────────────────────────────────
+ * Gemelle di backend/src/helpers/shipping.py (metodi_disponibili): ordini di
+ * sole carte, fino a 20 carte e 50 €, in busta tracciata (2,50 €) o non
+ * tracciata (1,50 €, solo fino a 20 €). Il corriere resta sempre. Il totale
+ * che fa fede lo calcola il server. */
+
+export type MetodoSpedizione = "corriere" | "busta" | "busta_tracciata";
+
+export const BUSTA_PREZZO = 1.5;
+export const BUSTA_TRACCIATA_PREZZO = 2.5;
+export const BUSTA_MAX_CARTE = 20;
+export const BUSTA_MAX_VALORE = 50;
+export const BUSTA_NON_TRACCIATA_MAX_VALORE = 20;
+
+/** Una carta: categoria Carte o una sua sottocategoria. */
+export function eUnaCarta(a: { category?: { slug: string } | null; parent_category?: { slug: string } | null }): boolean {
+  return a.category?.slug === "carte" || a.parent_category?.slug === "carte";
+}
+
+export function metodiDisponibili(soloCarte: boolean, carte: number, subtotal: number): MetodoSpedizione[] {
+  const metodi: MetodoSpedizione[] = ["corriere"];
+  if (soloCarte && carte > 0 && carte <= BUSTA_MAX_CARTE && subtotal <= BUSTA_MAX_VALORE) {
+    metodi.push("busta_tracciata");
+    if (subtotal <= BUSTA_NON_TRACCIATA_MAX_VALORE) metodi.push("busta");
+  }
+  return metodi;
+}
+
+/** Spedizione per il metodo scelto (la busta non ha assicurazione). */
+export function spedizionePer(metodo: MetodoSpedizione, subtotal: number, freeAll = false): number {
+  if (freeAll) return 0;
+  if (metodo === "busta") return BUSTA_PREZZO;
+  if (metodo === "busta_tracciata") return BUSTA_TRACCIATA_PREZZO;
+  return shippingFor(subtotal);
+}
+
+export const NOME_METODO: Record<MetodoSpedizione, string> = {
+  corriere: "Corriere tracciato",
+  busta_tracciata: "Busta tracciata",
+  busta: "Busta non tracciata",
+};

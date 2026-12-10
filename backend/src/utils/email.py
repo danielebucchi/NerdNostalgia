@@ -31,6 +31,14 @@ LOGGER = logging.getLogger("email")
 DEFAULT_ADMIN_EMAIL = "nerdnostalgiaita@gmail.com"
 
 
+
+# Come si spedisce: le carte possono viaggiare in busta (helpers/shipping).
+_BUSTE = {"busta": "In busta non tracciata a", "busta_tracciata": "In busta tracciata a"}
+
+
+def _titolo_spedizione(order) -> str:
+    return _BUSTE.get(getattr(order, "shipping_method", None) or "", "Spedizione a")
+
 def _whatsapp_url(phone: Optional[str], default_text: str = "") -> Optional[str]:
     """Converte un numero di telefono in URL wa.me.
 
@@ -306,7 +314,7 @@ Email: {order.buyer_email}
 {f"Tel:   {order.buyer_phone}" if order.buyer_phone else ""}
 {f"WhatsApp: {wa_url}" if wa_url else ""}
 
-{"Ritiro al locker InPost" if order.inpost_point_id else "Spedizione a"}
+{"Ritiro al locker InPost" if order.inpost_point_id else _titolo_spedizione(order)}
 -----------------------
 {f'{order.inpost_point_name or "Locker InPost"} (codice {order.inpost_point_id})' + chr(10) if order.inpost_point_id else ""}{order.buyer_name}
 {order.ship_street}
@@ -367,7 +375,7 @@ Pagamento incassato. Dettaglio ordine: /admin/ordini/{order.id}
     </a>''' if wa_url else ''}
   </div>
 
-  <h3 style="color:#3d2a5c; border-bottom: 1px solid #eee; padding-bottom: 4px;">{"Ritiro al locker InPost" if order.inpost_point_id else "Spedizione a"}</h3>
+  <h3 style="color:#3d2a5c; border-bottom: 1px solid #eee; padding-bottom: 4px;">{"Ritiro al locker InPost" if order.inpost_point_id else _h(_titolo_spedizione(order))}</h3>
   <address style="background:#fbf7f4; padding:10px 14px; border-radius:8px; font-style:normal;">
     {f'<strong>{_h(order.inpost_point_name or "Locker InPost")}</strong><br><code style="background:#eee; padding:1px 5px; border-radius:4px;">{_h(order.inpost_point_id)}</code><br>' if order.inpost_point_id else ""}
     <strong>{_h(order.buyer_name)}</strong><br>

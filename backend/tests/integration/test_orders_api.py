@@ -564,3 +564,76 @@ def test_late_payment_on_a_resold_item_alerts_the_owner(client, db_session, publ
     db_session.expire_all()
     assert db_session.get(Order, primo).status == OrderStatus.CANCELLED
     assert any("Da rimborsare" in m["subject"] for m in inviate)
+
+
+# --- carte in busta ---------------------------------------------------------
+
+
+def _carta(client, admin_headers, admin_user, db_session, prezzo, titolo="Pikachu"):
+    from models.db import Category
+    carte = db_session.query(Category).filter(Category.slug == "carte").first()
+    if carte is None:
+        carte = Category(name="Carte", slug="carte")
+        db_session.add(carte)
+        db_session.commit()
+    pokemon = db_session.query(Category).filter(Category.slug == "pokemon").first()
+    if pokemon is None:
+        pokemon = Category(name="Pokémon", slug="pokemon", parent_id=carte.id)
+        db_session.add(pokemon)
+        db_session.commit()
+    return client.post("/api/articles/", headers=admin_headers, json={
+        "user_id": admin_user.id, "title": titolo, "price": prezzo, "currency": "EUR",
+        "condition": "USED", "status": "PUBLISHED", "quantity": 1, "category_id": pokemon.id,
+    }).json()
+
+
+def _busta(articoli, metodo, **extra):
+    return {
+        "buyer_name": "Mario Rossi", "buyer_email": "mario@test.it",
+        "ship_street": "Via Roma 1", "ship_city": "Pisa", "ship_postal_code": "56100",
+        "items": [{"article_id": a, "quantity": 1} for a in articoli],
+        "adult_confirmed": True, "shipping_method": metodo, **extra,
+    }
+
+
+def test_cards_ship_in_an_envelope_at_home_even_with_the_locker_map(
+        client, admin_headers, admin_user, db_session, monkeypatch):
+    """Due carte da 3 €: busta non tracciata 1,50 €, tracciata 2,50 €, a
+    casa anche con la mappa InPost attiva (in busta non c'e' locker)."""
+    monkeypatch.setenv("INPOST_GEOWIDGET_TOKEN", "tok-test")
+    a = _carta(client, admin_headers, admin_user, db_session, 3, "Pikachu")
+    b = _carta(client, admin_headers, admin_user, db_session, 3, "Charmander")
+    r = client.post("/api/orders/", json=_busta([a["id"], b["id"]], "busta"))
+    assert r.status_code == 201, r.text
+    o = r.json()
+    assert (float(o["shipping_total"]), float(o["grand_total"]), o["shipping_method"]) == (1.5, 7.5, "busta")
+    assert o["inpost_point_id"] is None and o["insured"] is False
+
+    c = _carta(client, admin_headers, admin_user, db_session, 4, "Squirtle")
+    r = client.post("/api/orders/", json=_busta([c["id"]], "busta_tracciata"))
+    assert r.status_code == 201, r.text
+    assert float(r.json()["shipping_total"]) == 2.5
+
+
+def test_envelope_only_for_cards_within_the_limits(
+        client, admin_headers, admin_user, db_session, published_article):
+    """Non carte, oltre 20 € (non tracciata) o oltre 50 €: niente busta."""
+    gioco = client.post("/api/orders/", json=_busta([published_article["id"]], "busta_tracciata"))
+    assert gioco.status_code == 400 and "sole carte" in gioco.json()["detail"]
+
+    cara = _carta(client, admin_headers, admin_user, db_session, 30, "Charizard")
+    assert client.post("/api/orders/", json=_busta([cara["id"]], "busta")).status_code == 400
+    r = client.post("/api/orders/", json=_busta([cara["id"]], "busta_tracciata"))
+    assert r.status_code == 201 and float(r.json()["shipping_total"]) == 2.5
+    # Oltre 50 € e oltre 20 carte: vedi test_envelope_rules (qui si
+    # arriverebbe al limite di ordini per minuto)
+
+
+def test_envelope_rules():
+    from decimal import Decimal
+    from helpers.shipping import metodi_disponibili
+    assert metodi_disponibili(True, 2, Decimal("6")) == ["corriere", "busta_tracciata", "busta"]
+    assert metodi_disponibili(True, 2, Decimal("25")) == ["corriere", "busta_tracciata"]
+    assert metodi_disponibili(True, 21, Decimal("10")) == ["corriere"]
+    assert metodi_disponibili(True, 1, Decimal("50.01")) == ["corriere"]
+    assert metodi_disponibili(False, 1, Decimal("5")) == ["corriere"]

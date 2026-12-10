@@ -22,7 +22,15 @@ import {
   getInpostConfig,
   type AddressSuggestion,
 } from "@/lib/api";
-import { insuranceFeeFor, setPendingOrder, shippingFor } from "@/lib/cart";
+import {
+  eUnaCarta,
+  insuranceFeeFor,
+  metodiDisponibili,
+  NOME_METODO,
+  setPendingOrder,
+  spedizionePer,
+  type MetodoSpedizione,
+} from "@/lib/cart";
 import { useCustomer } from "@/lib/customer-auth";
 import { useSettings } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
@@ -82,7 +90,7 @@ export function PurchaseDialog({
   // null = sto ancora chiedendo al backend se la mappa locker e' attiva.
   // true  = si ritira al locker. false = si spedisce a casa (fallback finche'
   // non arriva il token InPost, cosi' il sito continua a vendere).
-  const [lockerMode, setLockerMode] = useState<boolean | null>(null);
+  const [lockerConfig, setLockerMode] = useState<boolean | null>(null);
   // Compilazione manuale di CAP/citta'/provincia (solo consegna a domicilio)
   const [manualAddress, setManualAddress] = useState(false);
   // Locker scelto sulla mappa: e' lui la destinazione dell'ordine.
@@ -117,9 +125,16 @@ export function PurchaseDialog({
     (acc, a) => acc + Number(a.price || 0),
     0,
   );
+  // Ordini di sole carte (fino a 20 carte e 50 €): anche la busta. Il
+  // corriere resta sempre; il totale che fa fede lo ricalcola il server.
+  const metodi = metodiDisponibili(articles.every(eUnaCarta), articles.length, subtotal);
+  const [metodoScelto, setMetodo] = useState<MetodoSpedizione>("corriere");
+  const metodo: MetodoSpedizione = metodi.includes(metodoScelto) ? metodoScelto : "corriere";
+  // Il locker vale solo col corriere: in busta si spedisce a casa.
+  const lockerMode = lockerConfig === null ? null : metodo === "corriere" ? lockerConfig : false;
   // Dai 50 € l'assicurazione fa parte della spedizione: nessuna scelta.
-  const effectiveShipping = shippingFor(subtotal, freeShippingAll);
-  const insuranceCost = freeShippingAll ? 0 : insuranceFeeFor(subtotal);
+  const effectiveShipping = spedizionePer(metodo, subtotal, freeShippingAll);
+  const insuranceCost = freeShippingAll || metodo !== "corriere" ? 0 : insuranceFeeFor(subtotal);
   const grandTotal = subtotal + effectiveShipping;
   const currency = articles[0]?.currency || "EUR";
   // Con un indirizzo della rubrica selezionato i campi non servono: e' gia'
@@ -290,20 +305,23 @@ export function PurchaseDialog({
       throw new Error(msg);
     }
 
+    const locker = lockerMode ? point : null;
     const order = await createOrder({
       buyer_name: state.buyer_name.trim(),
       buyer_email: state.buyer_email.trim(),
       buyer_phone: state.buyer_phone.trim() || undefined,
-      // Destinazione: il locker se la mappa e' attiva, altrimenti casa.
-      inpost_point_id: point?.id,
-      inpost_point_name: point?.name || undefined,
-      ship_street: point ? point.street || point.name : state.ship_street.trim(),
-      ship_city: point ? point.city : state.ship_city.trim(),
-      ship_postal_code: point ? point.postal_code : state.ship_postal_code.trim(),
-      ship_province: point
-        ? point.province || undefined
+      // Destinazione: il locker se la mappa e' attiva (col corriere),
+      // altrimenti casa.
+      inpost_point_id: locker?.id,
+      inpost_point_name: locker?.name || undefined,
+      ship_street: locker ? locker.street || locker.name : state.ship_street.trim(),
+      ship_city: locker ? locker.city : state.ship_city.trim(),
+      ship_postal_code: locker ? locker.postal_code : state.ship_postal_code.trim(),
+      ship_province: locker
+        ? locker.province || undefined
         : state.ship_province.trim() || undefined,
-      ship_country: point ? "Italia" : state.ship_country.trim() || "Italia",
+      ship_country: locker ? "Italia" : state.ship_country.trim() || "Italia",
+      shipping_method: metodo,
       notes: state.notes.trim() || undefined,
       adult_confirmed: maggiorenne,
       website: state.website,
@@ -474,6 +492,31 @@ export function PurchaseDialog({
             </p>
           ) : (
             !clienteInCaricamento && <InvitoProfilo />
+          )}
+
+          {/* ── Come spedire: solo per ordini di sole carte ── */}
+          {metodi.length > 1 && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-semibold text-ink mb-1">Spedizione</legend>
+              {metodi.map((m) => (
+                <label key={m} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm ring-1 cursor-pointer ${
+                  metodo === m ? "bg-lilac-deep/10 ring-lilac-deep/50" : "bg-white/70 ring-ink/10"}`}>
+                  <input type="radio" name="metodo" checked={metodo === m} onChange={() => setMetodo(m)}
+                    className="accent-lilac-deep" />
+                  <span className="flex-1">
+                    <strong>{NOME_METODO[m]}</strong>
+                    <span className="block text-xs text-ink-soft">
+                      {m === "corriere" ? "A casa o in un locker InPost, con tracciamento."
+                        : m === "busta_tracciata" ? "Le carte in busta rigida, a casa, con tracciamento."
+                        : "Le carte in busta rigida, a casa, senza tracciamento."}
+                    </span>
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {freeShippingAll ? "gratis" : `€ ${spedizionePer(m, subtotal).toFixed(2)}`}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
           )}
 
           {/* ── Dove consegniamo ──
