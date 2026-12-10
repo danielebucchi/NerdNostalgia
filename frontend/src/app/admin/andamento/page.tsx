@@ -61,6 +61,9 @@ interface Andamento {
     eta_media_giorni: number | null;
     fermi_oltre_90_giorni: number;
     valore: number;
+    preferiti_vinted: number;
+    preferiti_vinted_7_giorni: number;
+    senza_preferiti_vinted: number;
   };
   categorie: Categoria[];
   consigli: Consiglio[];
@@ -119,7 +122,7 @@ export default function AndamentoPage() {
 
       {dati && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             <Tile etichetta="Settimana scorsa" valore={`${s?.totale ?? 0} vendute`} nota={eur(s?.incasso ?? 0)} />
             <Tile etichetta="Questa settimana" valore={`${q?.totale ?? 0} vendute`} nota={eur(q?.incasso ?? 0)} />
             <Tile etichetta="Ultime 8 settimane" valore={`${u8?.vendute ?? 0} vendute`}
@@ -128,6 +131,8 @@ export default function AndamentoPage() {
                 .filter(Boolean).join(" · ")} />
             <Tile etichetta="In vendita" valore={`${iv?.totale ?? 0} articoli`}
               nota={`${eur(iv?.valore ?? 0)} · ${iv?.su_vinted ?? 0} su Vinted · età media ${iv?.eta_media_giorni ?? "—"} gg`} />
+            <Tile etichetta="Preferiti Vinted" valore={`${iv?.preferiti_vinted ?? 0} ♥`}
+              nota={`+${iv?.preferiti_vinted_7_giorni ?? 0} in 7 giorni · ${iv?.senza_preferiti_vinted ?? 0} annunci senza`} />
           </div>
 
           <section className="card p-5">

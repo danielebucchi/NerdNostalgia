@@ -333,3 +333,25 @@ def test_import_porta_sul_sito_tutto_il_profilo_tranne_le_carte(
     assert rows[10313354869].vinted_status == VintedStatus.SOLD
     assert rows[10444176301].status == ArticleStatus.PUBLISHED
     assert rows[10496864879].status == ArticleStatus.PUBLISHED
+
+
+def test_import_registra_i_preferiti_con_lo_storico(auth_client, db_session, seed_catalog, monkeypatch):
+    from utils import vinted_sync
+    monkeypatch.setattr("utils.vinted_sync.download_photo", lambda url: b"")
+    item = {"item_id": 111, "title": "Game Boy #111", "url": "https://www.vinted.it/items/111", "price": 50,
+            "favourite_count": 4}
+    assert _import(auth_client, seen=[111], items=[item]).status_code == 200
+    db_session.expire_all()
+    pref = db_session.query(Article).filter_by(vinted_item_id=111).one().article_metadata["vinted_preferiti"]
+    assert pref["n"] == 4 and list(pref["storia"].values()) == [4]
+
+    # Il giorno dopo sono 6; lo storico tiene entrambi i giorni, e solo gli ultimi 60
+    a = db_session.query(Article).filter_by(vinted_item_id=111).one()
+    a.article_metadata = {**a.article_metadata, "vinted_preferiti": {
+        "n": 4, "storia": {"2026-01-01": 1, "2026-12-09": 4}}}
+    db_session.commit()
+    from types import SimpleNamespace
+    vinted_sync.registra_preferiti(db_session, SimpleNamespace(item_id=111, favourite_count=6), oggi="2026-12-10")
+    db_session.expire_all()
+    pref = db_session.query(Article).filter_by(vinted_item_id=111).one().article_metadata["vinted_preferiti"]
+    assert pref == {"n": 6, "storia": {"2026-12-09": 4, "2026-12-10": 6}}

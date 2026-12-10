@@ -110,6 +110,7 @@ def serialize_items(items) -> list[dict]:
             "catalog_branch_title": it.catalog_branch_title,
             "status": it.status,
             "brand": it.brand,
+            "favourite_count": it.favourite_count,
         })
     return out
 

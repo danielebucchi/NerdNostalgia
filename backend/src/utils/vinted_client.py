@@ -111,6 +111,10 @@ class VintedItem:
     # posto dove compare il franchise, il titolo di una carta dice solo
     # nome e numero.
     brand: Optional[str] = None
+    # Quante persone l'hanno nei preferiti: Vinted lo da' anche a chi guarda
+    # il profilo da fuori. Le visualizzazioni no (view_count 0, stats_visible
+    # false: le vede solo il proprietario loggato).
+    favourite_count: Optional[int] = None
 
 
 def _brand_title(item: dict) -> Optional[str]:
@@ -162,6 +166,7 @@ def _parse_item(item: dict) -> VintedItem:
         status=item.get("status"),
         raw=item,
         brand=_brand_title(item),
+        favourite_count=item.get("favourite_count") if isinstance(item.get("favourite_count"), int) else None,
     )
 
 

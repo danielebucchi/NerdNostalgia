@@ -13,8 +13,9 @@ Riepilogo per la pagina admin "Andamento" e per il riepilogo settimanale
   di quello fermo da mesi, le categorie da ricaricare e quelle ferme, le
   foto che mancano, le carte sopra il mercato.
 
-Solo dati gia' nel database: visualizzazioni e preferiti (Vinted, eBay)
-arriveranno dopo, dove le API li danno.
+Solo dati gia' nel database. I preferiti Vinted arrivano dalla sync del Mac
+(article_metadata["vinted_preferiti"]); le visualizzazioni Vinted le vede
+solo il proprietario loggato, quelle eBay arriveranno dopo.
 """
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -35,6 +36,8 @@ MIN_FOTO = 3
 SOPRA_MERCATO = Decimal("1.6")  # carte: prezzo oltre 1,6 volte il minimo CardTrader...
 SOPRA_MERCATO_EURO = Decimal("2")  # ...e almeno 2 euro sopra (sulle carte da centesimi il minimo di prezzo gonfia il rapporto)
 MAX_PER_CONSIGLIO = 10
+MIN_PREFERITI_OFFERTA = 3       # tanti preferiti ma non si vende: offerta a chi l'ha salvato
+GIORNI_OFFERTA = 14
 ORDINI_VENDUTI = (OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED)
 
 CANALI = ("vinted", "sito", "ebay", "cardtrader", "altro")
@@ -93,6 +96,23 @@ def _incasso(a: Article, can: str) -> float:
     return _euro(a.price)
 
 
+def preferiti(a: Article) -> Optional[int]:
+    """Preferiti Vinted dell'articolo all'ultima sync (None se mai letti)."""
+    n = ((a.article_metadata or {}).get("vinted_preferiti") or {}).get("n")
+    return n if isinstance(n, int) else None
+
+
+def _preferiti_nuovi(a: Article, oggi: datetime, giorni: int = 7) -> int:
+    """Quanti preferiti in piu' negli ultimi `giorni` (dallo storico giornaliero)."""
+    storia = ((a.article_metadata or {}).get("vinted_preferiti") or {}).get("storia") or {}
+    if not storia:
+        return 0
+    limite = (oggi - timedelta(days=giorni)).date().isoformat()
+    prima = [n for g, n in sorted(storia.items()) if g <= limite]
+    base = prima[-1] if prima else min(storia.values())
+    return max(0, (preferiti(a) or 0) - base)
+
+
 def _riga(a: Article, testo: str, **extra) -> Dict[str, Any]:
     return {"article_id": a.id, "titolo": a.title, "prezzo": _euro(a.price),
             "foto": (a.images or [None])[0], "testo": testo, **extra}
@@ -137,6 +157,9 @@ def riepilogo(db: Session, settimane: int = SETTIMANE, oggi: Optional[datetime] 
         "eta_media_giorni": round(sum(eta) / len(eta)) if eta else None,
         "fermi_oltre_90_giorni": sum(1 for g in eta if g > GIORNI_FERMO),
         "valore": round(sum(_euro(a.price) for a in in_vendita), 2),
+        "preferiti_vinted": sum(preferiti(a) or 0 for a in su_vinted),
+        "preferiti_vinted_7_giorni": sum(_preferiti_nuovi(a, oggi) for a in su_vinted),
+        "senza_preferiti_vinted": sum(1 for a in su_vinted if preferiti(a) == 0),
     }
 
     # ── Per categoria ────────────────────────────────────────────────
@@ -166,7 +189,10 @@ def riepilogo(db: Session, settimane: int = SETTIMANE, oggi: Optional[datetime] 
         "in_vendita": stato_vendita,
         "categorie": categorie,
         "consigli": consigli,
-        "mancano": ["visualizzazioni e preferiti (Vinted, eBay): non ancora raccolti"]
+        "mancano": ["visualizzazioni Vinted: le vede solo il proprietario loggato, non la sync",
+                    "visualizzazioni eBay: non ancora raccolte"]
+        + ([] if any(preferiti(a) is not None for a in su_vinted)
+           else ["preferiti Vinted: arrivano con la prossima sync dal Mac"])
         + (["costo d'acquisto: non segnato su nessun articolo, il margine non si calcola"]
            if not db.query(Article.id).filter(Article.cost.isnot(None)).first() else []),
     }
@@ -184,15 +210,34 @@ def _consigli(db: Session, oggi: datetime, in_vendita: List[Article], su_vinted:
     def per_eta(articoli):
         return sorted(articoli, key=lambda a: _da_quando(a) or oggi)
 
-    # 1. Vinted: annunci fermi da rinnovare
-    vecchi = [a for a in per_eta(su_vinted) if (_giorni(_da_quando(a), oggi) or 0) >= GIORNI_RINNOVO_VINTED]
+    def con_preferiti(a: Article, testo: str) -> str:
+        n = preferiti(a)
+        return testo if n is None else f"{testo}, {n} nei preferiti"
+
+    # 1. Vinted: tanti preferiti ma non si vende → offerta a chi l'ha salvato
+    salvati = sorted((a for a in su_vinted if (preferiti(a) or 0) >= MIN_PREFERITI_OFFERTA
+                      and (_giorni(_da_quando(a), oggi) or 0) >= GIORNI_OFFERTA),
+                     key=lambda a: -(preferiti(a) or 0))
+    gruppo("offerta_preferiti", "Manda un'offerta a chi l'ha nei preferiti",
+           f"Almeno {MIN_PREFERITI_OFFERTA} persone l'hanno salvato ma in {GIORNI_OFFERTA} giorni nessuno l'ha "
+           "comprato: piace, ma il prezzo frena. Dall'annuncio Vinted, \"Invia offerta\" ai preferiti (anche "
+           "solo -10%) di solito chiude.",
+           [_riga(a, con_preferiti(a, f"su Vinted da {_giorni(_da_quando(a), oggi)} giorni"), link=a.vinted_url,
+                  preferiti=preferiti(a)) for a in salvati], len(salvati))
+
+    # 2. Vinted: annunci fermi da rinnovare (prima quelli che nessuno ha salvato)
+    vecchi = [a for a in per_eta(su_vinted) if (_giorni(_da_quando(a), oggi) or 0) >= GIORNI_RINNOVO_VINTED
+              and (preferiti(a) or 0) < MIN_PREFERITI_OFFERTA]
+    vecchi.sort(key=lambda a: (preferiti(a) is None or preferiti(a) > 0))  # stabile: a parita', i piu' vecchi
     gruppo("rinnova_vinted", "Togli e rimetti su Vinted",
            f"Su Vinted da oltre {GIORNI_RINNOVO_VINTED} giorni senza vendersi. Vinted mostra prima gli annunci "
-           "nuovi: toglierlo e ricaricarlo (stesse foto, magari un titolo ritoccato) lo riporta in cima.",
-           [_riga(a, f"su Vinted da {_giorni(_da_quando(a), oggi)} giorni", link=a.vinted_url) for a in vecchi],
+           "nuovi: toglierlo e ricaricarlo (stesse foto, magari un titolo ritoccato) lo riporta in cima. Prima "
+           "quelli che nessuno ha messo nei preferiti: non li sta vedendo nessuno.",
+           [_riga(a, con_preferiti(a, f"su Vinted da {_giorni(_da_quando(a), oggi)} giorni"), link=a.vinted_url,
+                  preferiti=preferiti(a)) for a in vecchi],
            len(vecchi))
 
-    # 2. Non su Vinted, che e' dove si vende
+    # 3. Non su Vinted, che e' dove si vende
     if quota_vinted is not None and quota_vinted >= 50:
         fuori = sorted((a for a in in_vendita if a.vinted_status == VintedStatus.NOT_LISTED),
                        key=lambda a: -float(a.price or 0))
@@ -200,7 +245,7 @@ def _consigli(db: Session, oggi: datetime, in_vendita: List[Article], su_vinted:
                f"Il {quota_vinted}% delle vendite delle ultime 8 settimane e' arrivato da Vinted, e questi non ci sono "
                "(prima i piu' cari).", [_riga(a, "solo sul sito") for a in fuori], len(fuori))
 
-    # 3. Fermi da mesi: ritoccare il prezzo
+    # 4. Fermi da mesi: ritoccare il prezzo
     fermi = [a for a in per_eta(in_vendita) if (_giorni(_da_quando(a), oggi) or 0) >= GIORNI_FERMO]
     righe = []
     for a in fermi:
@@ -211,7 +256,7 @@ def _consigli(db: Session, oggi: datetime, in_vendita: List[Article], su_vinted:
            f"In vendita da oltre {GIORNI_FERMO} giorni. Un ribasso del {int(RIBASSO * 100)}% (o un'offerta a chi l'ha "
            "messo nei preferiti su Vinted) spesso sblocca la vendita.", righe, len(fermi))
 
-    # 4. Categorie che vanno / ferme
+    # 5. Categorie che vanno / ferme
     vanno = [c for c in categorie if c["vendute_8_settimane"] >= 3][:3]
     if vanno:
         consigli.append({"tipo": "categorie_che_vanno", "titolo": "Carica altro di queste categorie",
@@ -223,13 +268,13 @@ def _consigli(db: Session, oggi: datetime, in_vendita: List[Article], su_vinted:
                          "spiegazione": "Almeno 10 pezzi in vendita e nessuna vendita in 8 settimane: prezzi, foto "
                                         "o canale da ripensare.", "totale": len(ferme), "categorie": ferme})
 
-    # 5. Poche foto
+    # 6. Poche foto
     poche = [a for a in in_vendita if len(a.images or []) < MIN_FOTO]
     gruppo("poche_foto", "Aggiungi foto",
            f"Meno di {MIN_FOTO} foto: su Vinted e eBay gli annunci con piu' foto (dettagli, retro, difetti) vendono "
            "di piu'.", [_riga(a, f"{len(a.images or [])} foto") for a in poche], len(poche))
 
-    # 6. Carte sopra il mercato
+    # 7. Carte sopra il mercato
     carte = (db.query(PersonalCard)
              .filter(PersonalCard.status != "SOLD", PersonalCard.cardtrader_price.isnot(None),
                      PersonalCard.list_price.isnot(None), PersonalCard.article_id.isnot(None)).all())
@@ -280,6 +325,8 @@ def testo_settimanale(r: Dict[str, Any]) -> str:
         + ".",
         f"In vendita: {iv['totale']} articoli ({iv['valore']:.2f} €), {iv['su_vinted']} su Vinted, "
         f"{iv['fermi_oltre_90_giorni']} fermi da oltre 90 giorni.",
+        f"Preferiti Vinted: {iv['preferiti_vinted']} in tutto, {iv['preferiti_vinted_7_giorni']} nuovi in 7 giorni, "
+        f"{iv['senza_preferiti_vinted']} annunci senza nessuno.",
         "",
         "Consigli:",
     ]

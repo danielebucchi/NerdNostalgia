@@ -75,6 +75,7 @@ class VintedItemPayload(BaseModel):
     catalog_branch_title: Optional[str] = None
     status: Optional[str] = None
     brand: Optional[str] = None
+    favourite_count: Optional[int] = Field(None, ge=0)
 
 
 class VintedImportRequest(BaseModel):
@@ -209,6 +210,7 @@ def import_items(
             catalog_branch_title=p.catalog_branch_title,
             status=p.status,
             brand=p.brand,
+            favourite_count=p.favourite_count,
             raw={},  # non trasportato dal client per ridurre payload
         )
         for p in payload.items

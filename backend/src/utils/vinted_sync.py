@@ -24,7 +24,7 @@ import io
 import logging
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, List, Optional
@@ -464,6 +464,11 @@ def persist_items(
                 LOGGER.exception("Errore importando item %s", item.item_id)
                 skipped += 1
                 continue
+            try:
+                registra_preferiti(db, item)
+            except Exception:  # noqa: BLE001 — i preferiti sono un di piu'
+                db.rollback()
+                LOGGER.warning("Preferiti non registrati per l'item %s", item.item_id)
             if op == "created":
                 imported += 1
             elif op == "updated":
@@ -494,6 +499,35 @@ def persist_items(
         db.refresh(log)
 
     return log
+
+
+PREFERITI = "vinted_preferiti"
+GIORNI_STORIA_PREFERITI = 60
+
+
+def registra_preferiti(db: Session, item: VintedItem, oggi: Optional[str] = None) -> None:
+    """Quante persone hanno l'annuncio nei preferiti, con lo storico
+    giornaliero (ultimi 60 giorni) per vedere come cambia: in
+    article_metadata["vinted_preferiti"] = {"n": 3, "storia": {"2026-12-10": 3}}.
+    Vale anche per le carte (articoli dello scanner su Vinted), che l'import
+    salta."""
+    if item.favourite_count is None:
+        return
+    article = db.query(Article).filter(Article.vinted_item_id == item.item_id).first()
+    if article is None:
+        return
+    oggi = oggi or datetime.now(_dt.UTC).date().isoformat()
+    meta = dict(article.article_metadata or {})
+    pref = dict(meta.get(PREFERITI) or {})
+    storia = dict(pref.get("storia") or {})
+    storia[oggi] = item.favourite_count
+    limite = (datetime.fromisoformat(oggi) - timedelta(days=GIORNI_STORIA_PREFERITI)).date().isoformat()
+    storia = {g: n for g, n in storia.items() if g >= limite}
+    if pref.get("n") == item.favourite_count and storia == pref.get("storia"):
+        return
+    meta[PREFERITI] = {"n": item.favourite_count, "storia": storia}
+    article.article_metadata = meta  # nuovo dict: SQLAlchemy vede il cambio del JSON
+    db.commit()
 
 
 def run_sync(db: Session, triggered_by: str = "cron") -> VintedSyncLog:

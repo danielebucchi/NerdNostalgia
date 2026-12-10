@@ -70,3 +70,30 @@ def test_api_is_admin_only(client, admin_headers):
     assert client.get("/api/andamento").status_code in (401, 403)
     r = client.get("/api/andamento", headers=admin_headers)
     assert r.status_code == 200 and "consigli" in r.json()
+
+
+def test_favourites_drive_offers_and_renewals(db_session, admin_user):
+    from utils import andamento
+
+    def su_vinted(titolo, giorni, n=None, storia=None):
+        meta = {"vinted_preferiti": {"n": n, "storia": storia or {}}} if n is not None else {}
+        return _art(db_session, admin_user, title=titolo, vinted_status=VintedStatus.LISTED,
+                    vinted_url=f"https://www.vinted.it/items/{titolo}", published_at=OGGI - timedelta(days=giorni),
+                    article_metadata=meta)
+
+    su_vinted("Piace", 20, n=5, storia={"2026-12-01": 2, "2026-12-10": 5})
+    su_vinted("Piace ma nuovo", 5, n=8)
+    su_vinted("Uno salvato", 60, n=1)
+    su_vinted("Nessuno", 40, n=0)
+    su_vinted("Mai letto", 50)
+
+    r = andamento.riepilogo(db_session, oggi=OGGI)
+    consigli = {c["tipo"]: c for c in r["consigli"]}
+    offerta = consigli["offerta_preferiti"]["articoli"]
+    assert [a["titolo"] for a in offerta] == ["Piace"] and offerta[0]["preferiti"] == 5
+    # Prima chi non ha nessun preferito, poi per eta'
+    assert [a["titolo"] for a in consigli["rinnova_vinted"]["articoli"]] == ["Nessuno", "Uno salvato", "Mai letto"]
+    assert "0 nei preferiti" in consigli["rinnova_vinted"]["articoli"][0]["testo"]
+    iv = r["in_vendita"]
+    assert iv["preferiti_vinted"] == 14 and iv["preferiti_vinted_7_giorni"] == 3  # senza storico non si sa quando sono arrivati
+    assert iv["senza_preferiti_vinted"] == 1
