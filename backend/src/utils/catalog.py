@@ -37,6 +37,13 @@ class Filtri:
     brand: Optional[str] = None
     min_price: Optional[Decimal] = None
     max_price: Optional[Decimal] = None
+    # Solo carte: espansione, condizione (Near Mint...), lingua (it, en...),
+    # prima edizione, reverse
+    espansione: Optional[str] = None
+    condizione_carta: Optional[str] = None
+    lingua: Optional[str] = None
+    prima_edizione: bool = False
+    reverse: bool = False
 
 
 @dataclass
@@ -51,16 +58,24 @@ class _Riga:
     sub_name: Optional[str]
     testo: str = field(repr=False, default="")
     title: str = ""
+    espansione: Optional[str] = None
+    condizione_carta: Optional[str] = None
+    lingua: Optional[str] = None
+    prima_edizione: bool = False
+    reverse: bool = False
 
 
 def _righe(db: Session) -> List[_Riga]:
     cat = {c.id: c for c in db.query(Category).all()}
     q = (db.query(Article.id, Article.title, Article.description, Article.brand, Article.model,
-                  Article.condition, Article.price, Article.category_id)
+                  Article.condition, Article.price, Article.category_id, Article.card_collection,
+                  Article.card_condition, Article.card_language, Article.card_first_edition,
+                  Article.card_reverse)
          .filter(Article.status == ArticleStatus.PUBLISHED, Article.reserved_order_id.is_(None))
          .order_by(asc(Article.display_order), desc(Article.created_at)))
     righe = []
-    for id_, title, descr, brand, model, cond, price, cat_id in q.all():
+    for (id_, title, descr, brand, model, cond, price, cat_id, espansione, cond_carta, lingua,
+         prima, rev) in q.all():
         c = cat.get(cat_id)
         padre = cat.get(c.parent_id) if c is not None and c.parent_id else None
         top, sub = (padre, c) if padre is not None else (c, None)
@@ -71,6 +86,8 @@ def _righe(db: Session) -> List[_Riga]:
             brand=brand, top=top.slug if top else None, top_name=top.name if top else None,
             sub=sub.slug if sub else None, sub_name=sub.name if sub else None,
             testo=testo, title=title or "",
+            espansione=(espansione or "").strip() or None, condizione_carta=cond_carta or None,
+            lingua=(lingua or "").strip().lower() or None, prima_edizione=bool(prima), reverse=bool(rev),
         ))
     return righe
 
@@ -86,6 +103,16 @@ def _passa(r: _Riga, f: Filtri, escludi: Optional[str] = None) -> bool:
     if escludi != "condition" and f.condition and r.condition != f.condition:
         return False
     if escludi != "brand" and f.brand and r.brand != f.brand:
+        return False
+    if escludi != "espansione" and f.espansione and r.espansione != f.espansione:
+        return False
+    if escludi != "condizione_carta" and f.condizione_carta and r.condizione_carta != f.condizione_carta:
+        return False
+    if escludi != "lingua" and f.lingua and r.lingua != f.lingua:
+        return False
+    if escludi != "prima_edizione" and f.prima_edizione and not r.prima_edizione:
+        return False
+    if escludi != "reverse" and f.reverse and not r.reverse:
         return False
     if escludi != "price":
         if f.min_price is not None and r.price < f.min_price:
@@ -132,6 +159,21 @@ def cerca(db: Session, f: Filtri, sort: str = "recent", skip: int = 0, limit: in
         sub_nomi = {r.sub: r.sub_name for r in righe if r.top == f.category and r.sub}
         sub_conti, sub_tot = _conta(righe, f, "subcategory", lambda r: r.sub)
     prezzi = [r.price for r in righe]
+    # Filtri delle carte: solo guardando le carte (non hanno senso altrove).
+    carte: dict = {}
+    if f.category == "carte":
+        esp, _ = _conta(righe, f, "espansione", lambda r: r.espansione)
+        cond_c, _ = _conta(righe, f, "condizione_carta", lambda r: r.condizione_carta)
+        ling, _ = _conta(righe, f, "lingua", lambda r: r.lingua)
+        prime, _ = _conta(righe, f, "prima_edizione", lambda r: "si" if r.prima_edizione else None)
+        rev, _ = _conta(righe, f, "reverse", lambda r: "si" if r.reverse else None)
+        carte = {
+            "espansioni": dict(sorted(esp.items(), key=lambda x: x[0].lower())),
+            "condizioni": cond_c,
+            "lingue": dict(sorted(ling.items(), key=lambda x: -x[1])),
+            "prima_edizione": prime.get("si", 0),
+            "reverse": rev.get("si", 0),
+        }
 
     pagina = trovate[skip:skip + limit]
     per_id = {a.id: a for a in db.query(Article).filter(Article.id.in_([r.id for r in pagina])).all()}
@@ -147,6 +189,7 @@ def cerca(db: Session, f: Filtri, sort: str = "recent", skip: int = 0, limit: in
             "total_all_conditions": cond_tot,
             "brands": {b: n for b, n in sorted(brand_conti.items(), key=lambda x: -x[1])[:8]},
             "total_all_brands": brand_tot,
+            "carte": carte,
             "price_min": int(min(prezzi)) if prezzi else 0,
             "price_max": int(-(-max(prezzi) // 1)) if prezzi else 0,
         },

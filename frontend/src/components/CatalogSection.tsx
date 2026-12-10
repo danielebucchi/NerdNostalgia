@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
 import { getCatalog, type CatalogFacets, type CatalogPage } from "@/lib/api";
+import { CT_CONDITIONS } from "@/lib/cardtrader-options";
+import { condizioneVetrina } from "@/lib/condizioni";
+import { nomeLingua } from "@/lib/titoli";
 import type { Article, ArticleCondition } from "@/lib/types";
 
 // Persistenza preferenza aperto/chiuso del pannello filtri.
@@ -28,6 +31,12 @@ interface FilterState {
   brand: string | null;
   minPrice: string;
   maxPrice: string;
+  // Solo per le carte
+  espansione: string | null;
+  condizioneCarta: string | null;
+  lingua: string | null;
+  primaEdizione: boolean;
+  reverse: boolean;
 }
 
 const EMPTY: FilterState = {
@@ -38,7 +47,17 @@ const EMPTY: FilterState = {
   brand: null,
   minPrice: "",
   maxPrice: "",
+  espansione: null,
+  condizioneCarta: null,
+  lingua: null,
+  primaEdizione: false,
+  reverse: false,
 };
+
+/** I filtri delle carte: si azzerano lasciando le carte. */
+const SENZA_FILTRI_CARTE = {
+  espansione: null, condizioneCarta: null, lingua: null, primaEdizione: false, reverse: false,
+} satisfies Partial<FilterState>;
 
 type Dim = "search" | "category" | "subcategory" | "condition" | "brand" | "price";
 
@@ -151,6 +170,11 @@ export function CatalogSection({ initial }: Props) {
       brand: filters.brand,
       min_price: filters.minPrice,
       max_price: filters.maxPrice,
+      espansione: filters.espansione,
+      condizione_carta: filters.condizioneCarta,
+      lingua: filters.lingua,
+      prima_edizione: filters.primaEdizione,
+      reverse: filters.reverse,
       sort,
       skip,
       limit: PAGE,
@@ -220,7 +244,12 @@ export function CatalogSection({ initial }: Props) {
     filters.condition !== null ||
     filters.brand !== null ||
     filters.minPrice !== "" ||
-    filters.maxPrice !== "";
+    filters.maxPrice !== "" ||
+    filters.espansione !== null ||
+    filters.condizioneCarta !== null ||
+    filters.lingua !== null ||
+    filters.primaEdizione ||
+    filters.reverse;
 
   // Conta dei filtri attivi (per badge sul bottone, escluso 'search'
   // che ha il suo input visibile separatamente).
@@ -230,13 +259,18 @@ export function CatalogSection({ initial }: Props) {
     (filters.condition !== null ? 1 : 0) +
     (filters.brand !== null ? 1 : 0) +
     (filters.minPrice !== "" ? 1 : 0) +
-    (filters.maxPrice !== "" ? 1 : 0);
+    (filters.maxPrice !== "" ? 1 : 0) +
+    (filters.espansione !== null ? 1 : 0) +
+    (filters.condizioneCarta !== null ? 1 : 0) +
+    (filters.lingua !== null ? 1 : 0) +
+    (filters.primaEdizione ? 1 : 0) +
+    (filters.reverse ? 1 : 0);
 
   function update<K extends keyof FilterState>(key: K, value: FilterState[K]) {
     setFilters((f) => {
       // Cambiare categoria top-level resetta la sottocategoria
       if (key === "category") {
-        return { ...f, category: value as string | null, subcategory: null };
+        return { ...f, ...SENZA_FILTRI_CARTE, category: value as string | null, subcategory: null };
       }
       return { ...f, [key]: value };
     });
@@ -283,6 +317,7 @@ export function CatalogSection({ initial }: Props) {
         totalAllCats={facets.total_all_categories}
         totalAllConds={facets.total_all_conditions}
         totalAllBrands={facets.total_all_brands}
+        carte={facets.carte ?? {}}
         priceMin={facets.price_min}
         priceMax={facets.price_max}
         hasAnyFilter={hasAnyFilter}
@@ -356,6 +391,7 @@ interface FiltersProps {
   totalAllBrands: number;
   priceMin: number;
   priceMax: number;
+  carte: NonNullable<CatalogFacets["carte"]>;
   hasAnyFilter: boolean;
   activeFilterCount: number;
   onUpdate: <K extends keyof FilterState>(key: K, value: FilterState[K]) => void;
@@ -385,6 +421,7 @@ function Filters({
   totalAllBrands,
   priceMin,
   priceMax,
+  carte,
   hasAnyFilter,
   activeFilterCount,
   onUpdate,
@@ -623,6 +660,68 @@ function Filters({
                   {subNames[s] ?? s.replace(/-/g, " ")}
                 </FilterPill>
               ))}
+            </FilterRow>
+          )}
+
+          {/* Carte: espansione, condizione, lingua, 1a edizione, reverse */}
+          {filters.category === "carte" && Object.keys(carte.espansioni ?? {}).length > 0 && (
+            <FilterRow label="Espansione">
+              <select
+                value={filters.espansione ?? ""}
+                onChange={(e) => onUpdate("espansione", e.target.value || null)}
+                aria-label="Espansione"
+                className="filter-input text-sm max-w-full"
+              >
+                <option value="">Tutte le espansioni</option>
+                {Object.entries(carte.espansioni ?? {}).map(([nome, n]) => (
+                  <option key={nome} value={nome}>{nome} ({n})</option>
+                ))}
+              </select>
+            </FilterRow>
+          )}
+          {filters.category === "carte" && Object.keys(carte.condizioni ?? {}).length > 0 && (
+            <FilterRow label="Stato carta">
+              <FilterPill active={filters.condizioneCarta === null} onClick={() => onUpdate("condizioneCarta", null)}
+                count={Object.values(carte.condizioni ?? {}).reduce((a, b) => a + b, 0)}>
+                Tutti
+              </FilterPill>
+              {CT_CONDITIONS.filter((c) => (carte.condizioni ?? {})[c] !== undefined).map((c) => (
+                <FilterPill key={c} active={filters.condizioneCarta === c}
+                  onClick={() => onUpdate("condizioneCarta", filters.condizioneCarta === c ? null : c)}
+                  count={(carte.condizioni ?? {})[c] ?? 0}>
+                  {condizioneVetrina(c)}
+                </FilterPill>
+              ))}
+            </FilterRow>
+          )}
+          {filters.category === "carte" && Object.keys(carte.lingue ?? {}).length > 0 && (
+            <FilterRow label="Lingua">
+              <FilterPill active={filters.lingua === null} onClick={() => onUpdate("lingua", null)}
+                count={Object.values(carte.lingue ?? {}).reduce((a, b) => a + b, 0)}>
+                Tutte
+              </FilterPill>
+              {Object.entries(carte.lingue ?? {}).map(([l, n]) => (
+                <FilterPill key={l} active={filters.lingua === l}
+                  onClick={() => onUpdate("lingua", filters.lingua === l ? null : l)} count={n}>
+                  {nomeLingua(l)}
+                </FilterPill>
+              ))}
+            </FilterRow>
+          )}
+          {filters.category === "carte" && ((carte.prima_edizione ?? 0) > 0 || (carte.reverse ?? 0) > 0) && (
+            <FilterRow label="Versione">
+              {(carte.prima_edizione ?? 0) > 0 && (
+                <FilterPill active={filters.primaEdizione} onClick={() => onUpdate("primaEdizione", !filters.primaEdizione)}
+                  count={carte.prima_edizione ?? 0}>
+                  1ª edizione
+                </FilterPill>
+              )}
+              {(carte.reverse ?? 0) > 0 && (
+                <FilterPill active={filters.reverse} onClick={() => onUpdate("reverse", !filters.reverse)}
+                  count={carte.reverse ?? 0}>
+                  Reverse
+                </FilterPill>
+              )}
             </FilterRow>
           )}
 

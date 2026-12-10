@@ -72,3 +72,38 @@ def test_subcategories_appear_under_the_chosen_category(client, catalogo):
 def test_sort_and_price_range(client, catalogo):
     d = client.get("/api/articles/catalog?sort=price_desc&min_price=30&max_price=40").json()
     assert [a["title"] for a in d["items"]] == ["Super Mario 64", "Zelda Ocarina", "Carta Pokemon 29"]
+
+
+def test_card_filters_with_their_counts(client, db_session, admin_user):
+    """Guardando le carte: espansione, condizione, lingua, 1a edizione e
+    reverse, ognuno coi suoi conteggi (che applicano gli altri filtri)."""
+    carte = Category(name="Carte", slug="carte")
+    db_session.add(carte)
+    db_session.flush()
+
+    def carta(titolo, esp, cond, lingua, prima=False, rev=False):
+        db_session.add(Article(user_id=admin_user.id, title=titolo, price=2, condition=ArticleCondition.USED,
+                               status=ArticleStatus.PUBLISHED, category_id=carte.id, card_collection=esp,
+                               card_condition=cond, card_language=lingua, card_first_edition=prima,
+                               card_reverse=rev))
+
+    carta("Pikachu", "Base Set", "Near Mint", "it", prima=True)
+    carta("Charmander", "Base Set", "Poor", "en")
+    carta("Oddish", "Jungle", "Near Mint", "IT", rev=True)
+    db_session.commit()
+
+    d = client.get("/api/articles/catalog?category=carte").json()
+    c = d["facets"]["carte"]
+    assert c["espansioni"] == {"Base Set": 2, "Jungle": 1}
+    assert c["condizioni"] == {"Near Mint": 2, "Poor": 1}
+    assert c["lingue"] == {"it": 2, "en": 1}
+    assert (c["prima_edizione"], c["reverse"]) == (1, 1)
+
+    d = client.get("/api/articles/catalog?category=carte&espansione=Base%20Set&lingua=IT").json()
+    assert [a["title"] for a in d["items"]] == ["Pikachu"]
+    # La lingua conta con l'espansione scelta, l'espansione con la lingua scelta
+    assert d["facets"]["carte"]["lingue"] == {"it": 1, "en": 1}
+    assert d["facets"]["carte"]["espansioni"] == {"Base Set": 1, "Jungle": 1}
+    assert client.get("/api/articles/catalog?category=carte&reverse=true").json()["total"] == 1
+    # Fuori dalle carte niente filtri delle carte
+    assert client.get("/api/articles/catalog").json()["facets"]["carte"] == {}

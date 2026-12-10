@@ -507,6 +507,11 @@ def catalog(
     sort: str = Query("recent", pattern="^(recent|price_asc|price_desc|title)$"),
     skip: int = Query(0, ge=0),
     limit: int = Query(24, ge=1, le=100),
+    espansione: Optional[str] = Query(None, max_length=100, description="Carte: espansione"),
+    condizione_carta: Optional[str] = Query(None, max_length=30, description="Carte: es. Near Mint"),
+    lingua: Optional[str] = Query(None, max_length=5, description="Carte: it, en, ..."),
+    prima_edizione: bool = Query(False, description="Carte: solo prima edizione"),
+    reverse: bool = Query(False, description="Carte: solo reverse"),
     article_helper: ArticleHelper = Depends(get_article_helper),
 ):
     """Catalogo pubblico: una pagina di articoli e i conteggi dei filtri,
@@ -516,7 +521,9 @@ def catalog(
         article_helper.db,
         cat.Filtri(search=search, category=category, subcategory=subcategory,
                    condition=condition.value if condition else None, brand=brand,
-                   min_price=min_price, max_price=max_price),
+                   min_price=min_price, max_price=max_price,
+                   espansione=espansione, condizione_carta=condizione_carta,
+                   lingua=(lingua or "").lower() or None, prima_edizione=prima_edizione, reverse=reverse),
         sort=sort, skip=skip, limit=limit,
     )
     return CatalogResponse(items=[_to_response(a) for a in esito["items"]],

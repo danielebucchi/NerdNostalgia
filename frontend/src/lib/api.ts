@@ -92,6 +92,15 @@ export interface CatalogFacets {
   total_all_brands: number;
   price_min: number;
   price_max: number;
+  /** Solo guardando le carte: conteggi di espansione, condizione, lingua,
+   *  prima edizione e reverse ({} altrimenti). */
+  carte?: {
+    espansioni?: Record<string, number>;
+    condizioni?: Record<string, number>;
+    lingue?: Record<string, number>;
+    prima_edizione?: number;
+    reverse?: number;
+  };
 }
 
 export interface CatalogPage {
@@ -111,11 +120,17 @@ export interface CatalogQuery {
   sort?: string;
   skip?: number;
   limit?: number;
+  espansione?: string | null;
+  condizione_carta?: string | null;
+  lingua?: string | null;
+  prima_edizione?: boolean;
+  reverse?: boolean;
 }
 
 export async function getCatalog(q: CatalogQuery = {}, signal?: AbortSignal): Promise<CatalogPage> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) {
+    if (v === false) continue; // i filtri si/no spenti non si mandano
     if (v !== undefined && v !== null && String(v).trim() !== "") qs.set(k, String(v).trim());
   }
   const res = await fetch(`${API_BASE}/api/articles/catalog?${qs.toString()}`, { cache: "no-store", signal });
