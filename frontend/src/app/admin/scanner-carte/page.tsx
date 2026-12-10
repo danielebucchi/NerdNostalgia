@@ -1036,7 +1036,16 @@ function RigaScan({
     }
   }
 
-  async function confermaScelto() {
+  // La stessa carta (stessa condizione, lingua, reverse, 1ª ed.) è già in
+  // collezione e il nome del file non dice "_02": confermando ne nascerebbe
+  // una seconda riga. Si avvisa, e si può aggiungere come copia.
+  const lingua = (imp.lingua || scan.ocr.language || "it").toLowerCase();
+  const uguale = scelto && (fn?.copia ?? 0) < 2
+    ? scan.in_collezione?.[String(scelto.blueprint_id)]?.find((c) =>
+        c.condition === condizione && c.language === lingua && c.reverse === reverse && c.first_edition === primaEd)
+    : undefined;
+
+  async function confermaScelto(comeCopia = false) {
     if (!scelto) return;
     setBusy(true);
     setErrore(null);
@@ -1047,6 +1056,7 @@ function RigaScan({
         quantity: qty,
         reverse,
         first_edition: primaEd,
+        come_copia: comeCopia,
       });
       onConfermata(scan.id, c);
     } catch (e) {
@@ -1250,7 +1260,7 @@ function RigaScan({
             type="button"
             className="btn btn-primary text-sm disabled:opacity-50 w-full sm:w-auto py-3 sm:py-2 truncate"
             disabled={busy || !scelto}
-            onClick={confermaScelto}
+            onClick={() => confermaScelto()}
           >
             {scelto ? `Conferma: ${scelto.name}` : "Scegli una carta"}
           </button>
@@ -1258,6 +1268,19 @@ function RigaScan({
             Scarta
           </button>
         </div>
+        {uguale && (
+          <div className="rounded-xl bg-star/40 ring-1 ring-ink/10 px-3 py-2 text-xs text-ink flex flex-wrap items-center gap-2">
+            <span className="flex-1 min-w-0">
+              ⚠ Ce l&apos;hai già in collezione: {scelto?.name} {condizione}, {lingua.toUpperCase()}
+              {primaEd ? ", 1ª ed." : ""}{reverse ? ", reverse" : ""} ×{uguale.quantity} (#{uguale.id}).
+              È un&apos;altra copia? Il nome del file non dice &quot;_02&quot;: confermando nasce una seconda carta.
+            </span>
+            <button type="button" className="btn btn-primary text-xs px-3 py-1.5" disabled={busy}
+              onClick={() => confermaScelto(true)}>
+              Aggiungi come copia (×{uguale.quantity + qty})
+            </button>
+          </div>
+        )}
         {errore && <p className="text-pink-ink text-xs">⚠ {errore}</p>}
       </div>
     </li>

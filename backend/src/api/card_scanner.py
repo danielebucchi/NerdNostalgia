@@ -190,10 +190,31 @@ class ScanResponse(BaseModel):
     features: dict = {}
     error: Optional[str] = None
     personal_card_id: Optional[int] = None
+    # Per ogni carta candidata, le copie gia' in collezione (blueprint_id →
+    # [{id, condition, language, reverse, first_edition, quantity}]): il
+    # pannello avvisa se si sta per creare una carta identica a una che c'e'.
+    in_collezione: Dict[str, List[dict]] = {}
+
+
+def _gia_in_collezione(scan: CardScan) -> Dict[str, List[dict]]:
+    from sqlalchemy.orm import object_session
+    db = object_session(scan)
+    bps = [c.get("blueprint_id") for c in (scan.candidates or []) if c.get("blueprint_id")]
+    if db is None or not bps or scan.status != CardScanStatus.PENDING:
+        return {}
+    out: Dict[str, List[dict]] = {}
+    for c in (db.query(PersonalCard)
+              .filter(PersonalCard.cardtrader_blueprint_id.in_(bps),
+                      PersonalCard.status == PersonalCardStatus.IN_STOCK)):
+        out.setdefault(str(c.cardtrader_blueprint_id), []).append({
+            "id": c.id, "condition": c.condition, "language": (c.language or "").lower(),
+            "reverse": bool(c.reverse), "first_edition": bool(c.first_edition), "quantity": c.quantity or 1})
+    return out
 
 
 def _scan_response(scan: CardScan) -> ScanResponse:
     return ScanResponse(
+        in_collezione=_gia_in_collezione(scan),
         id=scan.id, image_url=scan.image_url, original_filename=scan.original_filename,
         game_id=scan.game_id, expansion_id=scan.expansion_id, status=scan.status,
         ocr=scan.ocr or {}, candidates=scan.candidates or [], confidence=scan.confidence,
@@ -494,6 +515,9 @@ class ConfirmRequest(BaseModel):
     # Valutare subito costa due chiamate esterne: con tanti scan si puo'
     # rimandare e valutare in blocco dalla collezione.
     price_now: bool = True
+    # "Aggiungi come copia": la carta identica gia' in collezione sale di
+    # quantita' anche senza "_02" nel nome del file.
+    come_copia: bool = False
 
 
 @router.post("/scans/{scan_id}/confirm", response_model=PersonalCardResponse)
@@ -539,10 +563,11 @@ def confirm_scan(
     # Un'altra copia di una carta gia' in magazzino (stessa carta, condizione,
     # lingua, reverse, prima edizione): sale la quantita', non nasce una
     # carta nuova. Solo se lo dice il nome del file ("93_PL_002.jpg" dopo
-    # "93_PL_001.jpg"): senza, la stessa carta scansionata due volte per
-    # sbaglio farebbe salire la quantita' di una copia che non c'e'.
+    # "93_PL_001.jpg") o il pannello ("Aggiungi come copia", dopo l'avviso
+    # che la carta c'e' gia'): senza, la stessa carta scansionata due volte
+    # per sbaglio farebbe salire la quantita' di una copia che non c'e'.
     copia_n = int(((letto.get("from_filename") or {}).get("copia")) or 0)
-    copia_di = None if copia_n < 2 else (db.query(PersonalCard)
+    copia_di = None if copia_n < 2 and not payload.come_copia else (db.query(PersonalCard)
                 .filter(PersonalCard.cardtrader_blueprint_id == bp.id,
                         PersonalCard.condition == condizione,
                         PersonalCard.language == lingua,

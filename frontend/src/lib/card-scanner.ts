@@ -84,6 +84,10 @@ export interface Scan {
   features: Analisi;
   error?: string | null;
   personal_card_id?: number | null;
+  /** Per carta candidata (blueprint_id), le copie già in collezione. */
+  in_collezione?: Record<string, {
+    id: number; condition: string | null; language: string; reverse: boolean; first_edition: boolean; quantity: number;
+  }[]>;
 }
 
 export interface StatoIndice {
@@ -206,6 +210,8 @@ export const conferma = (
     reverse?: boolean | null;
     first_edition?: boolean | null;
     price_now: boolean;
+    /** La carta identica già in collezione sale di quantità (senza "_02"). */
+    come_copia?: boolean;
   },
 ) => adminApi.post<PersonalCard>(`${B}/scans/${scanId}/confirm`, dati);
 

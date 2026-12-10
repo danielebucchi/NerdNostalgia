@@ -1507,3 +1507,16 @@ def test_first_edition_only_from_the_file_name(client, admin_headers, monkeypatc
     carta = client.post(f"/api/card-scanner/scans/{con['id']}/confirm", json={"blueprint_id": 10},
                         headers=admin_headers).json()
     assert carta["first_edition"] is True
+
+
+def test_scan_says_the_card_is_already_in_the_collection_and_can_be_added_as_copy(client, admin_headers):
+    """62.jpg senza "_02": il pannello sa che la carta c'e' gia' (per
+    avvisare), e "Aggiungi come copia" alza la quantita' invece di crearne
+    un'altra."""
+    prima = _carta_confermata(client, admin_headers)
+    scan = _carica(client, admin_headers, "62.jpg").json()
+    copie = scan["in_collezione"]["10"]
+    assert [(c["id"], c["quantity"]) for c in copie] == [(prima["id"], 1)]
+    carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
+                        json={"blueprint_id": 10, "come_copia": True}, headers=admin_headers).json()
+    assert carta["id"] == prima["id"] and carta["quantity"] == 2
