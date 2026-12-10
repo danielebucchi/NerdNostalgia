@@ -345,6 +345,17 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
             onChange={(e) => set("title", e.target.value)}
             className="input"
           />
+          {/* Articolo-carta: il titolo di solito lo scrive la carta (nome,
+              set, numero, lingua, condizione). Cambiato a mano resta quello. */}
+          {initial?.titolo_automatico && state.title.trim() !== initial.titolo_automatico && (
+            <p className="text-xs text-ink-soft mt-1">
+              Titolo scritto a mano: aggiornando la carta (quantità, prezzo) resta questo.{" "}
+              <button type="button" className="underline text-lilac-ink" onClick={() => set("title", initial.titolo_automatico!)}>
+                Torna al titolo automatico
+              </button>{" "}
+              <span className="opacity-70">({initial.titolo_automatico})</span>
+            </p>
+          )}
         </Field>
       </Row>
 

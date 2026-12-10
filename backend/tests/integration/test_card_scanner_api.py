@@ -1520,3 +1520,21 @@ def test_scan_says_the_card_is_already_in_the_collection_and_can_be_added_as_cop
     carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
                         json={"blueprint_id": 10, "come_copia": True}, headers=admin_headers).json()
     assert carta["id"] == prima["id"] and carta["quantity"] == 2
+
+
+def test_hand_written_title_survives_republishing(client, admin_headers, db_session):
+    """Lo Spearow con "EX" scritto a mano nel titolo: aggiornando la carta
+    (quantita', prezzo) il titolo resta; rimesso come quello automatico,
+    torna a seguire la carta."""
+    carta = _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    automatico = client.get(f"/api/articles/{art_id}").json()["titolo_automatico"]
+
+    r = client.patch(f"/api/articles/{art_id}", headers=admin_headers, json={"title": "Durant ex (IT, EX)"})
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/articles/{art_id}").json()["titolo_a_mano"] is True
+    client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers)
+    assert client.get(f"/api/articles/{art_id}").json()["title"] == "Durant ex (IT, EX)"
+
+    client.patch(f"/api/articles/{art_id}", headers=admin_headers, json={"title": automatico})
+    assert client.get(f"/api/articles/{art_id}").json()["titolo_a_mano"] is False

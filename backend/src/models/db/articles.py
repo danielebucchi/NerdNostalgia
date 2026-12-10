@@ -104,6 +104,8 @@ class Article(BaseModel):
     card_first_edition = Column(Boolean, nullable=False, default=False)
     # Carta di Luca: segno a mano, per tenere separati i suoi pezzi.
     carta_luca = Column(Boolean, nullable=False, default=False)
+    # Articolo-carta col titolo scritto a mano: publish_site non lo riscrive.
+    titolo_a_mano = Column(Boolean, nullable=False, default=False)
 
     # Classificazione
     category_id = Column(

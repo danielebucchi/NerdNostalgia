@@ -783,7 +783,8 @@ def publish_site(db: Session, card: PersonalCard, admin_id: int) -> Dict[str, An
     elif article.status == ArticleStatus.SOLD:
         raise ValueError("L'articolo sul sito risulta gia' venduto")
 
-    article.title = site_title(card)
+    if not article.titolo_a_mano:
+        article.title = site_title(card)
     article.description = site_description(card)
     article.price = prezzo
     article.quantity = _quantita_libera(card)

@@ -129,6 +129,10 @@ class ArticleResponse(BaseModel):
     card_reverse: bool = False
     card_first_edition: bool = False
     carta_luca: bool = False
+    # Articolo-carta: titolo scritto a mano (non si riscrive dalla carta) e
+    # quello che la carta darebbe, per tornarci. Solo nel singolo articolo.
+    titolo_a_mano: bool = False
+    titolo_automatico: Optional[str] = None
     # Derived (calcolati in _to_response)
     net_revenue: Optional[Decimal] = None
     profit: Optional[Decimal] = None

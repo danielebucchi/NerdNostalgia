@@ -185,6 +185,20 @@ def _pagina_guida(db, article: Article, carta) -> Optional[str]:
     return f"/prezzi-carte-pokemon/{g.set.slug}/{g.slug}" if g is not None else None
 
 
+def _segna_titolo_a_mano(db, article: Article, titolo_prima: Optional[str]) -> None:
+    """Titolo di un articolo-carta cambiato a mano: resta quello, anche
+    quando la carta si ripubblica (quantita', prezzo, correzioni). Rimesso
+    uguale a quello automatico, torna a seguire la carta."""
+    if article.title == titolo_prima:
+        return
+    carta = _carta_collegata(article)
+    if carta is None:
+        return
+    from utils.card_listing import site_title
+    article.titolo_a_mano = article.title != site_title(carta)
+    db.commit()
+
+
 def _to_response(article: Article) -> ArticleResponse:
     parent_cat = article.category.parent if article.category and article.category.parent else None
     metrics = _calc_inventory_metrics(article)
@@ -213,6 +227,7 @@ def _to_response(article: Article) -> ArticleResponse:
         card_reverse=bool(article.card_reverse),
         card_first_edition=bool(article.card_first_edition),
         carta_luca=bool(article.carta_luca),
+        titolo_a_mano=bool(article.titolo_a_mano),
         net_revenue=metrics["net_revenue"],
         profit=metrics["profit"],
         immobilizzato=metrics["immobilizzato"],
@@ -587,6 +602,9 @@ def get_article(
     risposta.marketplace_links = _marketplace_links(article)
     carta = _carta_collegata(article)
     risposta.prices_elsewhere = _prezzi_altrove(article, carta)
+    if carta is not None:
+        from utils.card_listing import site_title
+        risposta.titolo_automatico = site_title(carta)
     risposta.price_guide_path = _pagina_guida(article_helper.db, article, carta)
     if article.status != ArticleStatus.PUBLISHED:
         risposta.other_copies = _altre_copie(article_helper.db, article, carta)
@@ -643,7 +661,9 @@ def update_article(
 
     was_published = article.status == ArticleStatus.PUBLISHED
     prima_su_ebay = article_ebay.cosa_va_su_ebay(article)
+    titolo_prima = article.title
     article_helper.update(article_data, article)
+    _segna_titolo_a_mano(article_helper.db, article, titolo_prima)
     # Gia' su eBay e cambiato quello che ci va (prezzo, testi, foto...):
     # l'inserzione si riallinea. Best effort: il salvataggio resta.
     if (article.ebay_listing_id and article.status != ArticleStatus.SOLD

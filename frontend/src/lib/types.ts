@@ -65,6 +65,10 @@ export interface Article {
   card_first_edition: boolean;
   /** Carta di Luca: segno a mano, con filtro nella lista articoli. */
   carta_luca?: boolean;
+  /** Articolo-carta: titolo scritto a mano (le ripubblicazioni non lo
+   *  riscrivono) e quello che darebbe la carta. */
+  titolo_a_mano?: boolean;
+  titolo_automatico?: string | null;
   // Derived
   net_revenue: string | null;
   profit: string | null;
