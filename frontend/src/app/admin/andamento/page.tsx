@@ -64,6 +64,9 @@ interface Andamento {
     preferiti_vinted: number;
     preferiti_vinted_7_giorni: number;
     senza_preferiti_vinted: number;
+    ebay_viste_30_giorni: number;
+    ebay_impressioni_30_giorni: number;
+    ebay_letto: string | null;
   };
   categorie: Categoria[];
   consigli: Consiglio[];
@@ -100,10 +103,24 @@ export default function AndamentoPage() {
   const [errore, setErrore] = useState<string | null>(null);
   const [tabella, setTabella] = useState(false);
   const [aperti, setAperti] = useState<Record<string, boolean>>({});
+  const [traffico, setTraffico] = useState<string | null>(null);
 
-  useEffect(() => {
+  const carica = () =>
     adminApi.get<Andamento>("/api/andamento").then(setDati).catch((e) => setErrore(e instanceof Error ? e.message : String(e)));
+  useEffect(() => {
+    carica();
   }, []);
+
+  const aggiornaEbay = async () => {
+    setTraffico("Leggo le visite da eBay…");
+    try {
+      const r = await adminApi.post<{ aggiornati: number; saltato?: string }>("/api/andamento/ebay-traffico");
+      setTraffico(r.saltato ? `Saltato: ${r.saltato}` : `Aggiornati ${r.aggiornati} articoli`);
+      await carica();
+    } catch (e) {
+      setTraffico(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const s = dati?.settimana_scorsa;
   const q = dati?.questa_settimana;
@@ -122,7 +139,7 @@ export default function AndamentoPage() {
 
       {dati && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             <Tile etichetta="Settimana scorsa" valore={`${s?.totale ?? 0} vendute`} nota={eur(s?.incasso ?? 0)} />
             <Tile etichetta="Questa settimana" valore={`${q?.totale ?? 0} vendute`} nota={eur(q?.incasso ?? 0)} />
             <Tile etichetta="Ultime 8 settimane" valore={`${u8?.vendute ?? 0} vendute`}
@@ -133,6 +150,9 @@ export default function AndamentoPage() {
               nota={`${eur(iv?.valore ?? 0)} · ${iv?.su_vinted ?? 0} su Vinted · età media ${iv?.eta_media_giorni ?? "—"} gg`} />
             <Tile etichetta="Preferiti Vinted" valore={`${iv?.preferiti_vinted ?? 0} ♥`}
               nota={`+${iv?.preferiti_vinted_7_giorni ?? 0} in 7 giorni · ${iv?.senza_preferiti_vinted ?? 0} annunci senza`} />
+            <Tile etichetta="Visite eBay (30 gg)" valore={iv?.ebay_letto ? `${iv.ebay_viste_30_giorni}` : "—"}
+              nota={iv?.ebay_letto ? `${iv.ebay_impressioni_30_giorni} impressioni · letto il ${giornoMese(iv.ebay_letto)}`
+                : "non ancora lette"} />
           </div>
 
           <section className="card p-5">
@@ -272,6 +292,11 @@ export default function AndamentoPage() {
           {dati.mancano.length > 0 && (
             <p className="text-xs text-ink-soft">Non ancora nel conto: {dati.mancano.join("; ")}.</p>
           )}
+          <p className="text-xs text-ink-soft">
+            Le visite eBay si aggiornano ogni notte.{" "}
+            <button type="button" onClick={aggiornaEbay} className="underline font-semibold text-ink">Aggiorna ora</button>
+            {traffico && <span> — {traffico}</span>}
+          </p>
         </div>
       )}
     </AdminShell>

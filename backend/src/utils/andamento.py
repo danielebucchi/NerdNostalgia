@@ -15,7 +15,8 @@ Riepilogo per la pagina admin "Andamento" e per il riepilogo settimanale
 
 Solo dati gia' nel database. I preferiti Vinted arrivano dalla sync del Mac
 (article_metadata["vinted_preferiti"]); le visualizzazioni Vinted le vede
-solo il proprietario loggato, quelle eBay arriveranno dopo.
+solo il proprietario loggato. Visite e impressioni eBay le raccoglie ogni
+notte utils/ebay_traffico (article_metadata["ebay_traffico"]).
 """
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -38,6 +39,9 @@ SOPRA_MERCATO_EURO = Decimal("2")  # ...e almeno 2 euro sopra (sulle carte da ce
 MAX_PER_CONSIGLIO = 10
 MIN_PREFERITI_OFFERTA = 3       # tanti preferiti ma non si vende: offerta a chi l'ha salvato
 GIORNI_OFFERTA = 14
+EBAY_VISTE_SENZA_VENDITA = 15   # in 30 giorni: lo guardano ma non lo comprano → prezzo/foto
+EBAY_POCHE_IMPRESSIONI = 30     # in 30 giorni: eBay non lo mostra → titolo/categoria
+GIORNI_SU_EBAY = 30
 ORDINI_VENDUTI = (OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED)
 
 CANALI = ("vinted", "sito", "ebay", "cardtrader", "altro")
@@ -113,6 +117,12 @@ def _preferiti_nuovi(a: Article, oggi: datetime, giorni: int = 7) -> int:
     return max(0, (preferiti(a) or 0) - base)
 
 
+def traffico_ebay(a: Article) -> Optional[Dict[str, int]]:
+    """Visite e impressioni eBay degli ultimi 30 giorni (None se mai lette)."""
+    t = (a.article_metadata or {}).get("ebay_traffico")
+    return t if isinstance(t, dict) else None
+
+
 def _riga(a: Article, testo: str, **extra) -> Dict[str, Any]:
     return {"article_id": a.id, "titolo": a.title, "prezzo": _euro(a.price),
             "foto": (a.images or [None])[0], "testo": testo, **extra}
@@ -160,6 +170,7 @@ def riepilogo(db: Session, settimane: int = SETTIMANE, oggi: Optional[datetime] 
         "preferiti_vinted": sum(preferiti(a) or 0 for a in su_vinted),
         "preferiti_vinted_7_giorni": sum(_preferiti_nuovi(a, oggi) for a in su_vinted),
         "senza_preferiti_vinted": sum(1 for a in su_vinted if preferiti(a) == 0),
+        **_traffico_ebay_totale(in_vendita),
     }
 
     # ── Per categoria ────────────────────────────────────────────────
@@ -189,13 +200,30 @@ def riepilogo(db: Session, settimane: int = SETTIMANE, oggi: Optional[datetime] 
         "in_vendita": stato_vendita,
         "categorie": categorie,
         "consigli": consigli,
-        "mancano": ["visualizzazioni Vinted: le vede solo il proprietario loggato, non la sync",
-                    "visualizzazioni eBay: non ancora raccolte"]
+        "mancano": ["visualizzazioni Vinted: le vede solo il proprietario loggato, non la sync"]
+        + ([] if stato_vendita["ebay_letto"] or not stato_vendita["su_ebay"]
+           else ["visite eBay: rifai il consenso eBay da Impostazioni (serve sell.analytics), poi si aggiornano "
+                 "ogni notte"])
         + ([] if any(preferiti(a) is not None for a in su_vinted)
            else ["preferiti Vinted: arrivano con la prossima sync dal Mac"])
         + (["costo d'acquisto: non segnato su nessun articolo, il margine non si calcola"]
            if not db.query(Article.id).filter(Article.cost.isnot(None)).first() else []),
     }
+
+
+def _traffico_ebay_totale(in_vendita: List[Article]) -> Dict[str, Any]:
+    """Le inserzioni con varianti valgono per tante carte: le visite si
+    contano una volta per inserzione."""
+    per_inserzione: Dict[str, Dict[str, int]] = {}
+    letto = None
+    for a in in_vendita:
+        t = traffico_ebay(a)
+        if t and a.ebay_listing_id:
+            per_inserzione[a.ebay_listing_id] = t
+            letto = max(letto or "", t.get("letto") or "")
+    return {"ebay_viste_30_giorni": sum(t.get("viste", 0) for t in per_inserzione.values()),
+            "ebay_impressioni_30_giorni": sum(t.get("impressioni", 0) for t in per_inserzione.values()),
+            "ebay_letto": letto or None}
 
 
 def _consigli(db: Session, oggi: datetime, in_vendita: List[Article], su_vinted: List[Article],
@@ -236,6 +264,26 @@ def _consigli(db: Session, oggi: datetime, in_vendita: List[Article], su_vinted:
            [_riga(a, con_preferiti(a, f"su Vinted da {_giorni(_da_quando(a), oggi)} giorni"), link=a.vinted_url,
                   preferiti=preferiti(a)) for a in vecchi],
            len(vecchi))
+
+    # eBay: visto ma non comprato / non mostrato (una riga per inserzione)
+    su_ebay: Dict[str, Article] = {}
+    for a in per_eta(in_vendita):
+        if a.ebay_listing_id and traffico_ebay(a) and (_giorni(_da_quando(a), oggi) or 0) >= GIORNI_SU_EBAY:
+            su_ebay.setdefault(a.ebay_listing_id, a)
+    guardati = sorted((a for a in su_ebay.values() if traffico_ebay(a)["viste"] >= EBAY_VISTE_SENZA_VENDITA),
+                      key=lambda a: -traffico_ebay(a)["viste"])
+    gruppo("ebay_visto_non_comprato", "eBay: lo guardano ma non lo comprano",
+           f"Almeno {EBAY_VISTE_SENZA_VENDITA} visite in 30 giorni e nessuna vendita: chi lo apre trova qualcosa che "
+           "non convince. Di solito e' il prezzo (confronta i venduti simili) o le foto.",
+           [_riga(a, f"{traffico_ebay(a)['viste']} visite, {traffico_ebay(a)['impressioni']} impressioni in 30 giorni",
+                  link=a.ebay_url, viste=traffico_ebay(a)["viste"]) for a in guardati], len(guardati))
+    invisibili = sorted((a for a in su_ebay.values() if traffico_ebay(a)["impressioni"] < EBAY_POCHE_IMPRESSIONI),
+                        key=lambda a: traffico_ebay(a)["impressioni"])
+    gruppo("ebay_invisibile", "eBay: non lo vede nessuno",
+           f"Meno di {EBAY_POCHE_IMPRESSIONI} impressioni in 30 giorni: eBay non lo mostra nelle ricerche. Rivedi il "
+           "titolo (le parole che la gente cerca: nome, set, numero, lingua), la categoria e le specifiche.",
+           [_riga(a, f"{traffico_ebay(a)['impressioni']} impressioni, {traffico_ebay(a)['viste']} visite in 30 giorni",
+                  link=a.ebay_url) for a in invisibili], len(invisibili))
 
     # 3. Non su Vinted, che e' dove si vende
     if quota_vinted is not None and quota_vinted >= 50:
@@ -327,6 +375,8 @@ def testo_settimanale(r: Dict[str, Any]) -> str:
         f"{iv['fermi_oltre_90_giorni']} fermi da oltre 90 giorni.",
         f"Preferiti Vinted: {iv['preferiti_vinted']} in tutto, {iv['preferiti_vinted_7_giorni']} nuovi in 7 giorni, "
         f"{iv['senza_preferiti_vinted']} annunci senza nessuno.",
+        *([f"eBay, ultimi 30 giorni: {iv['ebay_viste_30_giorni']} visite, "
+           f"{iv['ebay_impressioni_30_giorni']} impressioni."] if iv.get("ebay_letto") else []),
         "",
         "Consigli:",
     ]

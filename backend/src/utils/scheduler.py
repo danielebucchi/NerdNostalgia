@@ -75,6 +75,18 @@ def _andamento_job():
         db.close()
 
 
+def _ebay_traffico_job():
+    """Ogni notte: visite e impressioni delle inserzioni eBay (ultimi 30 giorni)."""
+    from utils import ebay_traffico
+    db = SessionLocal()
+    try:
+        LOGGER.info("Traffico eBay: %s", ebay_traffico.aggiorna(db))
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Traffico eBay fallito: %s", exc)
+    finally:
+        db.close()
+
+
 def _ebay_watch_job():
     """Inserzioni eBay chiuse o nascoste da eBay: email."""
     from utils import ebay_watch
@@ -342,6 +354,14 @@ def start_scheduler() -> None:
         _andamento_job,
         CronTrigger(day_of_week="mon", hour=8, minute=30),
         id="weekly_andamento",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    _scheduler.add_job(
+        _ebay_traffico_job,
+        CronTrigger(hour=6, minute=20),
+        id="ebay_traffic",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

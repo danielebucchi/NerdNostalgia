@@ -42,6 +42,9 @@ SCOPES = [
 # tutti. Il consenso nuovo lo include; finche' non lo si rifa' la
 # sponsorizzazione salta (con un avviso) e il resto funziona come prima.
 MARKETING_SCOPE = "https://api.ebay.com/oauth/api_scope/sell.marketing"
+# Visualizzazioni e impressioni delle inserzioni (Analytics): stesso discorso,
+# arriva col consenso nuovo e finche' manca la raccolta salta.
+ANALYTICS_SCOPE = "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly"
 
 
 class EbayError(Exception):
@@ -121,7 +124,7 @@ def consent_url(scopes: Optional[List[str]] = None) -> str:
         "client_id": _client_id(),
         "redirect_uri": _runame(),
         "response_type": "code",
-        "scope": " ".join(scopes or SCOPES + [MARKETING_SCOPE]),
+        "scope": " ".join(scopes or SCOPES + [MARKETING_SCOPE, ANALYTICS_SCOPE]),
     }
     return f"https://{_auth_host()}/oauth2/authorize?" + urllib.parse.urlencode(params)
 
@@ -393,6 +396,36 @@ def promuovi(listing_id: Optional[str]) -> bool:
             LOGGER.warning("Sponsorizzazione eBay di %s non riuscita: %s", listing_id, exc)
         return False
     return True
+
+
+# ── Traffico delle inserzioni (Analytics) ─────────────────────────
+
+_ANALYTICS = SCOPES + [ANALYTICS_SCOPE]
+MAX_LISTING_PER_REPORT = 200
+
+
+def traffico(listing_ids: List[str], dal: str, al: str) -> Dict[str, Dict[str, int]]:
+    """Visualizzazioni e impressioni per inserzione tra `dal` e `al`
+    (YYYYMMDD, estremi inclusi): {listing_id: {"viste": n, "impressioni": m}}.
+    Senza sell.analytics nel consenso il rinnovo del token fallisce: EbayError."""
+    out: Dict[str, Dict[str, int]] = {}
+    ids = [str(i) for i in dict.fromkeys(listing_ids) if i]
+    for i in range(0, len(ids), MAX_LISTING_PER_REPORT):
+        blocco = ids[i:i + MAX_LISTING_PER_REPORT]
+        data = _request("GET", "/sell/analytics/v1/traffic_report", scopes=_ANALYTICS, params={
+            "dimension": "LISTING",
+            "metric": "LISTING_VIEWS_TOTAL,LISTING_IMPRESSION_TOTAL",
+            "filter": f"marketplace_ids:{{{marketplace_id()}}},date_range:[{dal}..{al}],"
+                      f"listing_ids:{{{'|'.join(blocco)}}}",
+        }) or {}
+        chiavi = [m.get("key") for m in (data.get("header") or {}).get("metrics") or []]
+        for rec in data.get("records") or []:
+            dim = (rec.get("dimensionValues") or [{}])[0].get("value")
+            valori = {k: (v or {}).get("value") for k, v in zip(chiavi, rec.get("metricValues") or [])}
+            if dim:
+                out[str(dim)] = {"viste": int(valori.get("LISTING_VIEWS_TOTAL") or 0),
+                                 "impressioni": int(valori.get("LISTING_IMPRESSION_TOTAL") or 0)}
+    return out
 
 
 # ── Venduti (Marketplace Insights) ─────────────────────────────────
