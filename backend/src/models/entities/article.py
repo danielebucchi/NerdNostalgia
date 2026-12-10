@@ -192,6 +192,8 @@ class ArticleResponse(BaseModel):
     vinted_title: Optional[str] = None
     vinted_description: Optional[str] = None
     # Prezzo proposto per Vinted (card_listing.vinted_price).
+    # Prezzo proposto per Vinted: la regola delle carte (card_listing.regola_carte)
+    # sul prezzo del sito, per le carte come per tutto il resto.
     vinted_price_suggested: Optional[float] = None
     # Carta della collezione (scanner) venduta tramite l'articolo: su
     # CardTrader ed eBay si gestisce dalla collezione. Solo nel singolo articolo.

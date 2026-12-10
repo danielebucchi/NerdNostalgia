@@ -111,8 +111,8 @@ export interface Article {
    *  ("Spearow 61 ex guardiani dei cristalli IT pokemon"). */
   vinted_title?: string | null;
   vinted_description?: string | null;
-  /** Prezzo proposto per Vinted: minimo CardTrader + 2 € (+15% della parte
-   *  sopra i 15 €), all'euro superiore. */
+  /** Prezzo proposto per Vinted, per carte e non: il prezzo del sito + 2 €
+   *  (+15% della parte sopra i 15 €, scalini sotto i 2 €), all'euro superiore. */
   vinted_price_suggested?: number | null;
   /** Carta della collezione (scanner) venduta tramite l'articolo: su
    * CardTrader ed eBay si gestisce dalla collezione. Solo nel singolo articolo. */

@@ -242,7 +242,7 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
     } else {
       // Prezzo: number puro (senza simbolo/valuta) — Vinted/eBay hanno un
       // input numerico che vuole solo cifre + punto/virgola decimale.
-      // Carte su Vinted senza un prezzo scritto: quello della regola carte.
+      // Su Vinted senza un prezzo scritto: quello della regola (carte e non).
       const regola = config.key === "vinted" && article.vinted_price_suggested != null
         ? article.vinted_price_suggested.toFixed(2) : null;
       const raw = price.trim() || current.price || regola || article.price;
@@ -363,9 +363,9 @@ export function MarketplaceSyncBox({ article, marketplace, onUpdated }: Props) {
               type="button"
               onClick={() => setPrice(article.vinted_price_suggested!.toFixed(2))}
               className="text-[11px] font-bold px-2.5 py-1 rounded-full ring-2 ring-pink-deep bg-pink-soft/60 hover:bg-pink-soft transition-all"
-              title="Minimo CardTrader: sotto 0,90 → 1 €; fino a 1,10 → 2 €; fino a 1,90 → 3 €; poi +2 € (sopra i 15 € anche il 15% della parte che li supera), all'euro superiore"
+              title="Dal prezzo del sito: sotto 0,90 → 1 €; fino a 1,10 → 2 €; fino a 1,90 → 3 €; poi +2 € (sopra i 15 € anche il 15% della parte che li supera), all'euro superiore"
             >
-              Regola carte: {article.vinted_price_suggested.toFixed(2)}
+              Regola Vinted: {article.vinted_price_suggested.toFixed(2)}
             </button>
           )}
           {commissioni.map((f) => (

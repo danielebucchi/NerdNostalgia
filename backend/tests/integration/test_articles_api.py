@@ -421,3 +421,14 @@ def test_filter_articles_listed_on_a_marketplace_for_more_than_30_days(client, d
     db_session.commit()
     assert titoli("vinted") == set()
     assert client.get("/api/articles/?fermo_su=boh").status_code == 422
+
+
+def test_vinted_price_rule_applies_to_video_games_too(client, db_session, admin_user):
+    """Un videogioco a 40 € sul sito: su Vinted la stessa regola delle
+    carte (+2 €, +15% della parte sopra i 15 €, all'euro sopra) = 46 €."""
+    from models.db import Article, ArticleCondition, ArticleStatus
+    a = Article(user_id=admin_user.id, title="Zelda Ocarina of Time N64", price=40,
+                condition=ArticleCondition.USED, status=ArticleStatus.PUBLISHED, quantity=1)
+    db_session.add(a)
+    db_session.commit()
+    assert client.get(f"/api/articles/{a.id}").json()["vinted_price_suggested"] == 46.0

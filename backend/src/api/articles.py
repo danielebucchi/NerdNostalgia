@@ -628,6 +628,12 @@ def get_article(
         risposta.collection_card_from_article = nata_dall_articolo(carta)
         risposta.collection_cardtrader_error = carta.cardtrader_error
         risposta.collection_ebay_error = carta.ebay_error
+    elif article.price is not None and float(article.price) > 0:
+        # Videogiochi e il resto: la stessa regola delle carte sul prezzo del
+        # sito. Su Vinted si tratta allo stesso modo, e partire dal prezzo
+        # del sito voleva dire vendere sotto.
+        from utils.card_listing import VINTED_SCALINI, regola_carte
+        risposta.vinted_price_suggested = regola_carte(float(article.price), VINTED_SCALINI)
     return risposta
 
 
