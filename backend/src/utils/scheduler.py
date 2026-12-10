@@ -63,6 +63,18 @@ def _sales_job():
         db.close()
 
 
+def _controllo_canali_job():
+    """Notte: sito, CardTrader ed eBay come la collezione (utils/controllo_canali)."""
+    from utils import controllo_canali
+    db = SessionLocal()
+    try:
+        controllo_canali.run(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Controllo canali fallito: %s", exc)
+    finally:
+        db.close()
+
+
 def _andamento_job():
     """Lunedi' mattina: riepilogo della settimana e consigli (email + ntfy)."""
     from utils import andamento
@@ -345,6 +357,17 @@ def start_scheduler() -> None:
         _sales_job,
         CronTrigger(minute="*/15"),
         id="marketplace_sales_sync",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Alle 5:10, quando non si scansiona e non si vende: le inserzioni sono
+    # davvero come la collezione? Corregge le quantita' e i prodotti spariti,
+    # segnala il resto (email + ntfy, solo se c'e' qualcosa).
+    _scheduler.add_job(
+        _controllo_canali_job,
+        CronTrigger(hour=5, minute=10),
+        id="channels_check",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
