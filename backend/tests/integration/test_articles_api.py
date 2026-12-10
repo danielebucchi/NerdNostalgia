@@ -370,3 +370,37 @@ def test_articles_to_fix_and_counts_per_status(client, admin_headers, db_session
     assert r.status_code == 200
     assert r.json()["PUBLISHED"] == 6 and r.json()["SOLD"] == 1 and r.json()["da_sistemare"] == 3
     assert client.get("/api/articles/status-counts").status_code == 401
+
+
+def test_filter_articles_on_vinted_for_more_than_30_days(client, db_session, admin_user):
+    """Il filtro "Su Vinted da +30 gg": conta dall'aggancio all'annuncio, e
+    un annuncio rinnovato (id nuovo) riparte da zero."""
+    from datetime import datetime, timedelta, timezone
+    from models.db import Article, ArticleCondition, ArticleStatus
+    from models.db.articles import VintedStatus
+    adesso = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    def art(titolo, **kw):
+        a = Article(user_id=admin_user.id, title=titolo, price=5, condition=ArticleCondition.USED,
+                    status=ArticleStatus.PUBLISHED, quantity=1, **kw)
+        db_session.add(a)
+        db_session.commit()
+        return a
+
+    vecchio = art("Vecchio", vinted_status=VintedStatus.LISTED, vinted_item_id=1)
+    nuovo = art("Nuovo", vinted_status=VintedStatus.LISTED, vinted_item_id=2)
+    art("Mai su Vinted")
+    assert nuovo.vinted_listed_at is not None and (adesso - nuovo.vinted_listed_at).total_seconds() < 60
+    vecchio.vinted_listed_at = adesso - timedelta(days=45)
+    db_session.commit()
+
+    def titoli():
+        r = client.get("/api/articles/?limit=100&vinted_da_giorni=30")
+        assert r.status_code == 200
+        return {a["title"] for a in r.json()["items"]}
+
+    assert titoli() == {"Vecchio"}
+    # Tolto e ricaricato su Vinted: annuncio nuovo, riparte da zero
+    vecchio.vinted_item_id = 3
+    db_session.commit()
+    assert titoli() == set()

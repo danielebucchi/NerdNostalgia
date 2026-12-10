@@ -248,6 +248,7 @@ def _to_response(article: Article) -> ArticleResponse:
         vinted_status=article.vinted_status.value if article.vinted_status else "NOT_LISTED",
         vinted_url=article.vinted_url,
         vinted_synced_at=article.vinted_synced_at.isoformat() if article.vinted_synced_at else None,
+        vinted_listed_at=article.vinted_listed_at.isoformat() if article.vinted_listed_at else None,
         vinted_price=article.vinted_price,
         ebay_status=article.ebay_status.value if article.ebay_status else "NOT_LISTED",
         ebay_url=article.ebay_url,
@@ -361,6 +362,9 @@ def list_articles(
     ),
     first_edition: Optional[bool] = Query(None, description="Solo le carte (non) prima edizione."),
     carta_luca: Optional[bool] = Query(None, description="Solo le carte (non) di Luca."),
+    vinted_da_giorni: Optional[int] = Query(None, ge=1, le=3650,
+                                            description="Solo gli articoli su Vinted con lo stesso annuncio "
+                                                        "da piu' di tanti giorni (da rinnovare)."),
     reverse: Optional[bool] = Query(None, description="Solo le carte (non) reverse."),
     solo_carte: bool = Query(False, description="Solo le carte: categoria Carte (e sottocategorie) "
                                                 "o con l'espansione scritta."),
@@ -395,6 +399,7 @@ def list_articles(
         card_condition=card_condition,
         first_edition=first_edition,
         carta_luca=carta_luca,
+        vinted_da_giorni=vinted_da_giorni,
         reverse=reverse,
         solo_carte=solo_carte,
         da_sistemare=da_sistemare,

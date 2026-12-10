@@ -4,6 +4,7 @@ Helper per la gestione degli articoli.
 import datetime
 import re
 from datetime import datetime as dt
+from datetime import timedelta
 from decimal import Decimal
 from typing import List, Optional, Tuple
 
@@ -99,6 +100,7 @@ class ArticleHelper(BaseHelper):
         card_condition: Optional[str] = None,
         first_edition: Optional[bool] = None,
         carta_luca: Optional[bool] = None,
+        vinted_da_giorni: Optional[int] = None,
         reverse: Optional[bool] = None,
         solo_carte: bool = False,
         da_sistemare: bool = False,
@@ -139,6 +141,12 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.card_first_edition.is_(first_edition))
         if carta_luca is not None:
             query = query.filter(Article.carta_luca.is_(carta_luca))
+        if vinted_da_giorni is not None:
+            # Su Vinted da piu' di N giorni con lo stesso annuncio: da rinnovare.
+            limite = dt.now(datetime.UTC).replace(tzinfo=None) - timedelta(days=vinted_da_giorni)
+            query = query.filter(Article.vinted_status == VintedStatus.LISTED,
+                                 Article.vinted_listed_at.isnot(None),
+                                 Article.vinted_listed_at <= limite)
         if reverse is not None:
             query = query.filter(Article.card_reverse.is_(reverse))
         if da_sistemare:
@@ -225,6 +233,9 @@ class ArticleHelper(BaseHelper):
             article.vinted_item_id = item_id
         article.vinted_price = price
         article.vinted_synced_at = now
+
+        if status == VintedStatus.LISTED and article.vinted_listed_at is None:
+            article.vinted_listed_at = now.replace(tzinfo=None)
 
         if status == VintedStatus.SOLD and article.status != ArticleStatus.SOLD:
             article.status = ArticleStatus.SOLD

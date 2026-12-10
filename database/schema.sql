@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS articles (
     cardmarket_listed BOOLEAN NOT NULL DEFAULT 0,
     carta_luca BOOLEAN NOT NULL DEFAULT 0,
     titolo_a_mano BOOLEAN NOT NULL DEFAULT 0,
+    vinted_listed_at TIMESTAMP,
     cardtrader_synced_at TIMESTAMP,
     ebay_sku VARCHAR(50),
     ebay_offer_id VARCHAR(30),

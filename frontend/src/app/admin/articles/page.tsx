@@ -69,6 +69,8 @@ function ArticlesListContent() {
   const [cardCondition, setCardCondition] = useState<string>(search.get("card_condition") ?? "");
   const [firstEdition, setFirstEdition] = useState<boolean>(search.get("first_edition") === "true");
   const [cartaLuca, setCartaLuca] = useState<boolean>(search.get("carta_luca") === "true");
+  // Su Vinted con lo stesso annuncio da oltre 30 giorni: da togliere e ricaricare.
+  const [vintedVecchi, setVintedVecchi] = useState<boolean>(search.get("vinted_da_giorni") === "30");
   const [reverse, setReverse] = useState<boolean>(search.get("reverse") === "true");
   const [daSistemare, setDaSistemare] = useState<boolean>(search.get("da_sistemare") === "true");
   const [soloCarte, setSoloCarte] = useState<boolean>(search.get("solo_carte") === "true");
@@ -94,6 +96,7 @@ function ArticlesListContent() {
     if (cardCondition) qs.set("card_condition", cardCondition);
     if (firstEdition) qs.set("first_edition", "true");
     if (cartaLuca) qs.set("carta_luca", "true");
+    if (vintedVecchi) qs.set("vinted_da_giorni", "30");
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
@@ -102,7 +105,7 @@ function ArticlesListContent() {
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione, daSistemare]);
+  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, vintedVecchi, reverse, soloCarte, espansione, daSistemare]);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -118,6 +121,7 @@ function ArticlesListContent() {
     if (cardCondition) qs.set("card_condition", cardCondition);
     if (firstEdition) qs.set("first_edition", "true");
     if (cartaLuca) qs.set("carta_luca", "true");
+    if (vintedVecchi) qs.set("vinted_da_giorni", "30");
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
@@ -178,7 +182,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione, daSistemare, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, vintedVecchi, reverse, soloCarte, espansione, daSistemare, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -217,11 +221,12 @@ function ArticlesListContent() {
   }, [reloadBump]);
 
   // Filtri meno usati in un pannello: in vista solo stato, ordine e ricerca.
-  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, reverse, soloCarte, espansione]
+  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, vintedVecchi, reverse, soloCarte, espansione]
     .filter(Boolean).length;
   const [filtriAperti, setFiltriAperti] = useState(true); // aperti di default: si usano spesso
   function azzeraFiltri() {
     setUnlinked("");
+    setVintedVecchi(false);
     setCardCondition("");
     setFirstEdition(false);
     setCartaLuca(false);
@@ -256,7 +261,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !daSistemare && !espansione && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !vintedVecchi && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !daSistemare && !espansione && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -451,11 +456,17 @@ function ArticlesListContent() {
       {filtriAperti && (
         <div className="card p-4 mb-4 -mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 items-center text-sm">
           <span className="text-xs text-ink-soft">Marketplace</span>
-          <Schede
-            valore={unlinked}
-            onCambia={setUnlinked}
-            opzioni={UNLINKED_OPTIONS.map((o) => ({ valore: o.value, nome: o.label }))}
-          />
+          <div className="flex gap-2 flex-wrap items-center">
+            <Schede
+              valore={unlinked}
+              onCambia={setUnlinked}
+              opzioni={UNLINKED_OPTIONS.map((o) => ({ valore: o.value, nome: o.label }))}
+            />
+            <Interruttore attivo={vintedVecchi} onCambia={setVintedVecchi}
+              titolo="Su Vinted con lo stesso annuncio da oltre 30 giorni: toglierlo e ricaricarlo lo riporta in cima">
+              Su Vinted da +30 gg
+            </Interruttore>
+          </div>
 
           <span className="text-xs text-ink-soft">Carte</span>
           <div className="flex gap-2 flex-wrap items-center">

@@ -2,6 +2,7 @@
 Modello Article per SQLAlchemy.
 """
 from sqlalchemy import BigInteger, Boolean, Column, String, Integer, Numeric, Text, Enum, Date, DateTime, ForeignKey, JSON
+from sqlalchemy import event
 from sqlalchemy.orm import relationship
 import enum
 from datetime import datetime, timezone
@@ -152,6 +153,8 @@ class Article(BaseModel):
     vinted_synced_at = Column(DateTime)
     vinted_price = Column(Numeric(10, 2))
     vinted_item_id = Column(BigInteger, unique=True)
+    # Da quando e' su Vinted con l'annuncio attuale (vedi _agganciato_a_vinted).
+    vinted_listed_at = Column(DateTime)
 
     # eBay sync (manuale assistito)
     ebay_status = Column(
@@ -263,3 +266,12 @@ class Article(BaseModel):
         """
         if self.images and image_url in self.images:
             self.images.remove(image_url)
+
+
+@event.listens_for(Article.vinted_item_id, "set")
+def _agganciato_a_vinted(target: Article, value, oldvalue, _initiator) -> None:
+    """Agganciato a un annuncio Vinted (sync, carta riconosciuta, link
+    scritto nel pannello): da adesso e' su Vinted. Un annuncio rinnovato ha
+    un id nuovo e riparte da zero, come per Vinted che lo rimette in cima."""
+    if value is not None and value != oldvalue:
+        target.vinted_listed_at = datetime.now(timezone.utc).replace(tzinfo=None)

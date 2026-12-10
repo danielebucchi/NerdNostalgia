@@ -158,6 +158,8 @@ class ArticleResponse(BaseModel):
     vinted_status: VintedStatus = VintedStatus.NOT_LISTED
     vinted_url: Optional[str] = None
     vinted_synced_at: Optional[str] = None
+    # Da quando e' su Vinted con l'annuncio attuale.
+    vinted_listed_at: Optional[str] = None
     vinted_price: Optional[Decimal] = None
     ebay_status: EbayStatus = EbayStatus.NOT_LISTED
     ebay_url: Optional[str] = None
