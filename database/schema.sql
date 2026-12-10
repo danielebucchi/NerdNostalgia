@@ -469,6 +469,7 @@ CREATE TABLE IF NOT EXISTS personal_cards (
     cardtrader_error TEXT,
     ebay_error TEXT,
     vendite_contate JSON,
+    copia_di INTEGER,
     article_id INTEGER REFERENCES articles(id) ON DELETE SET NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

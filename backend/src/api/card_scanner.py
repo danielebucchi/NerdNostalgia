@@ -743,7 +743,19 @@ def list_cards(
         t = f"%{search.strip()}%"
         q = q.filter(or_(PersonalCard.name.ilike(t), PersonalCard.collection.ilike(t),
                          PersonalCard.printed_code.ilike(t)))
-    return [_to_response(c) for c in q.order_by(PersonalCard.id.desc()).limit(2000)]
+    carte = [_to_response(c) for c in q.order_by(PersonalCard.id.desc()).limit(2000)]
+    # Le copie vendute di ogni carta (vendite parziali), in una query sola.
+    per_carta: Dict[int, List[dict]] = {}
+    for v in (db.query(PersonalCard)
+              .filter(PersonalCard.copia_di.in_([c.id for c in carte]),
+                      PersonalCard.status == PersonalCardStatus.SOLD)
+              .order_by(PersonalCard.sold_date)):
+        per_carta.setdefault(v.copia_di, []).append({
+            "quantita": v.quantity or 1, "data": v.sold_date.isoformat() if v.sold_date else None,
+            "piattaforma": v.sold_platform, "prezzo": float(v.sale_price) if v.sale_price is not None else None})
+    for c in carte:
+        c.copie_vendute = per_carta.get(c.id, [])
+    return carte
 
 
 @router.delete("/cards/{card_id}", status_code=status.HTTP_204_NO_CONTENT)

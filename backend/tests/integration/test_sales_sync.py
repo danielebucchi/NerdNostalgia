@@ -163,6 +163,11 @@ def test_one_copy_sold_on_cardtrader_lowers_the_quantity_everywhere(
     venduta = db_session.query(PersonalCard).filter(PersonalCard.status == "SOLD").one()
     assert (venduta.quantity, venduta.sold_platform, float(venduta.sale_price)) == (1, "cardtrader", 4.50)
     assert venduta.article_id is None and venduta.cardtrader_product_id is None
+    assert venduta.copia_di == card.id
+    # In collezione la carta dice quante copie ha gia' venduto, e dove
+    riga = next(c for c in client.get("/api/card-scanner/cards", headers=admin_headers).json() if c["id"] == card.id)
+    assert riga["copie_vendute"] == [{"quantita": 1, "data": venduta.sold_date.isoformat(),
+                                      "piattaforma": "cardtrader", "prezzo": 4.5}]
     assert "ne restano 2" in canali_finti["email"][0]["text_body"]
 
     esito = client.post("/api/card-scanner/sync-sales", headers=admin_headers).json()

@@ -120,6 +120,8 @@ class PersonalCard(BaseModel):
     # Vendite gia' applicate (vedi sales_sync): {"cardtrader": [id delle
     # righe d'ordine], "ebay": {"<offerId>": copie}}.
     vendite_contate = Column(JSON)
+    # Copia venduta (vendita_parziale): la carta da cui viene.
+    copia_di = Column(Integer)
     # Articolo del sito (vetrina) con cui la carta e' in vendita anche li'.
     # Gli ordini passano dagli articoli: la carta ne ha uno solo, che si
     # ripubblica invece di duplicarlo.

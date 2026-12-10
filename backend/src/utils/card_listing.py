@@ -866,7 +866,7 @@ def file_non_condivisi(db: Session, urls, card_id: int) -> List[str]:
 _NON_COPIARE = {"id", "created_at", "updated_at", "article_id", "cardtrader_product_id",
                 "cardtrader_synced_at", "ebay_sku", "ebay_offer_id", "ebay_listing_id",
                 "ebay_group_key", "ebay_synced_at", "cardtrader_error", "ebay_error",
-                "vendite_contate", "status", "quantity"}
+                "vendite_contate", "status", "quantity", "copia_di"}
 
 
 def vendita_parziale(db: Session, card: PersonalCard, piattaforma: str, copie: int,
@@ -888,6 +888,7 @@ def vendita_parziale(db: Session, card: PersonalCard, piattaforma: str, copie: i
     venduta.sold_date = _now().date()
     venduta.sold_platform = piattaforma
     venduta.sale_price = prezzo
+    venduta.copia_di = card.id
     db.add(venduta)
     voci_prima = ebay_variations.stato_voci(db, card)
     card.quantity = restano

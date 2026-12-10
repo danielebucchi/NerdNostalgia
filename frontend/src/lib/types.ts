@@ -360,6 +360,10 @@ export interface PersonalCard {
   /** Inserzione eBay con varianti di cui la carta e' una voce. */
   ebay_group_key?: string | null;
   ebay_synced_at?: string | null;
+  /** Copia venduta di una carta da più copie: la carta da cui viene. */
+  copia_di?: number | null;
+  /** Sulla carta: le copie già vendute (vendite parziali). */
+  copie_vendute?: { quantita: number; data: string | null; piattaforma: string | null; prezzo: number | null }[];
   /** L'ultimo rifiuto di CardTrader / eBay ("30/11 14:20 — motivo"), finche'
    *  una pubblicazione su quel canale non riesce. */
   cardtrader_error?: string | null;

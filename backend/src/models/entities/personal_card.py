@@ -138,6 +138,11 @@ class PersonalCardResponse(BaseModel):
     # Chiave dell'inserzione con varianti di cui la carta e' una voce.
     ebay_group_key: Optional[str] = None
     ebay_synced_at: Optional[datetime] = None
+    # Copia venduta di una carta da piu' copie: la carta da cui viene.
+    copia_di: Optional[int] = None
+    # Sulla carta: le copie gia' vendute ({quantita, data, piattaforma,
+    # prezzo}). Solo nell'elenco della collezione.
+    copie_vendute: List[dict] = []
     # L'ultimo rifiuto di CardTrader / eBay, finche' non si riesce a pubblicare.
     cardtrader_error: Optional[str] = None
     ebay_error: Optional[str] = None

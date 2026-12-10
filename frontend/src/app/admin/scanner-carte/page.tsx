@@ -2123,6 +2123,15 @@ function RigaCarta({
       {c.status === "SOLD" && (
         <span className="block text-xs text-ink mt-0.5">
           💰 venduta{c.sold_platform ? ` su ${c.sold_platform}` : ""}{c.sale_price ? ` a ${eur(c.sale_price)}` : ""}
+          {c.copia_di ? ` · copia della carta #${c.copia_di}` : ""}
+        </span>
+      )}
+      {/* Carta da più copie: quelle già vendute, senza andare nelle Vendute. */}
+      {c.status !== "SOLD" && (c.copie_vendute?.length ?? 0) > 0 && (
+        <span className="block text-xs text-ink mt-0.5">
+          💰 {c.copie_vendute!.map((v) =>
+            `${v.quantita} venduta${v.data ? ` il ${new Date(v.data).toLocaleDateString("it-IT", { day: "numeric", month: "numeric" })}` : ""}` +
+            `${v.piattaforma ? ` su ${v.piattaforma}` : ""}${v.prezzo != null ? ` a ${eur(v.prezzo)}` : ""}`).join(" · ")}
         </span>
       )}
       {nota && <span className="block text-xs text-pink-ink">{nota}</span>}
