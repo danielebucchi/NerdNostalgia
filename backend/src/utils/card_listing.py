@@ -236,15 +236,35 @@ def _quantita_libera(card: PersonalCard) -> int:
 
 # ── CardTrader ────────────────────────────────────────────────────
 
+def _prodotto_sparito(card: PersonalCard) -> None:
+    """Il prodotto su CardTrader non c'e' piu' (404): tolto a mano o scaduto.
+    Se non e' in un ordine CardTrader la carta e' ancora da vendere e si
+    rimette con un prodotto nuovo; se e' stata venduta li', ci pensa il
+    controllo vendite, e rimetterla la venderebbe due volte."""
+    from utils import sales_sync  # import circolare: sales_sync usa questo modulo
+    if sales_sync._vendute_cardtrader(None, [card]):
+        raise ValueError(f"Il prodotto {card.cardtrader_product_id} e' stato venduto su CardTrader: "
+                         "la carta risultera' venduta al prossimo controllo vendite")
+    LOGGER.info("Prodotto CardTrader %s della carta %s sparito: lo rimetto", card.cardtrader_product_id, card.id)
+    card.cardtrader_product_id = None
+
+
 def publish_cardtrader(db: Session, card: PersonalCard) -> Dict[str, Any]:
     if not card.cardtrader_blueprint_id:
         raise ValueError("Carta non abbinata a CardTrader")
     prezzo = cardtrader_price(card)
     qty = _quantita_libera(card)
+    azione = "created"
     if card.cardtrader_product_id:
-        ct.update_product(card.cardtrader_product_id, price=prezzo, quantity=qty)
-        azione = "updated"
-    else:
+        try:
+            ct.update_product(card.cardtrader_product_id, price=prezzo, quantity=qty)
+            azione = "updated"
+        except ct.CardTraderError as exc:
+            if exc.status != 404:
+                raise
+            _prodotto_sparito(card)
+            azione = "recreated"
+    if not card.cardtrader_product_id:
         footer = _setting(db, "cardtrader_footer") or None
         resp = ct.create_product(
             blueprint_id=card.cardtrader_blueprint_id,
@@ -257,7 +277,6 @@ def publish_cardtrader(db: Session, card: PersonalCard) -> Dict[str, Any]:
             description=footer,
         )
         card.cardtrader_product_id = _extract_product_id(resp)
-        azione = "created"
     card.cardtrader_synced_at = _now()
     card.cardtrader_error = None
     db.commit()

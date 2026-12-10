@@ -263,3 +263,36 @@ def test_hybrid_sold_on_cardtrader_leaves_the_ebay_listing(client, admin_headers
     db_session.refresh(carta)
     assert art.status == ArticleStatus.SOLD and carta.status == "SOLD"
     assert canali_finti["ritirate_ebay"] == ["O334"]  # via da eBay la carta
+
+
+def _sparito(pid, **kw):
+    from utils import cardtrader_client as ct
+    raise ct.CardTraderError(f"CardTrader 404 su /products/{pid}", status=404)
+
+
+def test_product_gone_from_cardtrader_is_put_back(client, admin_headers, db_session, canali_finti, monkeypatch):
+    """Prodotto tolto a mano (o scaduto) su CardTrader: l'aggiornamento non
+    resta bloccato sul 404, la carta torna in vendita con un prodotto nuovo."""
+    from utils import card_listing as cl, cardtrader_client as ct
+    card, _ = _in_vendita_ovunque(client, admin_headers, db_session)
+    card.cardtrader_product_id, card.cardtrader_error = 475138708, "07/12 21:37 — CardTrader 404"
+    db_session.commit()
+    monkeypatch.setattr(ct, "update_product", _sparito)
+    monkeypatch.setattr(ct, "create_product", lambda **kw: {"resource": {"id": 999}})
+
+    assert cl.publish_cardtrader(db_session, card)["action"] == "recreated"
+    assert card.cardtrader_product_id == 999 and card.cardtrader_error is None
+
+
+def test_product_gone_because_sold_is_not_put_back(client, admin_headers, db_session, canali_finti, monkeypatch):
+    from utils import card_listing as cl, cardtrader_client as ct
+    card, _ = _in_vendita_ovunque(client, admin_headers, db_session)
+    canali_finti["ordini"] = [{"state": "paid", "order_items": [
+        {"id": 1, "product_id": card.cardtrader_product_id, "quantity": 1, "seller_price": {"cents": 500}}]}]
+    monkeypatch.setattr(ct, "update_product", _sparito)
+    create = []
+    monkeypatch.setattr(ct, "create_product", lambda **kw: create.append(kw))
+
+    with pytest.raises(ValueError, match="venduto su CardTrader"):
+        cl.publish_cardtrader(db_session, card)
+    assert not create
