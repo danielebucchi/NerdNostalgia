@@ -63,6 +63,18 @@ def _sales_job():
         db.close()
 
 
+def _andamento_job():
+    """Lunedi' mattina: riepilogo della settimana e consigli (email + ntfy)."""
+    from utils import andamento
+    db = SessionLocal()
+    try:
+        andamento.invia_settimanale(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Riepilogo settimanale fallito: %s", exc)
+    finally:
+        db.close()
+
+
 def _ebay_watch_job():
     """Inserzioni eBay chiuse o nascoste da eBay: email."""
     from utils import ebay_watch
@@ -321,6 +333,15 @@ def start_scheduler() -> None:
         _sales_job,
         CronTrigger(minute="*/15"),
         id="marketplace_sales_sync",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Lunedi' alle 8:30: come e' andata la settimana, e cosa fare.
+    _scheduler.add_job(
+        _andamento_job,
+        CronTrigger(day_of_week="mon", hour=8, minute=30),
+        id="weekly_andamento",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

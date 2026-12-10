@@ -20,7 +20,7 @@ def _avvia(monkeypatch, **env):
 def test_without_vinted_the_other_jobs_still_run(monkeypatch):
     jobs = _avvia(monkeypatch, DISABLE_VINTED_SYNC="1")
     assert jobs == {"daily_backup", "marketplace_sales_sync", "weekly_price_watch", "italian_names",
-                    "ebay_listings_watch", "weekly_newsletter",
+                    "ebay_listings_watch", "weekly_newsletter", "weekly_andamento",
                     "instagram_post_1230", "instagram_post_1830", "instagram_post_2100",
                     "instagram_stories", "instagram_stats", "instagram_report", "instagram_reel",
                     "instagram_token", "telegram_ripesca", "instagram_comments", "price_guide", "price_guide_match",

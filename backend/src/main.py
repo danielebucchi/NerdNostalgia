@@ -16,6 +16,7 @@ from utils.limiter import limiter
 from api.address import router as address_router
 from api.addresses import router as addresses_router
 from api.alerts import router as alerts_router
+from api.andamento import router as andamento_router
 from api.articles import router as articles_router
 from api.media import router as media_router
 from api.auth import router as auth_router
@@ -122,6 +123,7 @@ app.include_router(social_router)
 app.include_router(price_guide_router)
 app.include_router(privacy_router)
 app.include_router(media_router)
+app.include_router(andamento_router)
 
 
 # Static files (uploaded images)

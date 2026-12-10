@@ -9,6 +9,7 @@ import { useSettings } from "@/lib/settings-context";
 
 const ALL_NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: "📊", exact: true },
+  { href: "/admin/andamento", label: "Andamento", icon: "📈" },
   { href: "/admin/articles", label: "Articoli", icon: "🎮" },
   { href: "/admin/scanner-carte", label: "Scanner carte", icon: "🔍" },
   { href: "/admin/ordini", label: "Ordini", icon: "📥", requiresPayments: true },
