@@ -249,6 +249,9 @@ def _to_response(article: Article) -> ArticleResponse:
         vinted_url=article.vinted_url,
         vinted_synced_at=article.vinted_synced_at.isoformat() if article.vinted_synced_at else None,
         vinted_listed_at=article.vinted_listed_at.isoformat() if article.vinted_listed_at else None,
+        cardtrader_listed_at=article.cardtrader_listed_at.isoformat() if article.cardtrader_listed_at else None,
+        ebay_listed_at=article.ebay_listed_at.isoformat() if article.ebay_listed_at else None,
+        cardmarket_listed_at=article.cardmarket_listed_at.isoformat() if article.cardmarket_listed_at else None,
         vinted_price=article.vinted_price,
         ebay_status=article.ebay_status.value if article.ebay_status else "NOT_LISTED",
         ebay_url=article.ebay_url,
@@ -362,9 +365,10 @@ def list_articles(
     ),
     first_edition: Optional[bool] = Query(None, description="Solo le carte (non) prima edizione."),
     carta_luca: Optional[bool] = Query(None, description="Solo le carte (non) di Luca."),
-    vinted_da_giorni: Optional[int] = Query(None, ge=1, le=3650,
-                                            description="Solo gli articoli su Vinted con lo stesso annuncio "
-                                                        "da piu' di tanti giorni (da rinnovare)."),
+    fermo_su: Optional[Literal["vinted", "ebay", "cardtrader", "cardmarket"]] = Query(
+        None, description="Solo gli articoli in vendita su quel marketplace con lo stesso annuncio da piu' "
+                          "di `fermo_giorni` giorni (da rinnovare o ritoccare)."),
+    fermo_giorni: int = Query(30, ge=1, le=3650),
     reverse: Optional[bool] = Query(None, description="Solo le carte (non) reverse."),
     solo_carte: bool = Query(False, description="Solo le carte: categoria Carte (e sottocategorie) "
                                                 "o con l'espansione scritta."),
@@ -399,7 +403,8 @@ def list_articles(
         card_condition=card_condition,
         first_edition=first_edition,
         carta_luca=carta_luca,
-        vinted_da_giorni=vinted_da_giorni,
+        fermo_su=fermo_su,
+        fermo_giorni=fermo_giorni,
         reverse=reverse,
         solo_carte=solo_carte,
         da_sistemare=da_sistemare,

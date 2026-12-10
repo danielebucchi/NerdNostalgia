@@ -122,6 +122,10 @@ class PersonalCard(BaseModel):
     vendite_contate = Column(JSON)
     # Copia venduta (vendita_parziale): la carta da cui viene.
     copia_di = Column(Integer)
+    # Da quando e' su CardTrader / eBay con l'annuncio attuale (vedi
+    # articles.segna_messa_in_vendita, in fondo).
+    cardtrader_listed_at = Column(DateTime)
+    ebay_listed_at = Column(DateTime)
     # Articolo del sito (vetrina) con cui la carta e' in vendita anche li'.
     # Gli ordini passano dagli articoli: la carta ne ha uno solo, che si
     # ripubblica invece di duplicarlo.
@@ -133,3 +137,9 @@ class PersonalCard(BaseModel):
             f"<PersonalCard(id={self.id}, name='{self.name}', "
             f"status='{self.status}')>"
         )
+
+
+from .articles import segna_messa_in_vendita  # noqa: E402 — dopo la classe
+
+segna_messa_in_vendita(PersonalCard, "cardtrader_product_id", "cardtrader_listed_at")
+segna_messa_in_vendita(PersonalCard, "ebay_listing_id", "ebay_listed_at")

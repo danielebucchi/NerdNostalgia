@@ -72,6 +72,29 @@ ARTICLE_SORTS = {
     "title": (func.lower(Article.title),),
 }
 
+def _fermo_su(marketplace: str, giorni: int):
+    """In vendita su `marketplace` con lo stesso annuncio da piu' di `giorni`
+    giorni. CardTrader ed eBay: l'annuncio dell'articolo o, per le carte
+    della collezione, quello della carta collegata."""
+    from sqlalchemy import and_, exists, or_
+    from models.db import PersonalCard
+    limite = dt.now(datetime.UTC).replace(tzinfo=None) - timedelta(days=giorni)
+    if marketplace == "vinted":
+        return and_(Article.vinted_status == VintedStatus.LISTED, Article.vinted_listed_at <= limite)
+    if marketplace == "cardmarket":
+        return and_(Article.cardmarket_listed.is_(True), Article.cardmarket_listed_at <= limite)
+    if marketplace == "cardtrader":
+        sull_articolo = and_(Article.cardtrader_product_id.isnot(None), Article.cardtrader_listed_at <= limite)
+        carta = and_(PersonalCard.cardtrader_product_id.isnot(None), PersonalCard.cardtrader_listed_at <= limite)
+    elif marketplace == "ebay":
+        sull_articolo = and_(Article.ebay_listing_id.isnot(None), Article.ebay_listed_at <= limite)
+        carta = and_(PersonalCard.ebay_listing_id.isnot(None), PersonalCard.ebay_listed_at <= limite)
+    else:
+        raise ValueError(f"Marketplace sconosciuto: {marketplace}")
+    return or_(sull_articolo, exists().where(and_(PersonalCard.article_id == Article.id,
+                                                  PersonalCard.status != "SOLD", carta)))
+
+
 class ArticleHelper(BaseHelper):
 
     def __init__(self, db: Session = Depends(get_db)):
@@ -100,7 +123,8 @@ class ArticleHelper(BaseHelper):
         card_condition: Optional[str] = None,
         first_edition: Optional[bool] = None,
         carta_luca: Optional[bool] = None,
-        vinted_da_giorni: Optional[int] = None,
+        fermo_su: Optional[str] = None,
+        fermo_giorni: int = 30,
         reverse: Optional[bool] = None,
         solo_carte: bool = False,
         da_sistemare: bool = False,
@@ -141,12 +165,8 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.card_first_edition.is_(first_edition))
         if carta_luca is not None:
             query = query.filter(Article.carta_luca.is_(carta_luca))
-        if vinted_da_giorni is not None:
-            # Su Vinted da piu' di N giorni con lo stesso annuncio: da rinnovare.
-            limite = dt.now(datetime.UTC).replace(tzinfo=None) - timedelta(days=vinted_da_giorni)
-            query = query.filter(Article.vinted_status == VintedStatus.LISTED,
-                                 Article.vinted_listed_at.isnot(None),
-                                 Article.vinted_listed_at <= limite)
+        if fermo_su:
+            query = query.filter(_fermo_su(fermo_su, fermo_giorni))
         if reverse is not None:
             query = query.filter(Article.card_reverse.is_(reverse))
         if da_sistemare:

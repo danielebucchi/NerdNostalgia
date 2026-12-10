@@ -153,8 +153,12 @@ class Article(BaseModel):
     vinted_synced_at = Column(DateTime)
     vinted_price = Column(Numeric(10, 2))
     vinted_item_id = Column(BigInteger, unique=True)
-    # Da quando e' su Vinted con l'annuncio attuale (vedi _agganciato_a_vinted).
+    # Da quando e' in vendita su ogni marketplace con l'annuncio attuale
+    # (vedi _messo_in_vendita in fondo): per i filtri "da +30 gg su ...".
     vinted_listed_at = Column(DateTime)
+    cardtrader_listed_at = Column(DateTime)
+    ebay_listed_at = Column(DateTime)
+    cardmarket_listed_at = Column(DateTime)
 
     # eBay sync (manuale assistito)
     ebay_status = Column(
@@ -268,10 +272,23 @@ class Article(BaseModel):
             self.images.remove(image_url)
 
 
-@event.listens_for(Article.vinted_item_id, "set")
-def _agganciato_a_vinted(target: Article, value, oldvalue, _initiator) -> None:
-    """Agganciato a un annuncio Vinted (sync, carta riconosciuta, link
-    scritto nel pannello): da adesso e' su Vinted. Un annuncio rinnovato ha
-    un id nuovo e riparte da zero, come per Vinted che lo rimette in cima."""
-    if value is not None and value != oldvalue:
-        target.vinted_listed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+def _adesso() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def segna_messa_in_vendita(classe, campo: str, data: str) -> None:
+    """Quando `campo` riceve un annuncio nuovo (id diverso, o True per un
+    segno), `data` diventa adesso: da li' conta "da quanto e' in vendita".
+    Un annuncio rinnovato ha un id nuovo e riparte, come sul marketplace che
+    lo rimette in cima. Vale da qualunque parte arrivi (sync, pubblicazione
+    dal pannello, link scritto a mano)."""
+    @event.listens_for(getattr(classe, campo), "set")
+    def _messo_in_vendita(target, value, oldvalue, _initiator):
+        if value not in (None, False) and value != oldvalue:
+            setattr(target, data, _adesso())
+
+
+segna_messa_in_vendita(Article, "vinted_item_id", "vinted_listed_at")
+segna_messa_in_vendita(Article, "cardtrader_product_id", "cardtrader_listed_at")
+segna_messa_in_vendita(Article, "ebay_listing_id", "ebay_listed_at")
+segna_messa_in_vendita(Article, "cardmarket_listed", "cardmarket_listed_at")

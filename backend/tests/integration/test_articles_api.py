@@ -372,13 +372,15 @@ def test_articles_to_fix_and_counts_per_status(client, admin_headers, db_session
     assert client.get("/api/articles/status-counts").status_code == 401
 
 
-def test_filter_articles_on_vinted_for_more_than_30_days(client, db_session, admin_user):
-    """Il filtro "Su Vinted da +30 gg": conta dall'aggancio all'annuncio, e
-    un annuncio rinnovato (id nuovo) riparte da zero."""
+def test_filter_articles_listed_on_a_marketplace_for_more_than_30_days(client, db_session, admin_user):
+    """"Da +30 gg su ...": conta da quando l'annuncio e' stato messo, su
+    ogni marketplace; un annuncio rinnovato (id nuovo) riparte. Per le carte
+    della collezione CardTrader ed eBay stanno sulla carta."""
     from datetime import datetime, timedelta, timezone
-    from models.db import Article, ArticleCondition, ArticleStatus
+    from models.db import Article, ArticleCondition, ArticleStatus, PersonalCard
     from models.db.articles import VintedStatus
     adesso = datetime.now(timezone.utc).replace(tzinfo=None)
+    fa = adesso - timedelta(days=45)
 
     def art(titolo, **kw):
         a = Article(user_id=admin_user.id, title=titolo, price=5, condition=ArticleCondition.USED,
@@ -387,20 +389,35 @@ def test_filter_articles_on_vinted_for_more_than_30_days(client, db_session, adm
         db_session.commit()
         return a
 
-    vecchio = art("Vecchio", vinted_status=VintedStatus.LISTED, vinted_item_id=1)
-    nuovo = art("Nuovo", vinted_status=VintedStatus.LISTED, vinted_item_id=2)
-    art("Mai su Vinted")
-    assert nuovo.vinted_listed_at is not None and (adesso - nuovo.vinted_listed_at).total_seconds() < 60
-    vecchio.vinted_listed_at = adesso - timedelta(days=45)
+    v_vecchio = art("Vinted vecchio", vinted_status=VintedStatus.LISTED, vinted_item_id=1)
+    v_nuovo = art("Vinted nuovo", vinted_status=VintedStatus.LISTED, vinted_item_id=2)
+    e_vecchio = art("eBay vecchio", ebay_listing_id="111")
+    ct_vecchio = art("CardTrader vecchio", cardtrader_product_id=5)
+    cm_vecchio = art("Cardmarket vecchio", cardmarket_listed=True)
+    carta_art = art("Carta su CardTrader")
+    carta = PersonalCard(name="Pikachu", article_id=carta_art.id, cardtrader_product_id=77)
+    db_session.add(carta)
+    art("Mai in vendita fuori")
+    db_session.commit()
+    assert v_nuovo.vinted_listed_at is not None and (adesso - v_nuovo.vinted_listed_at).total_seconds() < 60
+    assert carta.cardtrader_listed_at is not None
+    for a, campo in ((v_vecchio, "vinted_listed_at"), (e_vecchio, "ebay_listed_at"),
+                     (ct_vecchio, "cardtrader_listed_at"), (cm_vecchio, "cardmarket_listed_at")):
+        setattr(a, campo, fa)
+    carta.cardtrader_listed_at = fa
     db_session.commit()
 
-    def titoli():
-        r = client.get("/api/articles/?limit=100&vinted_da_giorni=30")
-        assert r.status_code == 200
+    def titoli(su):
+        r = client.get(f"/api/articles/?limit=100&fermo_su={su}")
+        assert r.status_code == 200, r.text
         return {a["title"] for a in r.json()["items"]}
 
-    assert titoli() == {"Vecchio"}
+    assert titoli("vinted") == {"Vinted vecchio"}
+    assert titoli("ebay") == {"eBay vecchio"}
+    assert titoli("cardtrader") == {"CardTrader vecchio", "Carta su CardTrader"}
+    assert titoli("cardmarket") == {"Cardmarket vecchio"}
     # Tolto e ricaricato su Vinted: annuncio nuovo, riparte da zero
-    vecchio.vinted_item_id = 3
+    v_vecchio.vinted_item_id = 3
     db_session.commit()
-    assert titoli() == set()
+    assert titoli("vinted") == set()
+    assert client.get("/api/articles/?fermo_su=boh").status_code == 422
