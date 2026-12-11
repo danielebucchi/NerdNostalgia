@@ -15,6 +15,8 @@ export interface Candidato {
   expansion_id: number;
   expansion_code?: string | null;
   expansion_name?: string | null;
+  /** Nome italiano del set (Pokémon), se diverso da quello di CardTrader */
+  expansion_name_it?: string | null;
   image_url?: string | null;
   score?: number;
   number_match?: boolean;
@@ -177,6 +179,14 @@ export async function caricaRetro(scanId: number, file: File): Promise<Scan> {
   const fd = new FormData();
   fd.append("file", new File([await riduci(file)], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }));
   return adminApi.postForm<Scan>(`${B}/scans/${scanId}/back`, fd);
+}
+
+/** "Scintille Folgoranti (Surging Sparks)": l'italiano stampato sulla
+ * carta, con il nome di CardTrader fra parentesi; solo l'inglese se
+ * l'italiano non c'e'. */
+export function nomeEspansione(c: { expansion_name?: string | null; expansion_name_it?: string | null }): string {
+  if (!c.expansion_name_it) return c.expansion_name ?? "";
+  return c.expansion_name ? `${c.expansion_name_it} (${c.expansion_name})` : c.expansion_name_it;
 }
 
 /** Gira di 90° in senso orario il fronte o il retro dello scan. */

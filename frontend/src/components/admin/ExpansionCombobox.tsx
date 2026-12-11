@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 
-export interface Expansion { id: number; game_id: number; code: string; name: string }
+export interface Expansion { id: number; game_id: number; code: string; name: string; name_it?: string | null }
 
 interface Props {
   value: string;
@@ -78,7 +78,8 @@ export function ExpansionCombobox({
     if (q && all.some((e) => e.name.toLowerCase() === q)) return [];
     if (!q) return all.slice(0, 50);
     return all
-      .filter((e) => e.name.toLowerCase().includes(q) || (e.code ?? "").toLowerCase().includes(q))
+      .filter((e) => e.name.toLowerCase().includes(q) || (e.code ?? "").toLowerCase().includes(q)
+        || (e.name_it ?? "").toLowerCase().includes(q))
       .slice(0, 50);
   }, [value, all]);
 
@@ -111,7 +112,8 @@ export function ExpansionCombobox({
               }}
               className="w-full text-left px-3 py-2 hover:bg-pink-soft/40 text-sm"
             >
-              <span className="text-ink font-semibold">{e.name}</span>
+              <span className="text-ink font-semibold">{e.name_it ?? e.name}</span>
+              {e.name_it && <span className="text-ink-soft text-xs"> · {e.name}</span>}
               {e.code && <span className="text-ink-soft text-[10px]"> ({e.code})</span>}
             </button>
           ))}

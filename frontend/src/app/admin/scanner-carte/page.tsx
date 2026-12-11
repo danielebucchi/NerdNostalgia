@@ -21,6 +21,7 @@ import {
   analizza,
   caricaRetro,
   ruotaScan,
+  nomeEspansione,
   caricaScan,
   riprendiScan,
   cercaNellIndice,
@@ -744,6 +745,24 @@ function CodaConferma({
     setBusy(false);
   }
 
+  async function scartaTutte() {
+    const via = [...coda];
+    if (!window.confirm(
+      `Sei sicuro di scartare tutto? Scarto ${via.length} scan in coda: nessuno entra in collezione. Procedo?`,
+    )) return;
+    setBusy(true);
+    const { errori } = await inFila(
+      via,
+      async (s) => {
+        await scarta(s.id);
+        onScartata(s.id);
+      },
+      (n) => setAvanzamento(`Scarto ${n}/${via.length}…`),
+    );
+    setAvanzamento(errori.length ? `${errori.length} non scartati: ${errori[0].error}` : null);
+    setBusy(false);
+  }
+
   async function confermaSicure() {
     setBusy(true);
     const { errori } = await inFila(
@@ -758,42 +777,59 @@ function CodaConferma({
     setBusy(false);
   }
 
+  // In cima e in fondo all'elenco: con tante carte non si risale.
+  const pulsanti = (
+    <>
+      {sicure.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-primary text-sm disabled:opacity-50"
+          disabled={busy}
+          onClick={confermaSicure}
+        >
+          Conferma le {sicure.length} sicure
+        </button>
+      )}
+      {coda.length > 1 && (
+        <button
+          type="button"
+          className="btn btn-ghost text-sm text-pink-ink disabled:opacity-50"
+          disabled={busy}
+          onClick={eliminaDoppioni}
+        >
+          🗑 Elimina doppioni
+        </button>
+      )}
+      {coda.some((s) => s.candidates.length) && (
+        <button
+          type="button"
+          className="btn btn-ghost text-sm disabled:opacity-50"
+          disabled={busy}
+          onClick={confermaTutte}
+        >
+          ✓ Conferma tutte
+        </button>
+      )}
+      {coda.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-ghost text-sm text-pink-ink disabled:opacity-50"
+          disabled={busy}
+          onClick={scartaTutte}
+        >
+          ✕ Scarta tutte
+        </button>
+      )}
+    </>
+  );
+
   return (
     <section className="card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <h2 className="display text-lg text-ink">
           Da confermare{coda.length > 0 && ` (${coda.length})`}
         </h2>
-        {sicure.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-primary text-sm disabled:opacity-50"
-            disabled={busy}
-            onClick={confermaSicure}
-          >
-            Conferma le {sicure.length} sicure
-          </button>
-        )}
-        {coda.length > 1 && (
-          <button
-            type="button"
-            className="btn btn-ghost text-sm text-pink-ink disabled:opacity-50"
-            disabled={busy}
-            onClick={eliminaDoppioni}
-          >
-            🗑 Elimina doppioni
-          </button>
-        )}
-        {coda.some((s) => s.candidates.length) && (
-          <button
-            type="button"
-            className="btn btn-ghost text-sm disabled:opacity-50"
-            disabled={busy}
-            onClick={confermaTutte}
-          >
-            ✓ Conferma tutte
-          </button>
-        )}
+        {pulsanti}
       </div>
       {avanzamento && <p className="text-sm text-ink-soft mb-2">{avanzamento}</p>}
       {scartate.length > 0 && (
@@ -820,6 +856,12 @@ function CodaConferma({
           ))}
         </ul>
       )}
+      {coda.length > 1 && (
+        <div className="flex flex-wrap items-center justify-end gap-3 mt-4 pt-3 border-t border-ink/10">
+          {pulsanti}
+        </div>
+      )}
+      {coda.length > 1 && avanzamento && <p className="text-sm text-ink-soft mt-2 text-right">{avanzamento}</p>}
     </section>
   );
 }
@@ -1109,7 +1151,7 @@ function RigaScan({
         {scelto?.image_url && (
           <figure className="md:hidden w-28 shrink-0">
             <img src={scelto.image_url} alt="" className="w-full rounded shadow" />
-            <figcaption className="text-[10px] text-ink-soft mt-0.5 leading-tight">scelta: {scelto.expansion_name}</figcaption>
+            <figcaption className="text-[10px] text-ink-soft mt-0.5 leading-tight">scelta: {nomeEspansione(scelto)}</figcaption>
           </figure>
         )}
         <div className="min-w-0 md:contents">
@@ -1189,7 +1231,7 @@ function RigaScan({
                 {c.image_url && <img src={c.image_url} alt="" className="w-full rounded" loading="lazy" />}
                 <span className="block text-xs font-bold text-ink leading-tight mt-1">{c.name}</span>
                 <span className="block text-[11px] text-ink-soft leading-tight">
-                  {c.expansion_name} · {c.number}
+                  {nomeEspansione(c)} · {c.number}
                   {c.version ? ` · ${c.version}` : ""}
                 </span>
                 {c.variant_of_top && <span className="block text-[10px] font-bold text-pink-ink">altra versione</span>}
@@ -2037,7 +2079,7 @@ function CorreggiCarta({
         <span className="text-xs text-ink-soft">Carta: </span>
         <strong className="text-ink">{nuova ? nuova.name : c.name}</strong>{" "}
         <span className="text-xs text-ink-soft">
-          {nuova ? `${nuova.expansion_name ?? ""} ${nuova.number ?? ""}${nuova.version ? ` · ${nuova.version}` : ""}`
+          {nuova ? `${nomeEspansione(nuova)} ${nuova.number ?? ""}${nuova.version ? ` · ${nuova.version}` : ""}`
             : `${c.collection ?? ""} ${c.printed_code || c.card_number || ""}`}
         </span>
       </div>
@@ -2060,7 +2102,7 @@ function CorreggiCarta({
               <button type="button"
                 className={"w-full text-left px-2 py-1 rounded " + (nuova?.blueprint_id === t.blueprint_id ? "bg-lilac/30" : "hover:bg-ink/5")}
                 onClick={() => setNuova(t)}>
-                {t.name} <span className="text-xs text-ink-soft">{t.expansion_name} {t.number}{t.version ? ` · ${t.version}` : ""}</span>
+                {t.name} <span className="text-xs text-ink-soft">{nomeEspansione(t)} {t.number}{t.version ? ` · ${t.version}` : ""}</span>
               </button>
             </li>
           ))}

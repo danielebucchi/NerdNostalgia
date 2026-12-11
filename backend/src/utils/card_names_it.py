@@ -86,6 +86,45 @@ def _set_pokemon(nome_inglese: str) -> Optional[str]:
     return None
 
 
+_set_italiani_fallito = 0.0
+
+
+def set_italiani() -> Dict[str, str]:
+    """Nome inglese normalizzato -> nome italiano, per tutti i set Pokemon
+    che TCGdex ha in italiano. Due chiamate al giorno; se TCGdex non
+    risponde, {} e si riprova fra dieci minuti (non a ogni pagina)."""
+    global _set_italiani_fallito
+
+    def carica():
+        en = _in_cache("tcgdex:en", lambda: _get("https://api.tcgdex.net/v2/en/sets"))
+        it = _get("https://api.tcgdex.net/v2/it/sets")
+        if not isinstance(en, list) or not isinstance(it, list):
+            return None
+        per_id = {s.get("id"): (s.get("name") or "").strip() for s in it if s.get("name")}
+        return {_norm(s.get("name")): per_id[s.get("id")]
+                for s in en if s.get("name") and per_id.get(s.get("id"))}
+
+    if time.time() - _set_italiani_fallito < 600 and "tcgdex:set_italiani" not in _cache_set:
+        return {}
+    mappa = _in_cache("tcgdex:set_italiani", carica)
+    if mappa is None:
+        _set_italiani_fallito = time.time()
+        return {}
+    return mappa
+
+
+def nome_set_it(nome_inglese: Optional[str], mappa: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """Il nome italiano del set Pokemon ("Surging Sparks" -> "Scintille
+    Folgoranti"); None se non c'e' o e' uguale all'inglese."""
+    if not nome_inglese:
+        return None
+    mappa = set_italiani() if mappa is None else mappa
+    n = _norm(nome_inglese)
+    # CardTrader "EX Crystal Guardians", TCGdex "Crystal Guardians"
+    it = mappa.get(n) or (mappa.get(n[2:]) if n.startswith("ex") else None)
+    return it if it and _norm(it) != n else None
+
+
 def _pokemon(nome_set: Optional[str], codice: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     set_id = _set_pokemon(nome_set or "")
     if not set_id:

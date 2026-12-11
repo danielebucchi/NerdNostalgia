@@ -36,6 +36,7 @@ from utils import card_features as cf
 from utils import card_index as ci
 from utils import card_learning as learn
 from utils import card_listing as cl
+from utils import card_names_it as cn
 from utils import card_ocr
 from utils import card_pricing as cp
 from utils import card_righe
@@ -214,12 +215,21 @@ def _gia_in_collezione(scan: CardScan) -> Dict[str, List[dict]]:
     return out
 
 
+def _con_nomi_it(game_id: Optional[int], candidati: List[dict]) -> List[dict]:
+    """Le espansioni Pokemon col nome italiano accanto a quello di CardTrader."""
+    if game_id != cn.POKEMON or not candidati:
+        return candidati
+    mappa = cn.set_italiani()
+    return [{**c, "expansion_name_it": cn.nome_set_it(c.get("expansion_name"), mappa)} for c in candidati]
+
+
 def _scan_response(scan: CardScan) -> ScanResponse:
     return ScanResponse(
         in_collezione=_gia_in_collezione(scan),
         id=scan.id, image_url=scan.image_url, original_filename=scan.original_filename,
         game_id=scan.game_id, expansion_id=scan.expansion_id, status=scan.status,
-        ocr=scan.ocr or {}, candidates=scan.candidates or [], confidence=scan.confidence,
+        ocr=scan.ocr or {}, candidates=_con_nomi_it(scan.game_id, scan.candidates or []),
+        confidence=scan.confidence,
         note=(scan.ocr or {}).get("variant_note"), back_image_url=scan.back_image_url,
         features=scan.features or {}, error=scan.error, personal_card_id=scan.personal_card_id,
     )
@@ -765,12 +775,12 @@ def search_blueprints(
         CardBlueprint.name.ilike(f"%{q.strip()}%"),
         CardBlueprint.number_norm == _norm_number(q),
     ))
-    return [
+    return _con_nomi_it(game_id, [
         {"blueprint_id": b.id, "name": b.name, "version": b.version, "number": b.collector_number,
          "expansion_id": b.expansion_id, "expansion_name": b.expansion_name,
          "expansion_code": b.expansion_code, "image_url": b.image_url}
         for b in query.order_by(CardBlueprint.name).limit(40)
-    ]
+    ])
 
 
 # ── Collezione ────────────────────────────────────────────────────

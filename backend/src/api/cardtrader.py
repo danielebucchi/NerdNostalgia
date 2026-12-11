@@ -102,11 +102,17 @@ def list_expansions(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     if game_id is not None:
         exps = [e for e in exps if e.get("game_id") == game_id]
+    # I set Pokemon anche col nome italiano: e' quello stampato sulle carte.
+    from utils import card_names_it as cn
+    mappa = cn.set_italiani() if any(e.get("game_id") == cn.POKEMON for e in exps) else {}
+    exps = [{**e, "name_it": cn.nome_set_it(e.get("name"), mappa) if e.get("game_id") == cn.POKEMON else None}
+            for e in exps]
     if search:
         q = search.lower()
         exps = [
             e for e in exps
             if q in str(e.get("name", "")).lower() or q in str(e.get("code", "")).lower()
+            or q in str(e.get("name_it") or "").lower()
         ]
     exps = sorted(exps, key=lambda e: str(e.get("name", "")))[:limit]
     return [

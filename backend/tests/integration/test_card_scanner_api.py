@@ -48,6 +48,7 @@ def mondo_finto(monkeypatch, tmp_path, db_session):
     # Nomi italiani: niente rete nei test
     from utils import card_names_it as cn
     monkeypatch.setattr(cn, "cerca", lambda *a, **kw: (None, None))
+    monkeypatch.setattr(cn, "set_italiani", lambda: {"surgingsparks": "Scintille Folgoranti"})
     monkeypatch.setattr(eb, "sold_items_search", lambda q, **kw: [
         {"title": f"Durant ex 004/191 #{i}", "lastSoldPrice": {"value": "6.00", "currency": "EUR"},
          "lastSoldDate": f"2026-11-{i + 1:02d}T10:00:00Z"} for i in range(12)
@@ -137,6 +138,7 @@ def test_scan_proposes_the_card(client, admin_headers):
     scan = r.json()
     assert scan["status"] == "PENDING"
     assert scan["candidates"][0]["blueprint_id"] == 10
+    assert scan["candidates"][0]["expansion_name_it"] == "Scintille Folgoranti"
     assert scan["ocr"]["printed_code"] == "004/191"
     assert "/static/scans/" in scan["image_url"]
 

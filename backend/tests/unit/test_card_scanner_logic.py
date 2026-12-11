@@ -422,3 +422,14 @@ def test_parallel_ocr_puts_each_reading_in_its_place(monkeypatch):
         finto(fascia.resize((fascia.width * 2, fascia.height * 2)), 6)])
     assert testi["full"] == finto(g, 11)
     assert testi["bottom"].endswith("/psm11") and testi["bottom"] != testi["full"]
+
+
+def test_italian_set_name_only_when_it_differs():
+    from utils import card_names_it as cn
+    mappa = {"surgingsparks": "Scintille Folgoranti", "crystalguardians": "Guardiani dei Cristalli",
+             "paldeanwonders": "Paldean Wonders"}
+    assert cn.nome_set_it("Surging Sparks", mappa) == "Scintille Folgoranti"
+    assert cn.nome_set_it("EX Crystal Guardians", mappa) == "Guardiani dei Cristalli"
+    assert cn.nome_set_it("Paldean Wonders", mappa) is None  # non tradotto
+    assert cn.nome_set_it("Bloomburrow", mappa) is None
+    assert cn.nome_set_it(None, mappa) is None
