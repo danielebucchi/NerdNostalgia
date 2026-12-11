@@ -79,6 +79,8 @@ const LINGUE = [
   { code: "it", label: "Italiano" },
   { code: "en", label: "Inglese" },
   { code: "jp", label: "Giapponese" },
+  { code: "kr", label: "Coreano" },
+  { code: "zh", label: "Cinese" },
   { code: "fr", label: "Francese" },
   { code: "de", label: "Tedesco" },
   { code: "es", label: "Spagnolo" },

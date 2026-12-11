@@ -168,7 +168,13 @@ def build_product_properties(
         props["condition"] = condition
     lang_name = next((n for n in names if isinstance(n, str) and n.endswith("_language")), None)
     if lang_name and language:
-        props[lang_name] = language
+        # Il valore come lo scrive CardTrader ("zh-TW", non "zh-tw");
+        # il cinese ("zh") e' il tradizionale, l'unico sui set giapponesi.
+        possibili = next((e.get("possible_values") or [] for e in editable if e.get("name") == lang_name), [])
+        props[lang_name] = next(
+            (v for v in possibili if isinstance(v, str)
+             and (v.lower() == language.lower() or (language.lower() == "zh" and v.lower().startswith("zh")))),
+            language)
     rev_name = next((n for n in names if is_foil_property(n)), None)
     if rev_name and reverse:
         props[rev_name] = True
@@ -194,7 +200,9 @@ def _match_filters(
         return False
     if language:
         lang_key = next((k for k in props if isinstance(k, str) and k.endswith("_language")), None)
-        if not lang_key or str(props.get(lang_key, "")).lower() != language.lower():
+        letta = str(props.get(lang_key, "")).lower() if lang_key else ""
+        cercata = language.lower()
+        if not lang_key or not (letta == cercata or (cercata == "zh" and letta.startswith("zh"))):
             return False
     if reverse is not None:
         rev_key = next((k for k in props if is_foil_property(k)), None)

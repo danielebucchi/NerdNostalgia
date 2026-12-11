@@ -352,9 +352,15 @@ def upload_scan(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, f"Immagine non leggibile: {exc}") from exc
 
-    if language and language.strip() and language.strip().lower() != lettura.language:
+    scelta = (language or "").strip().lower()
+    # La lingua della pagina vale per la sessione; una carta giapponese,
+    # coreana o cinese finita in mezzo la si riconosce dai caratteri, e
+    # quello vince (un'italiana non ha kana ne' hangul).
+    asiatica_letta = (lettura.language in card_ocr.LINGUE_ASIATICHE
+                      and scelta not in card_ocr.LINGUE_ASIATICHE)
+    if scelta and scelta != lettura.language and not asiatica_letta:
         lettura.language_read = lettura.language
-        lettura.language = language.strip().lower()
+        lettura.language = scelta
     # Il nome del file ("93_PL_002.jpg") lo scrive chi ha la carta in mano:
     # la sua condizione vale come quella scelta nella pagina, e il numero
     # aiuta quando l'OCR non lo legge.

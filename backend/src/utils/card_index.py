@@ -188,6 +188,22 @@ def lingue(editable: Optional[str]) -> Optional[set]:
     return set()
 
 
+ASIATICHE = {"jp", "kr", "zh"}
+
+
+def lingua_compatibile(lingua: str, disponibili: set) -> bool:
+    """La carta in `lingua` puo' essere di un set con queste lingue?
+    CardTrader chiama il cinese "zh-TW" (tradizionale, sui set giapponesi);
+    i set in cinese semplificato e quelli solo giapponesi non hanno scelta
+    di lingua (insieme vuoto): per una carta asiatica vanno bene."""
+    disponibili = {d.lower() for d in disponibili}
+    if lingua == "zh" and any(d.startswith("zh") for d in disponibili):
+        return True
+    if lingua in ASIATICHE and not disponibili:
+        return True
+    return lingua in disponibili
+
+
 def editable_for(db: Session, bp: CardBlueprint) -> str:
     """Attributi CardTrader della carta. Le righe indicizzate prima che
     l'indice li ricordasse li recuperano qui, una volta sola."""
@@ -617,7 +633,7 @@ def _penalita_edizione(db: Session, punteggi: list, lingua: Optional[str]) -> No
                 db.rollback()
                 LOGGER.info("Lingue del blueprint %s non disponibili: %s", bp.id, exc)
                 disponibili = None
-            if disponibili is not None and lingua not in disponibili:
+            if disponibili is not None and not lingua_compatibile(lingua, disponibili):
                 # Set senza scelta di lingua: di solito asiatico, ma non e'
                 # detto → penalita' piu' leggera.
                 riga[0] -= 8 if disponibili else 5

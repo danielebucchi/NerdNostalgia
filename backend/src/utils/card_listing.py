@@ -51,6 +51,7 @@ EBAY_CONDIZIONE_CARTA = {
 LINGUE_EBAY = {
     "it": "Italiano", "en": "Inglese", "fr": "Francese", "de": "Tedesco",
     "es": "Spagnolo", "pt": "Portoghese", "jp": "Giapponese",
+    "kr": "Coreano", "zh": "Cinese",
 }
 
 

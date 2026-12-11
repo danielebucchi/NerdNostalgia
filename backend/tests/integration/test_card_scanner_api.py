@@ -107,6 +107,23 @@ def test_language_chosen_at_upload_wins_over_ocr_and_reaches_the_card(client, ad
     assert carta["language"] == "en"
 
 
+def test_asian_card_read_from_its_characters_wins_over_the_page_language(client, admin_headers, monkeypatch):
+    """Sessione di carte italiane con una giapponese in mezzo: i kana sulla
+    carta dicono giapponese, e vale piu' della lingua scelta nella pagina."""
+    from utils import card_ocr
+    monkeypatch.setattr(card_ocr, "read_card", lambda raw, hint=None, appreso=None: (
+        Image.new("RGB", (63, 88), "white"),
+        LetturaCarta(number="004", total="191", language="jp", printed_code="004/191"),
+    ))
+    buf = io.BytesIO()
+    Image.new("RGB", (630, 880), "white").save(buf, format="PNG")
+    r = client.post("/api/card-scanner/scans",
+                    files={"file": ("scan_jp.png", buf.getvalue(), "image/png")},
+                    data={"game_id": "5", "language": "it"}, headers=admin_headers)
+    assert r.status_code == 201, r.text
+    assert r.json()["ocr"]["language"] == "jp"
+
+
 def test_condition_chosen_at_upload_wins_over_the_estimate(client, admin_headers):
     """"Conferma le sicure" dopo un ricaricamento non manda la condizione:
     vale quella forzata al caricamento, non la stima dello scan."""

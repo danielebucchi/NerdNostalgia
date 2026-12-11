@@ -433,3 +433,33 @@ def test_italian_set_name_only_when_it_differs():
     assert cn.nome_set_it("Paldean Wonders", mappa) is None  # non tradotto
     assert cn.nome_set_it("Bloomburrow", mappa) is None
     assert cn.nome_set_it(None, mappa) is None
+
+
+@pytest.mark.parametrize("testo, lingua", [
+    ("このカードは、自分の番に1回使える。相手のバトルポケモン", "jp"),
+    ("이 카드는 자신의 차례에 1번 사용할 수 있다 상대의 배틀", "kr"),
+    ("这张卡在自己的回合中可以使用次给对手的战斗宝可梦造成伤害", "zh"),
+    ("Once during your turn 30 damage", None),
+    ("ポケ 一", None),  # due caratteri letti sull'illustrazione: rumore
+])
+def test_asian_language_from_the_characters(testo, lingua):
+    from utils import card_ocr
+    assert card_ocr.lingua_dai_caratteri(testo) == lingua
+
+
+def test_asian_card_is_not_pushed_away_from_asian_sets():
+    assert ci.lingua_compatibile("jp", {"jp", "kr", "zh-TW", "th"})
+    assert ci.lingua_compatibile("zh", {"jp", "kr", "zh-TW", "th"})
+    assert ci.lingua_compatibile("zh", set())       # set in cinese semplificato
+    assert ci.lingua_compatibile("jp", set())       # set solo giapponese
+    assert not ci.lingua_compatibile("jp", {"en", "it", "fr"})
+    assert not ci.lingua_compatibile("it", set())
+    assert ci.lingua_compatibile("it", {"en", "it"})
+
+
+def test_chinese_goes_to_cardtrader_as_written_there(monkeypatch):
+    from utils import cardtrader_client as ct
+    monkeypatch.setattr(ct, "blueprint_editable_properties", lambda bp: [
+        {"name": "condition"}, {"name": "pokemon_language", "possible_values": ["jp", "kr", "zh-TW", "th"]}])
+    assert ct.build_product_properties(1, language="zh")["pokemon_language"] == "zh-TW"
+    assert ct.build_product_properties(1, language="kr")["pokemon_language"] == "kr"

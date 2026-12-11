@@ -6,6 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     # OCR dello scanner carte (numero e sigla stampati sulla carta)
     tesseract-ocr \
+    # Carte giapponesi, coreane e cinesi: si riconoscono dai caratteri
+    tesseract-ocr-jpn tesseract-ocr-kor tesseract-ocr-chi-sim \
     # Chromium runtime deps (minimal set)
     libnss3 libnspr4 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 \
     libcups2 libdrm2 libxkbcommon0 libatspi2.0-0 \

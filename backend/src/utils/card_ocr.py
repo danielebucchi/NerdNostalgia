@@ -99,6 +99,71 @@ def is_available() -> bool:
     return shutil.which("tesseract") is not None
 
 
+# Carte giapponesi, coreane e cinesi: il testo non e' in caratteri latini e
+# il modello "eng" non lo legge. Con i modelli asiatici (pacchetti
+# tesseract-ocr-jpn/kor/chi-sim) si guarda che caratteri escono.
+MODELLI_ASIATICI = ("jpn", "kor", "chi_sim")
+LINGUE_ASIATICHE = {"jp", "kr", "zh"}
+RE_KANA = re.compile(r"[\u3040-\u30ff]")
+RE_HANGUL = re.compile(r"[\uac00-\ud7af]")
+RE_HAN = re.compile(r"[\u4e00-\u9fff]")
+MINIMO_ASIATICI = 8
+_modelli: Optional[bool] = None
+
+
+def asiatiche_disponibili() -> bool:
+    """Ci sono i modelli asiatici di Tesseract? (Si chiede una volta.)"""
+    global _modelli
+    if _modelli is None:
+        try:
+            res = subprocess.run(["tesseract", "--list-langs"], capture_output=True, timeout=OCR_TIMEOUT)
+            presenti = set(res.stdout.decode("utf-8", errors="ignore").split())
+            _modelli = all(m in presenti for m in MODELLI_ASIATICI)
+        except (subprocess.TimeoutExpired, OSError):
+            _modelli = False
+    return _modelli
+
+
+def lingua_dai_caratteri(testo: str) -> Optional[str]:
+    """"jp" se ci sono kana (il giapponese li ha sempre, il cinese mai),
+    "kr" se c'e' l'hangul, "zh" se solo ideogrammi; None se i caratteri
+    asiatici sono troppo pochi (rumore letto sull'illustrazione)."""
+    kana, hangul, han = (len(r.findall(testo or "")) for r in (RE_KANA, RE_HANGUL, RE_HAN))
+    if hangul >= MINIMO_ASIATICI and hangul >= 2 * kana:
+        return "kr"
+    if kana >= MINIMO_ASIATICI:
+        return "jp"
+    if han >= 2 * MINIMO_ASIATICI and kana + hangul <= 2:
+        return "zh"
+    return None
+
+
+def lingua_asiatica(card: Image.Image) -> Optional[str]:
+    """La lingua asiatica della carta, se lo e' ("jp", "kr", "zh")."""
+    if not asiatiche_disponibili():
+        return None
+    g = _grigio(card, 1200 / card.height)
+    buf = io.BytesIO()
+    g.save(buf, format="PNG")
+    try:
+        res = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "11", "-l", "+".join(MODELLI_ASIATICI), "tsv"],
+            input=buf.getvalue(), capture_output=True, timeout=OCR_TIMEOUT * 2, env=_ENV_TESSERACT,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    parole = []
+    for riga in res.stdout.decode("utf-8", errors="ignore").splitlines()[1:]:
+        c = riga.split("\t")
+        if len(c) == 12 and c[11].strip():
+            try:
+                if float(c[10]) >= 60:
+                    parole.append(c[11])
+            except ValueError:
+                continue
+    return lingua_dai_caratteri("".join(parole))
+
+
 # ── Immagine ──────────────────────────────────────────────────────
 
 def load_image(raw: bytes) -> Image.Image:
@@ -476,5 +541,11 @@ def read_card(raw: bytes, game_hint: Optional[str] = None, appreso: Optional[dic
         seconda = parse_codes(ocr_card(girata), game_hint, appreso)
         if seconda.number and _parole_vere(seconda.full_text) > _parole_vere(lettura.full_text):
             seconda.rotated = 180
-            return girata, seconda
+            card, lettura = girata, seconda
+    # Nessuna lingua latina dalle parole: forse e' asiatica. Solo allora,
+    # perche' e' una lettura in piu' (e lenta: tre modelli insieme).
+    if lettura.language in (None, "jp"):
+        asiatica = lingua_asiatica(card)
+        if asiatica:
+            lettura.language = asiatica
     return card, lettura
