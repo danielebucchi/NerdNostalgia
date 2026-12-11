@@ -179,6 +179,11 @@ export async function caricaRetro(scanId: number, file: File): Promise<Scan> {
   return adminApi.postForm<Scan>(`${B}/scans/${scanId}/back`, fd);
 }
 
+/** Gira di 90° in senso orario il fronte o il retro dello scan. */
+export function ruotaScan(scanId: number, lato: "fronte" | "retro"): Promise<Scan> {
+  return adminApi.post<Scan>(`${B}/scans/${scanId}/ruota?lato=${lato}`, {});
+}
+
 /** "carta12_retro.jpg" → "carta12": il retro va con il fronte di nome
  * uguale. null se il file non e' un retro. */
 export function nomeDelFronte(nome: string): string | null {

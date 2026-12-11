@@ -20,6 +20,7 @@ import {
   aggiornaCarta,
   analizza,
   caricaRetro,
+  ruotaScan,
   caricaScan,
   riprendiScan,
   cercaNellIndice,
@@ -1007,6 +1008,18 @@ function RigaScan({
     }
   }
 
+  async function ruota(lato: "fronte" | "retro") {
+    setBusy(true);
+    setErrore(null);
+    try {
+      onAggiornata(await ruotaScan(scan.id, lato));
+    } catch (e) {
+      setErrore(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /* Ricerca a mano con i dati che si vedono sulla carta: collezione,
    * numero, nome — anche solo uno. Si rifà il riconoscimento con questi
    * (il confronto d'immagine ordina i risultati) e, se c'è un nome, si
@@ -1100,12 +1113,22 @@ function RigaScan({
           </figure>
         )}
         <div className="min-w-0 md:contents">
+        <button type="button" className="block text-[11px] underline text-lilac-ink mt-1" disabled={busy}
+          title="Gira il fronte di 90° (due volte se è capovolto)" onClick={() => ruota("fronte")}>
+          ↻ ruota fronte
+        </button>
         <p className="text-[11px] text-ink-soft mt-1 break-all">{scan.original_filename}</p>
         {nomeFile && <p className="text-[11px] text-ink mt-0.5">{nomeFile}</p>}
         {scan.back_image_url ? (
+          <>
           <a href={scan.back_image_url} target="_blank" rel="noreferrer" className="block mt-2">
             <img src={thumbUrlFor(scan.back_image_url)} alt="retro" className="w-16 rounded shadow" />
           </a>
+          <button type="button" className="block text-[11px] underline text-lilac-ink mt-1" disabled={busy}
+            title="Gira il retro di 90° (due volte se è capovolto)" onClick={() => ruota("retro")}>
+            ↻ ruota retro
+          </button>
+          </>
         ) : (
           <button type="button" className="text-[11px] underline text-lilac-ink mt-1" disabled={busy}
             onClick={() => retro.current?.click()}>

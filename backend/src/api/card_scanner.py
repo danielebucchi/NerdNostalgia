@@ -22,6 +22,7 @@ from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
+from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -503,6 +504,50 @@ def upload_back(
         scan.candidates[0]["blueprint_id"] if scan.candidates else None)
     if bp_id:
         _analizza(db, scan, bp_id)
+    return _scan_response(scan)
+
+
+@router.post("/scans/{scan_id}/ruota", response_model=ScanResponse)
+def ruota_scan(
+    scan_id: int,
+    lato: str = Query("fronte", pattern="^(fronte|retro)$"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    """Gira di 90 gradi in senso orario il fronte o il retro (due volte:
+    carta capovolta). La foto ruotata e' un file nuovo, cosi' il browser non
+    mostra quella vecchia dalla cache; se lo scan e' gia' confermato si
+    aggiorna anche fra le foto della carta (e la copertina, per il fronte)."""
+    scan = _scan_or_404(db, scan_id)
+    vecchio = scan.image_url if lato == "fronte" else scan.back_image_url
+    path = storage.path_from_internal_url(vecchio) if vecchio else None
+    if path is None or not path.exists():
+        raise HTTPException(404, "Foto non trovata")
+    carta = card_sfondo.leggi_carta(path).transpose(Image.Transpose.ROTATE_270)
+    nuovo = card_sfondo.salva("scans", scan.id, carta)
+    if lato == "fronte":
+        scan.image_url = nuovo
+    else:
+        scan.back_image_url = nuovo
+    da_cancellare = [vecchio]
+    card = (db.query(PersonalCard).filter(PersonalCard.id == scan.personal_card_id).first()
+            if scan.personal_card_id else None)
+    if card is not None:
+        immagini = [nuovo if u == vecchio else u for u in (card.images or [])]
+        if lato == "fronte":
+            for i, u in enumerate(immagini):
+                p = storage.path_from_internal_url(u) if isinstance(u, str) else None
+                if p is not None and p.exists() and card_sfondo.e_copertina(p):
+                    copertina = _copertina(scan)
+                    if copertina:
+                        immagini[i] = copertina
+                        da_cancellare.append(u)
+                    break
+        card.images = immagini
+        da_cancellare = cl.file_non_condivisi(db, da_cancellare, card.id)
+    db.commit()
+    for url in da_cancellare:
+        storage.delete_file_for_url(url)
     return _scan_response(scan)
 
 

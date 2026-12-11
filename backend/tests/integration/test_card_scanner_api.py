@@ -207,6 +207,45 @@ def test_back_scan_joins_the_photos(client, admin_headers):
     assert carta["images"][1:] == [scan["image_url"], r.json()["back_image_url"]]
 
 
+def test_rotating_a_photo_turns_it_and_follows_the_card(client, admin_headers, db_session):
+    """Il pulsante ruota: 90 gradi a ogni pressione, in un file nuovo (niente
+    foto vecchia dalla cache), e la carta gia' confermata lo segue."""
+    from utils import card_sfondo, storage
+    scan = _carica(client, admin_headers).json()
+    buf = io.BytesIO()
+    Image.new("RGB", (630, 880), "navy").save(buf, format="PNG")
+    client.post(f"/api/card-scanner/scans/{scan['id']}/back",
+                files={"file": ("scan_retro.png", buf.getvalue(), "image/png")}, headers=admin_headers)
+    carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
+                        json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
+    copertina, fronte, retro = carta["images"]
+
+    def misura(url):
+        return card_sfondo.leggi_carta(storage.path_from_internal_url(url)).size
+
+    prima = misura(fronte)
+    r = client.post(f"/api/card-scanner/scans/{scan['id']}/ruota?lato=fronte", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    nuovo = r.json()["image_url"]
+    assert nuovo != fronte and misura(nuovo) == prima[::-1]
+    assert not storage.path_from_internal_url(fronte).exists()
+
+    r = client.post(f"/api/card-scanner/scans/{scan['id']}/ruota?lato=retro", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    nuovo_retro = r.json()["back_image_url"]
+    assert nuovo_retro != retro
+
+    from models.db import PersonalCard
+    db_session.expire_all()
+    immagini = db_session.get(PersonalCard, carta["id"]).images
+    assert immagini[1:] == [nuovo, nuovo_retro]
+    assert immagini[0] != copertina
+    assert card_sfondo.e_copertina(storage.path_from_internal_url(immagini[0]))
+
+    r = client.post(f"/api/card-scanner/scans/{scan['id']}/ruota?lato=sopra", headers=admin_headers)
+    assert r.status_code == 422
+
+
 def test_scan_cannot_be_confirmed_twice(client, admin_headers):
     scan = _carica(client, admin_headers).json()
     url = f"/api/card-scanner/scans/{scan['id']}/confirm"
