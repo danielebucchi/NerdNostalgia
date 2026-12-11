@@ -422,3 +422,28 @@ def test_parallel_ocr_puts_each_reading_in_its_place(monkeypatch):
         finto(fascia.resize((fascia.width * 2, fascia.height * 2)), 6)])
     assert testi["full"] == finto(g, 11)
     assert testi["bottom"].endswith("/psm11") and testi["bottom"] != testi["full"]
+
+
+@pytest.mark.parametrize("dritta, capovolta, girata", [(0, 7, True), (7, 0, False), (2, 3, False)])
+def test_unsure_osd_flips_only_when_upside_down_reads_clearly_better(monkeypatch, dritta, capovolta, girata):
+    """Holo e carte con poco testo: l'OSD non sa dire, decide quante parole
+    si leggono con fiducia nei due versi; nel dubbio la carta resta com'e'."""
+    import io
+    from utils import card_ocr
+
+    carta = Image.new("RGB", (630, 880), "white")
+    carta.putpixel((5, 5), (255, 0, 0))  # in alto a sinistra: dice da che verso e'
+    buf = io.BytesIO()
+    carta.save(buf, "PNG")
+
+    def da_che_verso(img):
+        return capovolta if img.getpixel((5, 5)) != (255, 0, 0) else dritta
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(card_ocr, "crop_to_card", lambda img: img)
+    monkeypatch.setattr(card_ocr, "upright", lambda img: img)
+    monkeypatch.setattr(card_ocr, "_osd", lambda img: (0, False))
+    monkeypatch.setattr(card_ocr, "parole_sicure", da_che_verso)
+    monkeypatch.setattr(card_ocr, "ocr_card", lambda img: {"top": "", "bottom": "", "full": ""})
+    img, lettura = card_ocr.read_card(buf.getvalue(), "pokemon")
+    assert (img.getpixel((5, 5)) != (255, 0, 0)) is girata
+    assert lettura.rotated == (180 if girata else 0)
