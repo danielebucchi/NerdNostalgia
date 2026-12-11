@@ -39,3 +39,27 @@ def test_cards_without_lines_are_left_alone():
     senza = _carta(righe=False)
     assert card_righe.rileva(senza) is None
     assert card_righe.pulisci(senza) is senza
+
+
+def test_vertical_lines_of_a_card_fed_sideways_are_removed_too():
+    """Carta infilata di traverso e raddrizzata: le righe sono verticali."""
+    con = _carta(righe=True).transpose(Image.Transpose.ROTATE_90)
+    pulita = card_righe.pulisci(con)
+    assert pulita is not con
+    rimessa = pulita.transpose(Image.Transpose.ROTATE_270)
+    assert _ampiezza_righe(rimessa) < 0.2 * _ampiezza_righe(con.transpose(Image.Transpose.ROTATE_270))
+
+
+def test_saved_photo_is_rewritten_only_if_it_has_lines(tmp_path, monkeypatch):
+    """Il pulsante sulle carte gia' caricate: ripulisce la carta nuda e
+    ricompone la foto; una foto senza righe non la tocca."""
+    from utils import card_sfondo
+    monkeypatch.setattr(card_sfondo, "e_copertina", lambda path: False)
+    scritte = []
+    monkeypatch.setattr(card_sfondo, "_scrivi", lambda path, carta: scritte.append(path))
+    con, senza = tmp_path / "a.webp", tmp_path / "b.webp"
+    for path, img in ((con, _carta(righe=True)), (senza, _carta(righe=False))):
+        img.save(path, "WEBP", quality=95)
+    assert card_sfondo.togli_righe(con) is True
+    assert card_sfondo.togli_righe(senza) is False
+    assert scritte == [con]

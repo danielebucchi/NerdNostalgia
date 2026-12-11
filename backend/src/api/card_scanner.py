@@ -1089,6 +1089,52 @@ def copertine_retroattive(limite: int = Query(100, ge=1, le=1000), db: Session =
     return card_sfondo.copertine_retroattive(db, limite)
 
 
+def _foto_della_carta(card: PersonalCard) -> List[Path]:
+    """Le foto salvate della carta e del suo articolo sul sito (copie)."""
+    urls = list(card.images or [])
+    if card.article is not None:
+        urls += list(card.article.images or [])
+    percorsi = []
+    for u in dict.fromkeys(urls):
+        p = storage.path_from_internal_url(u) if isinstance(u, str) else None
+        if p is not None and p.exists():
+            percorsi.append(p)
+    return percorsi
+
+
+def _togli_righe_carta(card: PersonalCard) -> int:
+    sistemate = 0
+    for p in _foto_della_carta(card):
+        try:
+            sistemate += card_sfondo.togli_righe(p)
+        except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
+            LOGGER.warning("Righe holo non tolte da %s: %s", p, exc)
+    return sistemate
+
+
+@router.post("/cards/{card_id}/righe")
+def togli_righe_carta(card_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Toglie le righe holo dalle foto gia' salvate di una carta (e del suo
+    articolo). Le foto senza righe restano come sono."""
+    card = _card_or_404(db, card_id)
+    return {"card_id": card.id, "sistemate": _togli_righe_carta(card), "foto": len(_foto_della_carta(card))}
+
+
+@router.post("/righe")
+def togli_righe_tutte(da_id: int = Query(0, ge=0), limite: int = Query(40, ge=1, le=500),
+                      db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Come sopra per tutte le carte in collezione, `limite` carte per volta
+    dall'id `da_id` (ogni foto va analizzata e ricompressa). Si richiama con
+    `prossimo` finche' `finito` e' vero."""
+    carte = (db.query(PersonalCard)
+             .filter(PersonalCard.id >= da_id, PersonalCard.status != PersonalCardStatus.SOLD)
+             .order_by(PersonalCard.id).limit(limite + 1).all())
+    giro, resto = carte[:limite], carte[limite:]
+    sistemate = sum(_togli_righe_carta(c) for c in giro)
+    return {"carte": len(giro), "sistemate": sistemate, "finito": not resto,
+            "prossimo": resto[0].id if resto else None}
+
+
 @router.get("/ebay-groups")
 def list_ebay_groups(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
     """Le inserzioni con varianti pubblicate, per aggiungerci carte. Per

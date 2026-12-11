@@ -167,6 +167,25 @@ def salva_copertina(scope: str, entity_id: int, fronte_url: str) -> Optional[str
     return url
 
 
+def togli_righe(path: Path) -> bool:
+    """Toglie le righe holo da una foto gia' salvata (utils/card_righe): si
+    ripulisce la carta nuda e si ricompone la foto com'era, sul tappetino o
+    sul cavalletto. False se la foto non aveva righe da togliere."""
+    from utils import card_righe
+    carta = leggi_carta(path)
+    pulita = card_righe.pulisci(carta)
+    if pulita is carta:
+        return False
+    if e_copertina(path):
+        path.write_bytes(_webp(componi_copertina(pulita), storage.LARGE_MAX_WIDTH))
+        path.with_name(path.stem + ".thumb.webp").write_bytes(
+            _webp(componi_copertina(pulita), storage.THUMB_MAX_WIDTH))
+        percorso_carta(path).write_bytes(_webp(pulita, storage.LARGE_MAX_WIDTH))
+    else:
+        _scrivi(path, pulita)
+    return True
+
+
 def leggi_carta(path: Path) -> Image.Image:
     """La carta nuda di una foto: il file a parte, o la foto stessa per gli
     scan salvati prima del tappetino (gia' ritagliati sulla carta)."""

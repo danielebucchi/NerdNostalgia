@@ -89,10 +89,17 @@ def pulisci(carta: Image.Image) -> Image.Image:
         if img.width > LARGHEZZA:
             img = img.resize((LARGHEZZA, round(img.height * LARGHEZZA / img.width)), Image.LANCZOS)
         freq = rileva(img)
+        if freq is not None:
+            LOGGER.info("Righe holo tolte: passo %.1f px", 1 / freq)
+            return _togli(img, freq)
+        # Carta infilata di traverso nello scanner e poi raddrizzata: le
+        # righe sono verticali. Si guarda la carta girata di 90 gradi.
+        girata = img.transpose(Image.Transpose.ROTATE_90)
+        freq = rileva(girata)
         if freq is None:
             return carta
-        LOGGER.info("Righe holo tolte: passo %.1f px", 1 / freq)
-        return _togli(img, freq)
+        LOGGER.info("Righe holo verticali tolte: passo %.1f px", 1 / freq)
+        return _togli(girata, freq).transpose(Image.Transpose.ROTATE_270)
     except Exception as exc:  # noqa: BLE001 — meglio la foto com'e' che nessuna foto
         LOGGER.warning("Pulizia righe holo non riuscita: %s", exc)
         return carta

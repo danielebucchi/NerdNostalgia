@@ -337,6 +337,14 @@ export const carteDoppie = () => adminApi.get<GruppoDoppie[]>(`${B}/duplicates`)
 export const accorpaCarte = (cardIds: number[]) =>
   adminApi.post<EsitoAccorpa>(`${B}/merge`, { card_ids: cardIds });
 
+/** Righe holo dello scanner a trascinamento: si tolgono dalle foto gia'
+ *  salvate (le foto senza righe restano com'erano). */
+export const togliRigheCarta = (cardId: number) =>
+  adminApi.post<{ card_id: number; sistemate: number; foto: number }>(`${B}/cards/${cardId}/righe`);
+export const togliRigheTutte = (daId = 0) =>
+  adminApi.post<{ carte: number; sistemate: number; finito: boolean; prossimo: number | null }>(
+    `${B}/righe?da_id=${daId}&limite=40`);
+
 export const gruppiEbay = () => adminApi.get<GruppoEbay[]>(`${B}/ebay-groups`);
 
 /** Le carte in un'unica inserzione con varianti; con groupKey si aggiungono

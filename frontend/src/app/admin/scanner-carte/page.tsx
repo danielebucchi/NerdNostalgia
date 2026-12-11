@@ -8,6 +8,8 @@ import { ExpansionCombobox } from "@/components/admin/ExpansionCombobox";
 import { thumbUrlFor } from "@/lib/images";
 import type { PersonalCard } from "@/lib/types";
 import {
+  togliRigheCarta,
+  togliRigheTutte,
   type Analisi,
   type Candidato,
   type Canali,
@@ -1610,6 +1612,29 @@ function Collezione({
             onClick={() => setDoppieAperte(true)}>
             🧩 Accorpa uguali
           </button>
+          <button type="button" className="btn btn-ghost text-sm" disabled={busy}
+            title="Toglie le righe orizzontali che lo scanner a trascinamento lascia sulle carte holo, dalle foto già caricate (collezione e sito). Le foto senza righe non si toccano."
+            onClick={async () => {
+              setBusy(true);
+              let sistemate = 0, carte = 0, da = 0;
+              try {
+                for (;;) {
+                  const r = await togliRigheTutte(da);
+                  sistemate += r.sistemate;
+                  carte += r.carte;
+                  setEsito(`Righe holo: ${carte} carte controllate, ${sistemate} foto sistemate…`);
+                  if (r.finito || r.prossimo === null) break;
+                  da = r.prossimo;
+                }
+                setEsito(`Righe holo: ${carte} carte controllate, ${sistemate} foto sistemate. Ricarica la pagina per vederle.`);
+              } catch (e) {
+                setEsito(msg(e));
+              } finally {
+                setBusy(false);
+              }
+            }}>
+            🧽 Togli righe holo
+          </button>
         </div>
       </div>
       {doppieAperte && (
@@ -2359,6 +2384,15 @@ function RigaCarta({
         ✏️ correggi
       </button>
     )}
+    <button type="button" className="text-xs underline text-lilac-ink disabled:opacity-50" disabled={busy}
+      title="Toglie le righe holo dello scanner dalle foto di questa carta"
+      onClick={() => azione(async () => {
+        const r = await togliRigheCarta(c.id);
+        setNota(r.sistemate ? `✓ Righe tolte da ${r.sistemate} foto su ${r.foto}: ricarica la pagina per vederle`
+          : "Nessuna riga holo da togliere in queste foto");
+      })}>
+      🧽 righe
+    </button>
     <button type="button" className="text-xs underline text-pink-ink disabled:opacity-50" disabled={busy}
       onClick={() => {
         const inVendita = c.cardtrader_product_id || c.ebay_listing_id || c.site_status === "PUBLISHED";
