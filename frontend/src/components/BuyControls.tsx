@@ -47,7 +47,7 @@ export function BuyControls({ article }: Props) {
             className="btn text-sm font-bold px-4 py-2.5 inline-flex items-center gap-2 bg-[#25D366] text-ink hover:brightness-105"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/whatsapp.png" alt="" width={16} height={16} />
+            <img src="/whatsapp-48.webp" alt="" width={16} height={16} />
             <span>WhatsApp</span>
           </a>
         )}

@@ -65,7 +65,7 @@ export function ShareButtons({ url, title, text }: Props) {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/whatsapp.png"
+          src="/whatsapp-48.webp"
           alt=""
           className="w-5 h-5 object-contain"
         />

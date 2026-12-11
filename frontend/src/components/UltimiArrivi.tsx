@@ -23,7 +23,7 @@ export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
         className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-4 lg:grid-cols-8 sm:overflow-visible"
         style={{ scrollbarWidth: "none" }}
       >
-        {articoli.slice(0, 8).map((a) => {
+        {articoli.slice(0, 8).map((a, i) => {
           const img = a.images?.[0];
           return (
             <li key={a.id} className="snap-start flex-shrink-0 w-32 sm:w-auto">
@@ -34,7 +34,11 @@ export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
                     <img
                       src={thumbUrlFor(img)}
                       alt={a.title}
-                      loading="lazy"
+                      // Le prime si vedono subito (sono l'elemento piu' grande
+                      // della home da telefono): niente lazy, e la prima con
+                      // priorita' alta. Prima arrivava dopo 6-7 secondi.
+                      loading={i < 4 ? "eager" : "lazy"}
+                      fetchPriority={i === 0 ? "high" : "auto"}
                       width={160}
                       height={160}
                       className="w-full h-full object-cover"

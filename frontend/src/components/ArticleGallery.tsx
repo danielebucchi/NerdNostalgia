@@ -69,6 +69,9 @@ export function ArticleGallery({ images, title }: Props) {
                     src={img}
                     alt={i === 0 ? title : ""}
                     loading={i === 0 ? "eager" : "lazy"}
+                    // La prima foto e' quello che si guarda: priorita' alta,
+                    // prima di script e icone (prima arrivava dopo 8 secondi).
+                    fetchPriority={i === 0 ? "high" : "auto"}
                     className="max-w-full max-h-full object-contain"
                   />
                 </button>
@@ -115,6 +118,7 @@ export function ArticleGallery({ images, title }: Props) {
               <img
                 src={cover}
                 alt={title}
+                fetchPriority="high"
                 className="max-w-full max-h-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
               />
               <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white/90 backdrop-blur ring-1 ring-ink/10 shadow-soft text-[11px] font-semibold text-ink opacity-0 group-hover:opacity-100 transition-opacity">

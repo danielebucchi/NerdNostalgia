@@ -8,13 +8,14 @@ interface LogoImageProps {
   alt?: string;
 }
 
-// Sotto questa soglia (in px) usiamo SVG: 160KB, scala infinita, dettaglio
-// indistinguibile dal PNG a queste dimensioni. Sopra preferiamo il PNG 1024x1024:
-// l'SVG ottenuto via vtracer perde dettaglio nei tratti rispetto al raster originale.
-const SVG_THRESHOLD = 96;
+// WebP alla misura giusta, per schermi fino a 3x: 144 px (7 KB) per l'header
+// e le icone piccole, 480 px (43 KB) per la testata. Prima l'header scaricava
+// l'SVG da 158 KB e la testata il PNG 1024x1024 da 1,6 MB, sul telefono
+// prima di tutto il resto. PNG e SVG restano come ripiego.
+const PICCOLO_FINO_A = 48;
 
 export function LogoImage({ size = 48, className = "", alt = "" }: LogoImageProps) {
-  const preferred = size < SVG_THRESHOLD ? "/logo.svg" : "/logo.png";
+  const preferred = size <= PICCOLO_FINO_A ? "/logo-144.webp" : "/logo-480.webp";
   const [src, setSrc] = useState(preferred);
 
   return (
@@ -25,11 +26,13 @@ export function LogoImage({ size = 48, className = "", alt = "" }: LogoImageProp
       width={size}
       height={size}
       className={className}
-      loading="lazy"
+      // Il logo piccolo (header) subito; quello grande della testata e'
+      // nascosto da telefono, e lazy lo scarica solo dove si vede.
+      loading={size <= PICCOLO_FINO_A ? "eager" : "lazy"}
       decoding="async"
       onError={(e) => {
-        // Fallback all'altro formato; se anche quello fallisce, nascondi
-        if (src.endsWith(".svg")) {
+        // Ripiego: WebP → PNG → SVG; se manca anche quello, nascondi
+        if (src.endsWith(".webp")) {
           setSrc("/logo.png");
         } else if (src.endsWith(".png")) {
           setSrc("/logo.svg");

@@ -70,7 +70,7 @@ export function StickyCtaBar({ article }: { article: Article }) {
             aria-label="Contattaci su WhatsApp per questo articolo"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/whatsapp.png" alt="" width={16} height={16} />
+            <img src="/whatsapp-48.webp" alt="" width={16} height={16} />
             {!acquistabile && "WhatsApp"}
           </a>
         )}
