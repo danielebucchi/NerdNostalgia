@@ -91,6 +91,62 @@ def _codice(db: Session, email: str) -> str:
     return codice
 
 
+def _blueprint(db: Session, article: Article):
+    """La carta (blueprint CardTrader) dell'articolo: sull'articolo o sulla
+    carta della collezione collegata."""
+    if article.cardtrader_blueprint_id:
+        return article.cardtrader_blueprint_id
+    from models.db import PersonalCard
+    riga = (db.query(PersonalCard.cardtrader_blueprint_id)
+            .filter(PersonalCard.article_id == article.id).first())
+    return riga[0] if riga else None
+
+
+def avvisa_carta(db: Session, article: Article) -> int:
+    """"Avvisami quando arriva questa carta": e' arrivata. Un'email a chi
+    aspettava proprio lei, una volta sola (notified_at). Ritorna le inviate."""
+    from datetime import datetime, timezone
+    from models.db import CardAlert
+    bp = _blueprint(db, article)
+    if not bp:
+        return 0
+    in_attesa = (db.query(CardAlert)
+                 .filter(CardAlert.blueprint_id == bp, CardAlert.notified_at.is_(None)).all())
+    url = f"{_site_url()}/articles/{article.id}"
+    prezzo = f"{article.price} {article.currency or 'EUR'}"
+    inviate = 0
+    for avviso in in_attesa:
+        unsub = f"{_api_url()}/api/alerts/unsubscribe?t={avviso.unsubscribe_token}"
+        nome = avviso.nome or article.title
+        testo = "\n".join([
+            f"La carta che aspettava e' arrivata: {nome}.", "", article.title, f"Prezzo: {prezzo}", "",
+            f"La trova qui: {url}", "",
+            "Le scriviamo una volta sola per questa carta.", "--",
+            f"Per non ricevere piu' avvisi: {unsub}", "", firma()])
+        html = f"""
+        <div style="font-family:sans-serif;max-width:560px">
+          <h2 style="color:#3d2a5c">La carta che aspettava è arrivata</h2>
+          <p style="font-size:16px"><strong>{_h(article.title)}</strong></p>
+          <p style="font-size:15px">Prezzo: <strong>{_h(prezzo)}</strong></p>
+          <p><a href="{_h(url)}" style="display:inline-block;background:#e879a8;color:#fff;padding:10px 22px;
+                border-radius:999px;text-decoration:none;font-weight:bold">Vedi la carta</a></p>
+          <p style="font-size:12px;color:#888">Le scriviamo una volta sola per questa carta.<br>
+            <a href="{_h(unsub)}" style="color:#888">Revoca il consenso</a></p>
+          <p style="font-size:11px;color:#888">{_h(firma())}</p>
+        </div>"""
+        try:
+            if send_email(to=avviso.email, subject=f"E' arrivata: {nome}", text_body=testo,
+                          html_body=html, disiscrizione=unsub):
+                inviate += 1
+                avviso.notified_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Avviso carta a %s fallito", avviso.email)
+    db.commit()
+    if in_attesa:
+        LOGGER.info("Avvisi carta: articolo=%s blueprint=%s inviate=%d/%d", article.id, bp, inviate, len(in_attesa))
+    return inviate
+
+
 def notify_new_article(db: Session, article: Article) -> int:
     """Manda l'avviso "nuovo arrivo" agli iscritti pertinenti.
     Ritorna il numero di email inviate. Non solleva mai."""
@@ -101,6 +157,11 @@ def notify_new_article(db: Session, article: Article) -> int:
     except Exception:  # noqa: BLE001
         db.rollback()
         LOGGER.exception("Annuncio Telegram fallito per articolo %s", article.id)
+    try:
+        avvisa_carta(db, article)
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        LOGGER.exception("Avvisi carta falliti per articolo %s", article.id)
     try:
         recipients = _recipients_for(db, article)
     except Exception:  # noqa: BLE001

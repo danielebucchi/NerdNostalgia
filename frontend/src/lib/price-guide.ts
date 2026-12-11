@@ -63,6 +63,8 @@ export const CONDIZIONI: { id: Condizione; nome: string; spiegazione: string }[]
 ];
 
 export interface GuideCard {
+  /** Blueprint CardTrader: la carta precisa (per "Avvisami quando arriva"). */
+  blueprint_id?: number;
   slug: string;
   set_slug: string;
   set_name: string;

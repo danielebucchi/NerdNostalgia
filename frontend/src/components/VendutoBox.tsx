@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AlertBell } from "@/components/AlertBell";
+import { AvvisamiCarta } from "@/components/AvvisamiCarta";
 import { thumbUrlFor } from "@/lib/images";
 import { nomeLingua } from "@/lib/titoli";
 import type { Article } from "@/lib/types";
@@ -12,7 +13,12 @@ const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", curre
 /* Pagina di un pezzo venduto: chi ci arriva da un link vecchio (Google, un
  * gruppo, Instagram) trova le altre copie della stessa carta in vendita, o
  * almeno il modo di farsi avvisare, invece di un vicolo cieco. */
-export function VendutoBox({ copie, guida }: { copie: NonNullable<Article["other_copies"]>; guida?: string | null }) {
+export function VendutoBox({ copie, guida, blueprint, nome }: {
+  copie: NonNullable<Article["other_copies"]>;
+  guida?: string | null;
+  blueprint?: number | null;
+  nome: string;
+}) {
   const [avvisi, setAvvisi] = useState(false);
   return (
     <div className="card p-4 sm:p-5 mt-2">
@@ -46,12 +52,19 @@ export function VendutoBox({ copie, guida }: { copie: NonNullable<Article["other
       ) : (
         <>
           <p className="text-sm text-ink-soft mt-1 mb-3">
-            Al momento non ne abbiamo altre copie. Le scriviamo appena arriva qualcosa di nuovo?
+            Al momento non ne abbiamo altre copie. Le scriviamo appena ne arriva un&apos;altra?
           </p>
-          <button type="button" onClick={() => setAvvisi(true)} className="btn btn-primary text-sm">
-            🔔 Avvisami dei nuovi arrivi
-          </button>
-          <AlertBell open={avvisi} onOpenChange={setAvvisi} />
+          {/* La carta precisa se la conosciamo, se no tutti i nuovi arrivi. */}
+          {blueprint ? (
+            <AvvisamiCarta blueprintId={blueprint} nome={nome} />
+          ) : (
+            <>
+              <button type="button" onClick={() => setAvvisi(true)} className="btn btn-primary text-sm">
+                🔔 Avvisami dei nuovi arrivi
+              </button>
+              <AlertBell open={avvisi} onOpenChange={setAvvisi} />
+            </>
+          )}
         </>
       )}
       {guida && (

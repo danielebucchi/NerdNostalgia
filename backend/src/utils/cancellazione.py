@@ -24,7 +24,7 @@ from typing import Dict, Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from models.db import (CategoryAlert, ErasureRequest, Inquiry, NewsletterSubscriber, Order, Review,
+from models.db import (CardAlert, CategoryAlert, ErasureRequest, Inquiry, NewsletterSubscriber, Order, Review,
                        User, UserRole)
 
 LOGGER = logging.getLogger("cancellazione")
@@ -57,6 +57,7 @@ def cancella(db: Session, email: str, utente: Optional[User] = None) -> Dict[str
     esito["recensioni"] = (db.query(Review).filter(or_(*recensioni)).delete(synchronize_session=False)
                            if recensioni else 0)
     esito["avvisi"] = db.query(CategoryAlert).filter(CategoryAlert.email == email).delete(synchronize_session=False)
+    esito["avvisi"] += db.query(CardAlert).filter(CardAlert.email == email).delete(synchronize_session=False)
     esito["newsletter"] = (db.query(NewsletterSubscriber).filter(NewsletterSubscriber.email == email)
                            .delete(synchronize_session=False))
     esito["messaggi"] = db.query(Inquiry).filter(Inquiry.email == email).delete(synchronize_session=False)

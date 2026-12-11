@@ -623,6 +623,7 @@ def get_article(
         from utils.card_listing import site_title
         risposta.titolo_automatico = site_title(carta)
     risposta.price_guide_path = _pagina_guida(article_helper.db, article, carta)
+    risposta.blueprint_carta = _blueprint(article, carta)
     if article.status != ArticleStatus.PUBLISHED:
         risposta.other_copies = _altre_copie(article_helper.db, article, carta)
     if carta is not None:

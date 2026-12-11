@@ -181,6 +181,8 @@ class ArticleResponse(BaseModel):
     # La pagina della guida prezzi della stessa carta ("/prezzi-carte-pokemon/
     # <set>/<carta>"), se c'e'. Solo nella pagina del singolo articolo.
     price_guide_path: Optional[str] = None
+    # Il blueprint CardTrader della carta ("Avvisami quando arriva"). Solo nel singolo articolo.
+    blueprint_carta: Optional[int] = None
     # Per un pezzo venduto: le altre copie in vendita della stessa carta
     # ({id, title, price, image, condition, language}). Solo nel singolo articolo.
     other_copies: List[Dict[str, Any]] = []

@@ -42,7 +42,7 @@ def _carta(c: PriceGuideCard, disponibile: Optional[dict] = None, regola: Option
         tabella[versione] = {lingua: {s: {"price": pg.euro(cent), **_offerta(c, cent, regola)}
                                       for s, cent in righe.items()}
                              for lingua, righe in lingue.items()}
-    return {"slug": c.slug, "set_slug": c.set.slug, "set_name": c.set.nome, "number": c.number,
+    return {"blueprint_id": c.blueprint_id, "slug": c.slug, "set_slug": c.set.slug, "set_name": c.set.nome, "number": c.number,
             "name": c.nome, "name_en": c.name_en, "image": c.image_url, "min_price": pg.euro(c.min_price_cents),
             "offers": c.offers, "available": disponibile, "prices": tabella,
             **_offerta(c, c.min_price_cents, regola)}

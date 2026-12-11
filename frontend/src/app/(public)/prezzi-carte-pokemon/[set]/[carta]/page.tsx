@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AvvisamiCarta } from "@/components/AvvisamiCarta";
 import { CartaTile } from "@/components/guida/CartaTile";
 import { absUrl } from "@/lib/seo";
 import { TabellaPrezzi } from "@/components/guida/TabellaPrezzi";
@@ -105,9 +106,12 @@ export default async function CartaPage({ params }: Params) {
               </ul>
             </div>
           ) : (
-            <p className="text-sm text-ink-soft mt-4">
-              Al momento non l&apos;abbiamo. <Link href="/" className="text-lilac-ink font-semibold hover:underline">Guarda il catalogo</Link>.
-            </p>
+            <div className="mt-4 space-y-3">
+              <p className="text-sm text-ink-soft">
+                Al momento non l&apos;abbiamo. <Link href="/" className="text-lilac-ink font-semibold hover:underline">Guarda il catalogo</Link>.
+              </p>
+              {c.blueprint_id && <AvvisamiCarta blueprintId={c.blueprint_id} nome={`${c.name} ${c.set.name} #${c.number}`} />}
+            </div>
           )}
 
           <div className="card p-5 mt-4">

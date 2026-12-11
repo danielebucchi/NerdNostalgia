@@ -14,6 +14,7 @@ from .articles import (
 from .card_purchases import CardPurchase
 from .card_scan import CardBlueprint, CardReference, CardScan, CardScanStatus, OcrCorrection
 from .category_alert import CategoryAlert
+from .card_alert import CardAlert
 from .consignment_sale import ConsignmentSale
 from .expense import Expense
 from .consent_record import ConsentRecord
@@ -53,6 +54,7 @@ __all__ = [
     "CardReference",
     "OcrCorrection",
     "CategoryAlert",
+    "CardAlert",
     "NewsletterSubscriber",
     "InstagramMedia",
     "InstagramReply",

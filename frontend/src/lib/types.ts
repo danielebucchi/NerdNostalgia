@@ -105,6 +105,8 @@ export interface Article {
   prices_elsewhere?: { ebay?: number; vinted?: number; cardtrader?: number };
   /** Pagina della guida prezzi della stessa carta (solo nel singolo articolo). */
   price_guide_path?: string | null;
+  /** Blueprint CardTrader della carta (per "Avvisami quando arriva"). */
+  blueprint_carta?: number | null;
   /** Pezzo venduto: le altre copie in vendita della stessa carta. */
   other_copies?: { id: number; title: string; price: number; image: string | null; condition: string | null; language: string | null }[];
   /** Carte dello scanner: titolo e descrizione nel formato di Vinted

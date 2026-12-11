@@ -13,7 +13,7 @@ from typing import Any, Dict, List
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from models.db import (CategoryAlert, ConsentRecord, Inquiry, NewsletterSubscriber, Order, Review,
+from models.db import (CardAlert, CategoryAlert, ConsentRecord, Inquiry, NewsletterSubscriber, Order, Review,
                        ShippingAddress, User)
 
 
@@ -60,6 +60,8 @@ def esporta(db: Session, utente: User) -> Dict[str, Any]:
         "avvisi_nuovi_arrivi": [{"categoria": a.category.name if a.category else "tutte",
                                  "creato_il": _v(a.created_at)}
                                 for a in db.query(CategoryAlert).filter(CategoryAlert.email == email)],
+        "avvisi_carte": [_riga(a, ["nome", "blueprint_id", "created_at", "notified_at"])
+                         for a in db.query(CardAlert).filter(CardAlert.email == email)],
         "registro_consensi": [_riga(c, ["finalita", "concesso", "fonte", "testo", "versione", "created_at"])
                               for c in db.query(ConsentRecord).filter(ConsentRecord.email == email)
                               .order_by(ConsentRecord.id)],

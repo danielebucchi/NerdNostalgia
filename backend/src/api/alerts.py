@@ -16,7 +16,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from helpers.auth import require_admin
-from models.db import Category, CategoryAlert, User
+from models.db import CardAlert, Category, CategoryAlert, PriceGuideCard, User
 from utils.category_alerts import verify_unsubscribe_token
 from utils.limiter import limiter
 from utils.session import get_db
@@ -101,12 +101,51 @@ def subscribe(
     return _to_response(sub)
 
 
+class CardAlertRequest(BaseModel):
+    """"Avvisami quando arriva questa carta": la carta della guida prezzi."""
+    email: EmailStr
+    blueprint_id: int = Field(..., ge=1)
+    consent: bool = False
+    consent_text: Optional[str] = Field(None, max_length=2000)
+    consent_version: Optional[str] = Field(None, max_length=40)
+    website: Optional[str] = Field(None, max_length=500)
+
+
+@router.post("/card", status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/minute;20/hour")
+def subscribe_card(payload: CardAlertRequest, request: Request, db: Session = Depends(get_db)):
+    """Iscrizione pubblica a una carta precisa. Idempotente; se la carta
+    torna in vendita parte un'email sola (utils/category_alerts)."""
+    email_norm = str(payload.email).lower().strip()
+    if payload.website:
+        return {"ok": True}
+    if not payload.consent:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Per ricevere gli avvisi serve il consenso.")
+    carta = db.query(PriceGuideCard).filter(PriceGuideCard.blueprint_id == payload.blueprint_id).first()
+    if carta is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Carta non trovata")
+    nome = f"{carta.nome} · {carta.set.nome} {carta.number}"
+    esistente = (db.query(CardAlert)
+                 .filter(CardAlert.email == email_norm, CardAlert.blueprint_id == payload.blueprint_id).first())
+    if esistente is not None:
+        esistente.notified_at = None  # di nuovo in attesa, se era gia' stata avvisata
+    else:
+        db.add(CardAlert(email=email_norm, blueprint_id=payload.blueprint_id, nome=nome[:255]))
+    from utils import consensi
+    consensi.registra(db, email=email_norm, finalita=consensi.AVVISI, concesso=True, fonte="avvisi_carta",
+                      testo=payload.consent_text, versione=payload.consent_version)
+    db.commit()
+    return {"ok": True, "carta": nome}
+
+
 def _disiscrivi(db: Session, email: str) -> int:
     removed = (
         db.query(CategoryAlert)
         .filter(CategoryAlert.email == email)
         .delete(synchronize_session=False)
     )
+    removed += db.query(CardAlert).filter(CardAlert.email == email).delete(synchronize_session=False)
     if removed:
         from utils import consensi
         consensi.registra(db, email=email, finalita=consensi.AVVISI, concesso=False, fonte="link_email",
@@ -119,7 +158,8 @@ def _email_da_link(db: Session, t: Optional[str], email: Optional[str], token: O
     """Il link nuovo ha solo il codice casuale (?t=); quello delle email gia'
     mandate ha email e firma HMAC: valgono entrambi."""
     if t:
-        riga = db.query(CategoryAlert).filter(CategoryAlert.unsubscribe_token == t).first()
+        riga = (db.query(CategoryAlert).filter(CategoryAlert.unsubscribe_token == t).first()
+                or db.query(CardAlert).filter(CardAlert.unsubscribe_token == t).first())
         if riga is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                                 detail="Link non valido o iscrizione gia' tolta")

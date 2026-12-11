@@ -15,7 +15,7 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { absUrl, BRAND_BY_CATEGORY, clip, SITE_NAME } from "@/lib/seo";
 import { shippingFor } from "@/lib/shipping";
 import { AZIENDA } from "@/lib/azienda";
-import { dettagliCarta } from "@/lib/titoli";
+import { dettagliCarta, titoloScheda } from "@/lib/titoli";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -246,7 +246,8 @@ export default async function ArticleDetailPage({ params }: PageProps) {
           )}
           <BuyControls article={article} />
           {article.status === "SOLD" && (
-            <VendutoBox copie={article.other_copies ?? []} guida={article.price_guide_path} />
+            <VendutoBox copie={article.other_copies ?? []} guida={article.price_guide_path}
+              blueprint={article.blueprint_carta} nome={titoloScheda(article)} />
           )}
           {article.status !== "SOLD" && article.price_guide_path && (
             <Link
