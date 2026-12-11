@@ -37,6 +37,7 @@ from utils import card_learning as learn
 from utils import card_listing as cl
 from utils import card_ocr
 from utils import card_pricing as cp
+from utils import card_righe
 from utils import card_sfondo
 from utils import scan_filename
 from utils import cardtrader_client as ct
@@ -360,8 +361,10 @@ def upload_scan(
     db.add(scan)
     db.commit()
 
-    # Sul tappetino: e' la foto della vetrina e delle inserzioni.
-    scan.image_url = card_sfondo.salva("scans", scan.id, card_img)
+    # Sul tappetino: e' la foto della vetrina e delle inserzioni. Le righe
+    # orizzontali che lo scanner lascia sulle holo si tolgono qui, solo nella
+    # foto: il riconoscimento lavora sullo scan com'era.
+    scan.image_url = card_sfondo.salva("scans", scan.id, card_righe.pulisci(card_img))
     db.commit()
 
     _riconosci(db, scan, card_img, lettura)
