@@ -142,10 +142,10 @@ def prepare(raw: bytes) -> Image.Image:
 RE_OSD = re.compile(r"Rotate:\s*(\d+).*?Orientation confidence:\s*([\d.]+)", re.S)
 
 
-def _osd(card: Image.Image):
-    """(gradi di cui ruotare in senso orario, sicuro?) secondo l'OSD di
-    Tesseract. Con poco testo (holo, carte con tanta illustrazione) non
-    risponde o risponde con poca confidenza: allora sicuro e' False."""
+def orientation(card: Image.Image) -> int:
+    """Gradi di cui ruotare (in senso orario) per raddrizzare la carta,
+    secondo l'OSD di Tesseract. Sotto una confidenza minima si lascia
+    com'e': una carta dritta girata per sbaglio e' peggio di niente."""
     g = _grigio(card, OCR_CARD_HEIGHT / card.height)
     buf = io.BytesIO()
     g.save(buf, format="PNG")
@@ -157,55 +157,11 @@ def _osd(card: Image.Image):
     except (subprocess.TimeoutExpired, OSError):
         # Tesseract lento, mancante o rotto: la foto resta com'e', ma il
         # caricamento non deve fallire per questo.
-        return 0, False
+        return 0
     m = RE_OSD.search(res.stdout.decode("utf-8", errors="ignore"))
     if not m or float(m.group(2)) < 0.5:
-        return 0, False
-    return int(m.group(1)) % 360, True
-
-
-def orientation(card: Image.Image) -> int:
-    """Gradi di cui ruotare (in senso orario) per raddrizzare la carta,
-    secondo l'OSD di Tesseract. Sotto una confidenza minima si lascia
-    com'e': una carta dritta girata per sbaglio e' peggio di niente."""
-    return _osd(card)[0]
-
-
-def parole_sicure(card: Image.Image) -> int:
-    """Quante parole (almeno 3 lettere) Tesseract legge con fiducia alta:
-    tante sulla carta dritta, quasi nessuna su quella capovolta (sulle
-    carte vere: 7-57 contro 0-3). Serve quando l'OSD non sa dire."""
-    g = _grigio(card, 1200 / card.height)
-    buf = io.BytesIO()
-    g.save(buf, format="PNG")
-    try:
-        res = subprocess.run(
-            ["tesseract", "stdin", "stdout", "--psm", "11", "-l", "eng", "tsv"],
-            input=buf.getvalue(), capture_output=True, timeout=OCR_TIMEOUT, env=_ENV_TESSERACT,
-        )
-    except (subprocess.TimeoutExpired, OSError):
         return 0
-    n = 0
-    for riga in res.stdout.decode("utf-8", errors="ignore").splitlines()[1:]:
-        c = riga.split("\t")
-        if len(c) == 12 and c[11].strip():
-            try:
-                fiducia = float(c[10])
-            except ValueError:
-                continue
-            if fiducia >= 70 and sum(ch.isalpha() for ch in c[11]) >= 3:
-                n += 1
-    return n
-
-
-def _capovolta(card: Image.Image) -> bool:
-    """L'OSD non e' sicuro: si confronta quanto si legge bene dritta e
-    capovolta. Capovolta solo se si legge nettamente meglio."""
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        dritta = ex.submit(parole_sicure, card)
-        girata = ex.submit(parole_sicure, card.rotate(180))
-        d, g = dritta.result(), girata.result()
-    return g >= d + 3 and g >= 2 * d
+    return int(m.group(1)) % 360
 
 
 # ── Tesseract ─────────────────────────────────────────────────────
@@ -508,20 +464,13 @@ def read_card(raw: bytes, game_hint: Optional[str] = None, appreso: Optional[dic
     # quasi sempre e' gia' dritta e le letture servono cosi'. Se va girata
     # si rilegge girata, come prima.
     with ThreadPoolExecutor(max_workers=1) as ex:
-        giro = ex.submit(_osd, card) if is_available() else None
+        giro = ex.submit(orientation, card) if is_available() else None
         testi = ocr_card(card)
-        gradi, sicuro = giro.result() if giro is not None else (0, True)
-    girata_da_noi = 0
-    if not sicuro and _capovolta(card):
-        # Holo e carte con poco testo: l'OSD non risponde, ma il testo
-        # capovolto si legge molto peggio di quello dritto.
-        gradi, girata_da_noi = 180, 180
+        gradi = giro.result() if giro is not None else 0
     if gradi:
         card = card.rotate(-gradi, expand=True)
         testi = ocr_card(card)
     lettura = parse_codes(testi, game_hint, appreso)
-    if girata_da_noi:
-        lettura.rotated = girata_da_noi
     if not lettura.number:
         girata = card.rotate(180)
         seconda = parse_codes(ocr_card(girata), game_hint, appreso)
