@@ -265,6 +265,58 @@ def test_rotating_a_photo_turns_it_and_follows_the_card(client, admin_headers, d
     assert r.status_code == 422
 
 
+def test_back_uploaded_again_after_confirm_replaces_the_old_one(client, admin_headers, db_session):
+    scan = _carica(client, admin_headers).json()
+
+    def retro(colore):
+        buf = io.BytesIO()
+        Image.new("RGB", (630, 880), colore).save(buf, format="PNG")
+        return client.post(f"/api/card-scanner/scans/{scan['id']}/back",
+                           files={"file": ("scan_retro.png", buf.getvalue(), "image/png")},
+                           headers=admin_headers).json()["back_image_url"]
+    primo = retro("navy")
+    carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
+                        json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
+    secondo = retro("darkblue")
+    from models.db import PersonalCard
+    db_session.expire_all()
+    immagini = db_session.get(PersonalCard, carta["id"]).images
+    assert immagini[-1] == secondo and primo not in immagini and len(immagini) == 3
+
+
+def test_back_of_a_confirmed_card_is_found_by_the_front_name(client, admin_headers, db_session):
+    scan = _carica(client, admin_headers, nome="carta77.png").json()
+    carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
+                        json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
+    buf = io.BytesIO()
+    Image.new("RGB", (630, 880), "navy").save(buf, format="PNG")
+    r = client.post("/api/card-scanner/scans/back", data={"fronte": "carta77"},
+                    files={"file": ("carta77_retro.png", buf.getvalue(), "image/png")}, headers=admin_headers)
+    assert r.status_code == 200, r.text
+    from models.db import PersonalCard
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, carta["id"]).images[-1] == r.json()["back_image_url"]
+    r = client.post("/api/card-scanner/scans/back", data={"fronte": "carta7"},
+                    files={"file": ("carta7_retro.png", buf.getvalue(), "image/png")}, headers=admin_headers)
+    assert r.status_code == 404
+
+
+def test_dark_blue_border_of_the_back_is_not_cropped():
+    """Il bordo del retro (0, 0, 70) in grigio sembra il nero dello scanner:
+    il ritaglio deve tenerlo."""
+    from utils.card_ocr import crop_to_card
+    retro = Image.new("RGB", (630, 880), (0, 0, 70))
+    retro.paste(Image.new("RGB", (500, 750), (90, 120, 200)), (65, 65))
+    # Gia' rifilato dallo scanner: restano solo gli angoli neri (arrotondati)
+    rifilato = retro.copy()
+    for x, y in ((0, 0), (624, 0), (0, 874), (624, 874)):
+        rifilato.paste(Image.new("RGB", (6, 6), (0, 0, 0)), (x, y))
+    sul_piano = Image.new("RGB", (800, 1100), (3, 3, 3))
+    sul_piano.paste(retro, (80, 100))
+    assert crop_to_card(sul_piano).size == (630, 880)
+    assert crop_to_card(rifilato).size == (630, 880)
+
+
 def test_scan_cannot_be_confirmed_twice(client, admin_headers):
     scan = _carica(client, admin_headers).json()
     url = f"/api/card-scanner/scans/{scan['id']}/confirm"

@@ -20,6 +20,7 @@ import {
   aggiornaCarta,
   analizza,
   caricaRetro,
+  caricaRetroPerNome,
   ruotaScan,
   nomeEspansione,
   caricaScan,
@@ -569,8 +570,10 @@ function Caricamento({
           onScan(s);
         } else {
           const id = perNome.current.get(fronte);
-          if (!id) throw new Error("nessun fronte con questo nome");
-          onAggiornata(await caricaRetro(id, f));
+          // Fronte non in coda (gia' confermato): lo cerca il server per
+          // nome, e il retro sostituisce quello della carta.
+          if (!id) await caricaRetroPerNome(fronte, f);
+          else onAggiornata(await caricaRetro(id, f));
         }
       } catch (e) {
         setErrori((x) => [...x, { nome: f.name, error: msg(e) }]);

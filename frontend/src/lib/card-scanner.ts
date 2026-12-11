@@ -194,6 +194,14 @@ export function ruotaScan(scanId: number, lato: "fronte" | "retro"): Promise<Sca
   return adminApi.post<Scan>(`${B}/scans/${scanId}/ruota?lato=${lato}`, {});
 }
 
+/** Il retro di una carta gia' confermata, trovata dal nome del fronte. */
+export async function caricaRetroPerNome(fronte: string, file: File): Promise<Scan> {
+  const fd = new FormData();
+  fd.append("fronte", fronte);
+  fd.append("file", new File([await riduci(file)], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }));
+  return adminApi.postForm<Scan>(`${B}/scans/back`, fd);
+}
+
 /** "carta12_retro.jpg" → "carta12": il retro va con il fronte di nome
  * uguale. null se il file non e' un retro. */
 export function nomeDelFronte(nome: string): string | null {

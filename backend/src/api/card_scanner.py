@@ -490,6 +490,26 @@ def analyze_scan(
     return _scan_response(scan)
 
 
+@router.post("/scans/back", response_model=ScanResponse)
+def upload_back_by_name(
+    fronte: str = Form(..., min_length=1, max_length=200),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    """Il retro di uno scan che non e' piu' in coda (gia' confermato),
+    trovato dal nome del file del fronte ("carta12" per "carta12_retro"):
+    per rifare i retro venuti male basta ritrascinarli nella pagina."""
+    trovati = (db.query(CardScan)
+               .filter(CardScan.status != CardScanStatus.DISCARDED,
+                       CardScan.original_filename.like(f"{fronte}.%"))
+               .order_by(CardScan.id.desc()).all())
+    scan = next((x for x in trovati if Path(x.original_filename).stem == fronte), None)
+    if scan is None:
+        raise HTTPException(404, "nessun fronte con questo nome")
+    return upload_back(scan.id, file, db, _admin)
+
+
 @router.post("/scans/{scan_id}/back", response_model=ScanResponse)
 def upload_back(
     scan_id: int,
@@ -506,16 +526,24 @@ def upload_back(
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, f"Immagine non leggibile: {exc}") from exc
-    if scan.back_image_url:
-        storage.delete_file_for_url(scan.back_image_url)
+    vecchio = scan.back_image_url
     scan.back_image_url = card_sfondo.salva("scans", scan.id, retro)
+    da_cancellare = [vecchio] if vecchio else []
     # Retro arrivato dopo la conferma (lo script giornaliero, un giorno
-    # dopo il fronte): va anche fra le foto della carta.
+    # dopo il fronte): va anche fra le foto della carta. Se un retro c'era
+    # gia' (ricaricato perche' venuto male) lo si sostituisce al suo posto.
     if scan.personal_card_id:
         card = db.query(PersonalCard).filter(PersonalCard.id == scan.personal_card_id).first()
         if card is not None:
-            card.images = [u for u in (card.images or []) if u] + [scan.back_image_url]
+            immagini = [u for u in (card.images or []) if u]
+            if vecchio and vecchio in immagini:
+                card.images = [scan.back_image_url if u == vecchio else u for u in immagini]
+            else:
+                card.images = immagini + [scan.back_image_url]
+            da_cancellare = cl.file_non_condivisi(db, da_cancellare, card.id)
     db.commit()
+    for url in da_cancellare:
+        storage.delete_file_for_url(url)
     bp_id = (scan.features or {}).get("blueprint_id") or (
         scan.candidates[0]["blueprint_id"] if scan.candidates else None)
     if bp_id:

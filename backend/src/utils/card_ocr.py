@@ -181,7 +181,11 @@ def crop_to_card(img: Image.Image) -> Image.Image:
     l'immagine com'e': meglio un bordo in piu' che mezza carta in meno.
     """
     fondo = Image.new("RGB", img.size, img.getpixel((2, 2)))
-    diff = ImageChops.difference(img, fondo).convert("L")
+    # Il canale che si discosta di piu', non la luminosita': il bordo blu
+    # scuro del retro (0, 0, 70) in grigio vale 8 e sembrava il nero dello
+    # scanner, e il ritaglio mangiava il bordo.
+    r, g, b = ImageChops.difference(img, fondo).split()
+    diff = ImageChops.lighter(ImageChops.lighter(r, g), b)
     diff = diff.point(lambda p: 255 if p > 40 else 0).filter(ImageFilter.MedianFilter(5))
     box = diff.getbbox()
     if not box:
