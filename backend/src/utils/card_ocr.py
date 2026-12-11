@@ -204,36 +204,9 @@ def upright(img: Image.Image) -> Image.Image:
 
 
 def prepare(raw: bytes) -> Image.Image:
-    card = upright(crop_to_card(load_image(raw)))
-    return card.rotate(-orientation(card), expand=True) if is_available() else card
+    """Il retro: ritagliato, senza rotazioni automatiche (come read_card)."""
+    return upright(crop_to_card(load_image(raw)))
 
-
-RE_OSD = re.compile(r"Rotate:\s*(\d+).*?Orientation confidence:\s*([\d.]+)", re.S)
-
-
-def orientation(card: Image.Image) -> int:
-    """Gradi di cui ruotare (in senso orario) per raddrizzare la carta,
-    secondo l'OSD di Tesseract. Sotto una confidenza minima si lascia
-    com'e': una carta dritta girata per sbaglio e' peggio di niente."""
-    g = _grigio(card, OCR_CARD_HEIGHT / card.height)
-    buf = io.BytesIO()
-    g.save(buf, format="PNG")
-    try:
-        res = subprocess.run(
-            ["tesseract", "stdin", "stdout", "--psm", "0"],
-            input=buf.getvalue(), capture_output=True, timeout=OCR_TIMEOUT, env=_ENV_TESSERACT,
-        )
-    except (subprocess.TimeoutExpired, OSError):
-        # Tesseract lento, mancante o rotto: la foto resta com'e', ma il
-        # caricamento non deve fallire per questo.
-        return 0
-    m = RE_OSD.search(res.stdout.decode("utf-8", errors="ignore"))
-    if not m or float(m.group(2)) < 0.5:
-        return 0
-    return int(m.group(1)) % 360
-
-
-# ── Tesseract ─────────────────────────────────────────────────────
 
 def _tesseract(img: Image.Image, psm: int, whitelist: Optional[str] = None) -> str:
     if not is_available():
@@ -516,36 +489,15 @@ def parse_codes(testi: dict, game_hint: Optional[str] = None,
     return out
 
 
-def _parole_vere(testo: str) -> int:
-    """Parole di almeno quattro lettere: tante su una carta dritta, quasi
-    nessuna su una capovolta (dove l'OCR legge solo frammenti)."""
-    return len(re.findall(r"[A-Za-zÀ-ÿ]{4,}", testo or ""))
-
-
 def read_card(raw: bytes, game_hint: Optional[str] = None, appreso: Optional[dict] = None) -> tuple:
-    """Scan grezzo → (immagine ritagliata e raddrizzata, LetturaCarta).
+    """Scan grezzo → (immagine ritagliata, LetturaCarta).
 
-    Se il numero non salta fuori si prova la carta capovolta, ma la si
-    tiene solo se si legge MEGLIO: su un testo al rovescio Tesseract
-    trova comunque qualcosa che somiglia a "594/007"."""
+    La carta resta com'e' stata caricata: niente rotazioni automatiche
+    (l'OSD di Tesseract a volte capovolgeva carte dritte). Se e' storta
+    c'e' il pulsante "ruota" nella pagina. Solo uno scan orizzontale si
+    mette in verticale: le carte lo sono sempre."""
     card = upright(crop_to_card(load_image(raw)))
-    # L'orientamento (OSD) gira insieme alle letture della carta com'e':
-    # quasi sempre e' gia' dritta e le letture servono cosi'. Se va girata
-    # si rilegge girata, come prima.
-    with ThreadPoolExecutor(max_workers=1) as ex:
-        giro = ex.submit(orientation, card) if is_available() else None
-        testi = ocr_card(card)
-        gradi = giro.result() if giro is not None else 0
-    if gradi:
-        card = card.rotate(-gradi, expand=True)
-        testi = ocr_card(card)
-    lettura = parse_codes(testi, game_hint, appreso)
-    if not lettura.number:
-        girata = card.rotate(180)
-        seconda = parse_codes(ocr_card(girata), game_hint, appreso)
-        if seconda.number and _parole_vere(seconda.full_text) > _parole_vere(lettura.full_text):
-            seconda.rotated = 180
-            card, lettura = girata, seconda
+    lettura = parse_codes(ocr_card(card), game_hint, appreso)
     # Nessuna lingua latina dalle parole: forse e' asiatica. Solo allora,
     # perche' e' una lettura in piu' (e lenta: tre modelli insieme).
     if lettura.language in (None, "jp"):

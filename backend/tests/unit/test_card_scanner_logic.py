@@ -393,17 +393,6 @@ def test_calibrated_foil_threshold_changes_the_answer():
     assert r["value"] is True and r["calibrated"] is True
 
 
-def test_orientation_without_tesseract_leaves_the_photo_as_is(monkeypatch):
-    """Tesseract mancante (come in CI) o rotto: niente rotazione, niente errore."""
-    import subprocess
-    from utils import card_ocr
-
-    def manca(*a, **kw):
-        raise FileNotFoundError("tesseract")
-    monkeypatch.setattr(subprocess, "run", manca)
-    assert card_ocr.orientation(Image.new("RGB", (630, 880), "navy")) == 0
-
-
 def test_parallel_ocr_puts_each_reading_in_its_place(monkeypatch):
     """Le letture girano insieme: ognuna deve finire nella sua zona (nome,
     numero, carta intera) come leggendole una per volta."""
