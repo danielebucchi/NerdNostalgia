@@ -283,9 +283,78 @@ def _carta_del_sito(db: Session, item: VintedItem) -> Optional[Article]:
     return trovati[0] if len(trovati) == 1 else None
 
 
+def _stacca_da_vinted(article: Article) -> None:
+    """L'annuncio Vinted venduto non e' piu' di questo articolo: quelli che
+    restano li rimetti tu, con un annuncio nuovo."""
+    article.vinted_item_id = None
+    article.vinted_url = None
+    article.vinted_status = VintedStatus.NOT_LISTED
+
+
+def _venduto_un_pezzo(db: Session, article: Article) -> bool:
+    """Venduto su Vinted un pezzo di un articolo che ne ha di piu' (una carta
+    da 2 copie): non e' venduto tutto. Si stacca l'annuncio Vinted, la
+    quantita' scende di 1 qui e su ogni piattaforma collegata, e l'articolo
+    resta in vendita. False se l'articolo ha un pezzo solo (venduto tutto).
+
+    L'annuncio venduto resta su Vinted e la sync lo rivede: il suo id resta
+    segnato sulla carta (vendite_contate), cosi' non toglie un'altra copia."""
+    from models.db import PersonalCard, PersonalCardStatus
+    from utils import card_listing as cl
+    item_id = article.vinted_item_id
+    prezzo = float(article.vinted_price or article.price or 0)
+    card = (db.query(PersonalCard)
+            .filter(PersonalCard.article_id == article.id, PersonalCard.status != PersonalCardStatus.SOLD)
+            .first())
+    if card is not None:
+        contate = dict(card.vendite_contate or {})
+        viste = [int(x) for x in contate.get("vinted") or []]
+        if item_id is not None and int(item_id) in viste:
+            _stacca_da_vinted(article)  # gia' contata: solo riagganciata dal titolo
+            db.commit()
+            return True
+        if int(card.quantity or 1) <= 1:
+            return False
+        if item_id is not None:
+            contate["vinted"] = viste + [int(item_id)]
+            card.vendite_contate = contate
+        _stacca_da_vinted(article)
+        db.commit()
+        da_sistemare = cl.vendita_parziale(db, card, "vinted", 1, prezzo)
+        LOGGER.info("Carta %s: venduta 1 copia su Vinted, ne restano %s%s", card.id, card.quantity,
+                    f" (da sistemare a mano su {', '.join(da_sistemare)})" if da_sistemare else "")
+        return True
+
+    # Articolo che non viene dallo scanner (un gioco con piu' pezzi).
+    if (article.quantity or 1) - (article.quantity_sold or 0) <= 1:
+        return False
+    article.quantity = (article.quantity or 1) - 1
+    _stacca_da_vinted(article)
+    db.commit()
+    restano = (article.quantity or 1) - (article.quantity_sold or 0)
+    if article.cardtrader_product_id:
+        try:
+            from utils import cardtrader_client as ct
+            ct.update_product(article.cardtrader_product_id, quantity=restano)
+        except Exception as exc:  # noqa: BLE001 — la vendita e' gia' avvenuta
+            LOGGER.warning("Articolo %s: quantita' non aggiornata su CardTrader: %s", article.id, exc)
+    if article.ebay_listing_id:
+        try:
+            from utils import article_ebay
+            article_ebay.publish(db, article)
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            LOGGER.warning("Articolo %s: quantita' non aggiornata su eBay: %s", article.id, exc)
+    LOGGER.info("Articolo %s: venduto 1 pezzo su Vinted, ne restano %s", article.id, restano)
+    return True
+
+
 def _venduto_su_vinted(db: Session, article: Article) -> None:
     """Venduto su Vinted: venduto anche sul sito, e la carta collegata (se
-    e' una carta dello scanner) via da CardTrader ed eBay."""
+    e' una carta dello scanner) via da CardTrader ed eBay. Se di pezzi ce
+    n'erano di piu', ne scende uno e basta (_venduto_un_pezzo)."""
+    if _venduto_un_pezzo(db, article):
+        return
     article.status = ArticleStatus.SOLD
     article.vinted_status = VintedStatus.SOLD
     if not article.sold_at:

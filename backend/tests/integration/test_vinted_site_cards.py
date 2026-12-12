@@ -115,3 +115,62 @@ def test_sold_on_the_site_is_sold_on_vinted_too(client, admin_headers, db_sessio
     db_session.expire_all()
     art = db_session.get(Article, art_id)
     assert (art.status, art.vinted_status) == (ArticleStatus.SOLD, VintedStatus.SOLD)
+
+
+def test_one_of_two_copies_sold_on_vinted_lowers_the_quantity_everywhere(client, admin_headers, db_session,
+                                                                          mondo_finto):
+    """Eevee ex da 2 copie, una venduta su Vinted: non e' venduta tutta.
+    L'annuncio Vinted si stacca (l'altra la rimetti a mano), la quantita'
+    scende a 1 sul sito e sugli altri canali, la copia va nelle Vendute. La
+    sync che rivede l'annuncio venduto non toglie un'altra copia."""
+    from utils.card_listing import vinted_title
+    card, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    card.quantity = 2
+    db_session.commit()
+    client.post(f"/api/card-scanner/cards/{card.id}/site", headers=admin_headers)
+    client.patch(f"/api/articles/{art_id}/vinted", headers=admin_headers, json={
+        "vinted_status": "LISTED", "vinted_url": "https://www.vinted.it/items/5123456791-eevee"})
+
+    _sync(client, admin_headers, _annuncio(5123456791, vinted_title(card), stato="sold"))
+    db_session.expire_all()
+    art = db_session.get(Article, art_id)
+    assert art.status == ArticleStatus.PUBLISHED and art.quantity == 1
+    assert (art.vinted_item_id, art.vinted_status) == (None, VintedStatus.NOT_LISTED)
+    card = db_session.get(PersonalCard, card.id)
+    assert (card.status, card.quantity) == ("IN_STOCK", 1)
+    assert card.cardtrader_product_id is not None   # resta su CardTrader, con 1 copia
+    venduta = db_session.query(PersonalCard).filter(PersonalCard.copia_di == card.id).one()
+    assert (venduta.status, venduta.quantity, venduta.sold_platform, float(venduta.sale_price)) == \
+        ("SOLD", 1, "vinted", 3.5)
+
+    # Giro dopo: l'annuncio venduto c'e' ancora e il titolo lo riaggancerebbe.
+    _sync(client, admin_headers, _annuncio(5123456791, vinted_title(card), stato="sold"))
+    db_session.expire_all()
+    art = db_session.get(Article, art_id)
+    assert art.status == ArticleStatus.PUBLISHED and art.vinted_item_id is None
+    assert db_session.get(PersonalCard, card.id).quantity == 1
+    assert db_session.query(PersonalCard).filter(PersonalCard.copia_di == card.id).count() == 1
+
+
+def test_last_copy_sold_on_vinted_is_sold_everywhere(client, admin_headers, db_session, mondo_finto):
+    card, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    client.patch(f"/api/articles/{art_id}/vinted", headers=admin_headers, json={
+        "vinted_status": "LISTED", "vinted_url": "https://www.vinted.it/items/5123456792-eevee"})
+    _sync(client, admin_headers, _annuncio(5123456792, "qualsiasi", stato="sold"))
+    db_session.expire_all()
+    assert db_session.get(Article, art_id).status == ArticleStatus.SOLD
+    assert db_session.get(PersonalCard, card.id).status == "SOLD"
+
+
+def test_article_with_more_pieces_sold_on_vinted_keeps_the_rest(client, admin_headers, db_session, mondo_finto):
+    """Un articolo qualsiasi (non dallo scanner) da 3 pezzi: ne scende uno."""
+    gioco = {"item_id": 6100, "title": "Super Mario 64 Nintendo 64", "price": 30, "status": None,
+             "url": "https://www.vinted.it/items/6100-mario", "catalog_branch_title": "Videogiochi"}
+    _sync(client, admin_headers, gioco)
+    art = db_session.query(Article).filter(Article.vinted_item_id == 6100).one()
+    art.quantity = 3
+    db_session.commit()
+    _sync(client, admin_headers, {**gioco, "status": "sold"})
+    db_session.expire_all()
+    art = db_session.get(Article, art.id)
+    assert (art.status, art.quantity, art.vinted_item_id) == (ArticleStatus.PUBLISHED, 2, None)
