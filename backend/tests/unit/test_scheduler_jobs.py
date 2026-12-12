@@ -33,3 +33,18 @@ def test_everything_by_default(monkeypatch):
 
 def test_disable_scheduler_still_turns_everything_off(monkeypatch):
     assert _avvia(monkeypatch, DISABLE_SCHEDULER="1") == set()
+
+
+def test_price_guide_update_is_paused(monkeypatch):
+    """Fermato a mano: c'e' (si riaccende con GUIDA_PREZZI_IN_PAUSA = False)
+    ma non ha una prossima esecuzione, neanche all'avvio."""
+    for k in ("DISABLE_SCHEDULER", "DISABLE_VINTED_SYNC"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(scheduler, "_scheduler", None)
+    monkeypatch.setattr(scheduler, "_price_guide_da_rifare", lambda: True)
+    scheduler.start_scheduler()
+    try:
+        assert scheduler._scheduler.get_job("price_guide").next_run_time is None
+        assert scheduler._scheduler.get_job("price_guide_match").next_run_time is not None
+    finally:
+        scheduler.stop_scheduler()

@@ -237,6 +237,11 @@ def _telegram_ripesca_job():
         db.close()
 
 
+# Aggiornamento settimanale della guida prezzi fermato da Daniele
+# (dicembre 2026): False per riaccenderlo.
+GUIDA_PREZZI_IN_PAUSA = True
+
+
 def _price_guide_job():
     from utils import price_guide
     db = SessionLocal()
@@ -510,8 +515,15 @@ def start_scheduler() -> None:
     # Guida prezzi delle carte Pokémon (pagine pubbliche "quanto vale"):
     # domenica alle 02:00, e pochi minuti dopo l'avvio se e' vuota o fatta
     # da una versione precedente del codice.
-    # (next_run_time=None metterebbe il job in pausa: si passa solo se serve.)
-    subito = {"next_run_time": datetime.now(tz=APP_TZ) + timedelta(minutes=5)} if _price_guide_da_rifare() else {}
+    # (next_run_time=None mette il job in pausa: si passa solo se serve.)
+    # In pausa con GUIDA_PREZZI_IN_PAUSA: i prezzi della guida restano quelli
+    # dell'ultimo aggiornamento finche' non lo si riaccende.
+    if GUIDA_PREZZI_IN_PAUSA:
+        subito = {"next_run_time": None}
+    elif _price_guide_da_rifare():
+        subito = {"next_run_time": datetime.now(tz=APP_TZ) + timedelta(minutes=5)}
+    else:
+        subito = {}
     _scheduler.add_job(
         _price_guide_job,
         CronTrigger(day_of_week="sun", hour=2, minute=0),
