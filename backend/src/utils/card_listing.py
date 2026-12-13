@@ -769,6 +769,20 @@ def _copia_foto(card: PersonalCard, article: Article) -> list:
     return urls
 
 
+# Le carte di Luca: owned_by sulla carta, carta_luca sull'articolo del sito
+# (il filtro "Carte di Luca" della lista articoli).
+LUCA = "Luca"
+
+
+def segna_di_luca(card: PersonalCard, di_luca: bool) -> None:
+    if di_luca:
+        card.owned_by = LUCA
+    elif card.owned_by == LUCA:
+        card.owned_by = None
+    if card.article is not None:
+        card.article.carta_luca = di_luca
+
+
 def publish_site(db: Session, card: PersonalCard, admin_id: int) -> Dict[str, Any]:
     """Mette la carta in vetrina. Se l'articolo c'e' gia' lo riallinea
     (prezzo, quantita', testi) e lo ripubblica."""
@@ -798,6 +812,8 @@ def publish_site(db: Session, card: PersonalCard, admin_id: int) -> Dict[str, An
     article.card_reverse = bool(card.reverse)
     article.card_first_edition = bool(card.first_edition)
     article.cost = card.purchase_cost
+    if card.owned_by == LUCA:
+        article.carta_luca = True
     if nuovo or not article.images:
         article.images = _copia_foto(card, article)
     if not article.images:

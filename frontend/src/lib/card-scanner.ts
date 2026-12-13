@@ -189,6 +189,11 @@ export function nomeEspansione(c: { expansion_name?: string | null; expansion_na
   return c.expansion_name ? `${c.expansion_name_it} (${c.expansion_name})` : c.expansion_name_it;
 }
 
+/** Segna (o toglie) "carta di Luca" su piu' carte della collezione. */
+export function segnaDiLuca(ids: number[], diLuca: boolean): Promise<{ aggiornate: number }> {
+  return adminApi.post<{ aggiornate: number }>(`${B}/cards/luca`, { ids, di_luca: diLuca });
+}
+
 /** Gira di 90° in senso orario il fronte o il retro dello scan. */
 export function ruotaScan(scanId: number, lato: "fronte" | "retro"): Promise<Scan> {
   return adminApi.post<Scan>(`${B}/scans/${scanId}/ruota?lato=${lato}`, {});

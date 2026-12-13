@@ -22,6 +22,7 @@ import {
   caricaRetro,
   caricaRetroPerNome,
   ruotaScan,
+  segnaDiLuca,
   nomeEspansione,
   caricaScan,
   riprendiScan,
@@ -98,6 +99,9 @@ interface Impostazioni {
   condizione: string; // "" = dalla stima sullo scan
   lingua: string;
   valutaSubito: boolean;
+  /** Le carte confermate in questa sessione sono di Luca. Non si ricorda
+   * ricaricando la pagina: dimenticarlo acceso segnerebbe le nostre. */
+  diLuca: boolean;
 }
 
 export default function ScannerCartePage() {
@@ -108,6 +112,7 @@ export default function ScannerCartePage() {
     condizione: "",
     lingua: "",
     valutaSubito: true,
+    diLuca: false,
   });
   const [coda, setCoda] = useState<Scan[]>([]);
   const [carte, setCarte] = useState<PersonalCard[]>([]);
@@ -431,6 +436,15 @@ function ImpostazioniScan({
           onChange={(e) => setImp((i) => ({ ...i, valutaSubito: e.target.checked }))}
         />
         Valuta subito alla conferma (CardTrader + venduti eBay)
+      </label>
+      <label className={"flex items-center gap-2 text-xs -mt-1 w-fit " + (imp.diLuca ? "text-ink font-semibold" : "text-ink-soft")}>
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-lilac-deep"
+          checked={imp.diLuca}
+          onChange={(e) => setImp((i) => ({ ...i, diLuca: e.target.checked }))}
+        />
+        🃏 Carte di Luca (quelle che confermi ora; sul sito col segno &quot;Carta di Luca&quot;)
       </label>
 
       {/* Indice, apprendimento e scanner Windows: si guardano di rado */}
@@ -910,6 +924,7 @@ function datiConferma(s: Scan, c: Candidato, imp: Impostazioni) {
     language: imp.lingua || s.ocr.language || null,
     quantity: 1,
     price_now: imp.valutaSubito,
+    di_luca: imp.diLuca,
   };
 }
 
@@ -1512,6 +1527,23 @@ function Collezione({
   const sostituisci = (c: PersonalCard) => setCarte((cs) => cs.map((x) => (x.id === c.id ? c : x)));
   const scelte = carte.filter((c) => selezione.has(c.id));
 
+  async function segnaLuca(diLuca: boolean) {
+    const ids = scelte.map((c) => c.id);
+    if (!ids.length) return;
+    setBusy(true);
+    setEsito(null);
+    try {
+      await segnaDiLuca(ids, diLuca);
+      setCarte((cs) => cs.map((c) => (ids.includes(c.id)
+        ? { ...c, owned_by: diLuca ? "Luca" : c.owned_by === "Luca" ? null : c.owned_by } : c)));
+      setEsito(`${ids.length} ${diLuca ? "segnate come carte di Luca" : "non più di Luca"}`);
+    } catch (e) {
+      setEsito(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function inBlocco(etichetta: string, fn: (c: PersonalCard) => Promise<unknown>) {
     if (!scelte.length) return;
     setBusy(true);
@@ -1806,6 +1838,14 @@ function Collezione({
         <button type="button" className="btn btn-primary text-xs disabled:opacity-50" disabled={busy || !selezione.size}
           onClick={() => setPannello((v) => !v)} aria-expanded={pannello}>
           🛒 Metti in vendita…
+        </button>
+        <button type="button" className="btn btn-ghost text-xs disabled:opacity-50" disabled={busy || !selezione.size}
+          onClick={() => segnaLuca(true)}>
+          🃏 Di Luca
+        </button>
+        <button type="button" className="btn btn-ghost text-xs disabled:opacity-50" disabled={busy || !selezione.size}
+          onClick={() => segnaLuca(false)}>
+          Non di Luca
         </button>
         <button type="button" className="btn btn-ghost text-xs text-pink-ink disabled:opacity-50" disabled={busy || !selezione.size}
           onClick={() => {
@@ -2215,6 +2255,7 @@ function RigaCarta({
         {c.quantity > 1 && ` · ×${c.quantity}`}
         {c.status !== "IN_STOCK" && ` · ${c.status}`}
       </span>
+      {c.owned_by === "Luca" && <span className="chip chip-lilac text-[10px] mt-0.5 inline-flex">🃏 di Luca</span>}
       {c.status === "SOLD" && (
         <span className="block text-xs text-ink mt-0.5">
           💰 venduta{c.sold_platform ? ` su ${c.sold_platform}` : ""}{c.sale_price ? ` a ${eur(c.sale_price)}` : ""}

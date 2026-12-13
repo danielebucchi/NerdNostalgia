@@ -1646,3 +1646,39 @@ def test_hand_written_title_survives_republishing(client, admin_headers, db_sess
 
     client.patch(f"/api/articles/{art_id}", headers=admin_headers, json={"title": automatico})
     assert client.get(f"/api/articles/{art_id}").json()["titolo_a_mano"] is False
+
+
+def test_lucas_cards_from_the_scanner_reach_the_site_marked(client, admin_headers, db_session):
+    """Impostazione "Carte di Luca" nello scanner: la carta nasce di Luca,
+    l'articolo del sito col segno; e le sue copie non si sommano alle nostre."""
+    from models.db import Article, PersonalCard
+    scan = _carica(client, admin_headers).json()
+    carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
+                        json={"blueprint_id": 10, "di_luca": True}, headers=admin_headers).json()
+    assert carta["owned_by"] == "Luca"
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    assert db_session.get(Article, art_id).carta_luca is True
+
+    nostra = _carica(client, admin_headers).json()
+    seconda = client.post(f"/api/card-scanner/scans/{nostra['id']}/confirm",
+                          json={"blueprint_id": 10, "price_now": False, "come_copia": True},
+                          headers=admin_headers).json()
+    assert seconda["id"] != carta["id"] and seconda["owned_by"] is None
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, carta["id"]).quantity == 1
+
+
+def test_cards_marked_as_lucas_in_bulk(client, admin_headers, db_session):
+    from models.db import Article, PersonalCard
+    a, b = _carta_confermata(client, admin_headers), _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{a['id']}/site", headers=admin_headers).json()["article_id"]
+    r = client.post("/api/card-scanner/cards/luca", json={"ids": [a["id"], b["id"]], "di_luca": True},
+                    headers=admin_headers)
+    assert r.status_code == 200 and r.json() == {"aggiornate": 2}
+    db_session.expire_all()
+    assert [db_session.get(PersonalCard, x["id"]).owned_by for x in (a, b)] == ["Luca", "Luca"]
+    assert db_session.get(Article, art_id).carta_luca is True
+    client.post("/api/card-scanner/cards/luca", json={"ids": [a["id"]], "di_luca": False}, headers=admin_headers)
+    db_session.expire_all()
+    assert db_session.get(PersonalCard, a["id"]).owned_by is None
+    assert db_session.get(Article, art_id).carta_luca is False

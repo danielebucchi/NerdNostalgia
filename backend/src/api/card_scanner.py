@@ -608,6 +608,9 @@ class ConfirmRequest(BaseModel):
     # "Aggiungi come copia": la carta identica gia' in collezione sale di
     # quantita' anche senza "_02" nel nome del file.
     come_copia: bool = False
+    # Carta di Luca (impostazione della sessione nello scanner): sul sito
+    # l'articolo nasce col segno "Carta di Luca".
+    di_luca: bool = False
 
 
 @router.post("/scans/{scan_id}/confirm", response_model=PersonalCardResponse)
@@ -663,7 +666,10 @@ def confirm_scan(
                         PersonalCard.language == lingua,
                         PersonalCard.reverse == reverse,
                         PersonalCard.first_edition == prima,
-                        PersonalCard.status == PersonalCardStatus.IN_STOCK)
+                        PersonalCard.status == PersonalCardStatus.IN_STOCK,
+                        # le copie di Luca e le nostre restano carte separate
+                        (PersonalCard.owned_by == cl.LUCA) if payload.di_luca
+                        else or_(PersonalCard.owned_by.is_(None), PersonalCard.owned_by != cl.LUCA))
                 .order_by(PersonalCard.id).first())
     if copia_di is not None:
         voci_prima = ebay_variations.stato_voci(db, copia_di)
@@ -697,6 +703,7 @@ def confirm_scan(
         first_edition=prima,
         purchase_date=date.today(),
         purchase_source="scanner",
+        owned_by=cl.LUCA if payload.di_luca else None,
     )
     db.add(card)
     db.commit()
@@ -1174,6 +1181,22 @@ def copertine_retroattive(limite: int = Query(100, ge=1, le=1000), db: Session =
     le foto della carta e del suo articolo. Si richiama finche' `finito` e'
     vero; rifarlo non ne aggiunge una seconda."""
     return card_sfondo.copertine_retroattive(db, limite)
+
+
+class LucaRequest(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=500)
+    di_luca: bool
+
+
+@router.post("/cards/luca")
+def segna_di_luca(payload: LucaRequest, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Segna (o toglie il segno) "carta di Luca" su piu' carte insieme, e
+    sugli articoli del sito che ne vengono."""
+    carte = db.query(PersonalCard).filter(PersonalCard.id.in_(payload.ids)).all()
+    for card in carte:
+        cl.segna_di_luca(card, payload.di_luca)
+    db.commit()
+    return {"aggiornate": len(carte)}
 
 
 def _foto_della_carta(card: PersonalCard) -> List[Path]:
