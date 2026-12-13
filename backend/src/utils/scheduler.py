@@ -87,6 +87,18 @@ def _andamento_job():
         db.close()
 
 
+def _vendite_luca_job():
+    """Il primo del mese: le carte di Luca vendute nel mese prima, per email."""
+    from utils import vendite_luca
+    db = SessionLocal()
+    try:
+        vendite_luca.invia(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Email delle vendite di Luca non inviata: %s", exc)
+    finally:
+        db.close()
+
+
 def _ebay_traffico_job():
     """Ogni notte: visite e impressioni delle inserzioni eBay (ultimi 30 giorni)."""
     from utils import ebay_traffico
@@ -382,6 +394,15 @@ def start_scheduler() -> None:
         _andamento_job,
         CronTrigger(day_of_week="mon", hour=8, minute=30),
         id="weekly_andamento",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Il primo del mese alle 8:00: le carte di Luca vendute nel mese prima.
+    _scheduler.add_job(
+        _vendite_luca_job,
+        CronTrigger(day=1, hour=8, minute=0),
+        id="luca_monthly_sales",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
