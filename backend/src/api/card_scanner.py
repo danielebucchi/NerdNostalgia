@@ -608,8 +608,9 @@ class ConfirmRequest(BaseModel):
     # "Aggiungi come copia": la carta identica gia' in collezione sale di
     # quantita' anche senza "_02" nel nome del file.
     come_copia: bool = False
-    # Carta di Luca (impostazione della sessione nello scanner): sul sito
-    # l'articolo nasce col segno "Carta di Luca".
+    # Carta di Luca (impostazione della sessione nello scanner): le copie
+    # confermate sono sue. Stessa carta e stesso articolo delle nostre, ma
+    # contate a parte e vendute per prime.
     di_luca: bool = False
 
 
@@ -666,14 +667,14 @@ def confirm_scan(
                         PersonalCard.language == lingua,
                         PersonalCard.reverse == reverse,
                         PersonalCard.first_edition == prima,
-                        PersonalCard.status == PersonalCardStatus.IN_STOCK,
-                        # le copie di Luca e le nostre restano carte separate
-                        (PersonalCard.owned_by == cl.LUCA) if payload.di_luca
-                        else or_(PersonalCard.owned_by.is_(None), PersonalCard.owned_by != cl.LUCA))
+                        PersonalCard.status == PersonalCardStatus.IN_STOCK)
                 .order_by(PersonalCard.id).first())
     if copia_di is not None:
         voci_prima = ebay_variations.stato_voci(db, copia_di)
         copia_di.quantity = int(copia_di.quantity or 1) + payload.quantity
+        # Le copie di Luca stanno nella stessa carta, contate a parte.
+        if payload.di_luca:
+            copia_di.copie_luca = int(copia_di.copie_luca or 0) + payload.quantity
         scan.status = CardScanStatus.CONFIRMED
         scan.personal_card_id = copia_di.id
         db.commit()
@@ -703,7 +704,7 @@ def confirm_scan(
         first_edition=prima,
         purchase_date=date.today(),
         purchase_source="scanner",
-        owned_by=cl.LUCA if payload.di_luca else None,
+        copie_luca=payload.quantity if payload.di_luca else 0,
     )
     db.add(card)
     db.commit()
@@ -890,6 +891,8 @@ class CorrectRequest(BaseModel):
     reverse: Optional[bool] = None
     first_edition: Optional[bool] = None
     quantity: Optional[int] = Field(None, ge=1, le=999)
+    # Di quantity, quante sono di Luca.
+    copie_luca: Optional[int] = Field(None, ge=0, le=999)
 
 
 class CorrectResponse(BaseModel):
@@ -913,10 +916,13 @@ def correct_card(card_id: int, payload: CorrectRequest, db: Session = Depends(ge
         cambiati = cl.correggi_carta(
             db, card, blueprint_id=payload.blueprint_id, condition=payload.condition,
             language=payload.language, reverse=payload.reverse,
-            first_edition=payload.first_edition, quantity=payload.quantity)
+            first_edition=payload.first_edition, quantity=payload.quantity,
+            copie_luca=payload.copie_luca)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    avvisi = cl.riallinea_canali(db, card, cambiati, _admin.id, voci_prima)
+    # Le copie di Luca non cambiano niente sui marketplace (il segno del sito
+    # lo mette correggi_carta).
+    avvisi = cl.riallinea_canali(db, card, cambiati - {"copie_luca"}, _admin.id, voci_prima)
     db.refresh(card)
     return CorrectResponse(card=_to_response(card), warnings=avvisi)
 
@@ -1190,8 +1196,8 @@ class LucaRequest(BaseModel):
 
 @router.post("/cards/luca")
 def segna_di_luca(payload: LucaRequest, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
-    """Segna (o toglie il segno) "carta di Luca" su piu' carte insieme, e
-    sugli articoli del sito che ne vengono."""
+    """Tutte le copie delle carte di Luca (o nessuna), e il segno sugli
+    articoli del sito che ne vengono."""
     carte = db.query(PersonalCard).filter(PersonalCard.id.in_(payload.ids)).all()
     for card in carte:
         cl.segna_di_luca(card, payload.di_luca)

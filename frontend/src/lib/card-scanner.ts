@@ -189,7 +189,7 @@ export function nomeEspansione(c: { expansion_name?: string | null; expansion_na
   return c.expansion_name ? `${c.expansion_name_it} (${c.expansion_name})` : c.expansion_name_it;
 }
 
-/** Segna (o toglie) "carta di Luca" su piu' carte della collezione. */
+/** Tutte le copie delle carte di Luca, o nessuna. */
 export function segnaDiLuca(ids: number[], diLuca: boolean): Promise<{ aggiornate: number }> {
   return adminApi.post<{ aggiornate: number }>(`${B}/cards/luca`, { ids, di_luca: diLuca });
 }
@@ -270,6 +270,7 @@ export const correggiCarta = (
     reverse?: boolean;
     first_edition?: boolean;
     quantity?: number;
+    copie_luca?: number;
   },
 ) => adminApi.patch<{ card: PersonalCard; warnings: Record<string, string> }>(`${B}/cards/${cardId}`, dati);
 

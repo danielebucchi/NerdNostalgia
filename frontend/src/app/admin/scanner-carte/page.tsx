@@ -444,7 +444,7 @@ function ImpostazioniScan({
           checked={imp.diLuca}
           onChange={(e) => setImp((i) => ({ ...i, diLuca: e.target.checked }))}
         />
-        🃏 Carte di Luca (quelle che confermi ora; sul sito col segno &quot;Carta di Luca&quot;)
+        🃏 Carte di Luca (quelle che confermi ora: stesso articolo delle nostre, vendute per prime)
       </label>
 
       {/* Indice, apprendimento e scanner Windows: si guardano di rado */}
@@ -1534,9 +1534,8 @@ function Collezione({
     setEsito(null);
     try {
       await segnaDiLuca(ids, diLuca);
-      setCarte((cs) => cs.map((c) => (ids.includes(c.id)
-        ? { ...c, owned_by: diLuca ? "Luca" : c.owned_by === "Luca" ? null : c.owned_by } : c)));
-      setEsito(`${ids.length} ${diLuca ? "segnate come carte di Luca" : "non più di Luca"}`);
+      setCarte((cs) => cs.map((c) => (ids.includes(c.id) ? { ...c, copie_luca: diLuca ? c.quantity : 0 } : c)));
+      setEsito(`${ids.length} cart${ids.length === 1 ? "a" : "e"}: ${diLuca ? "tutte le copie di Luca" : "nessuna copia di Luca"}`);
     } catch (e) {
       setEsito(msg(e));
     } finally {
@@ -1841,11 +1840,11 @@ function Collezione({
         </button>
         <button type="button" className="btn btn-ghost text-xs disabled:opacity-50" disabled={busy || !selezione.size}
           onClick={() => segnaLuca(true)}>
-          🃏 Di Luca
+          🃏 Tutte di Luca
         </button>
         <button type="button" className="btn btn-ghost text-xs disabled:opacity-50" disabled={busy || !selezione.size}
           onClick={() => segnaLuca(false)}>
-          Non di Luca
+          Nessuna di Luca
         </button>
         <button type="button" className="btn btn-ghost text-xs text-pink-ink disabled:opacity-50" disabled={busy || !selezione.size}
           onClick={() => {
@@ -2078,6 +2077,7 @@ function CorreggiCarta({
   const [reverse, setReverse] = useState(!!c.reverse);
   const [primaEd, setPrimaEd] = useState(!!c.first_edition);
   const [qty, setQty] = useState(c.quantity || 1);
+  const [luca, setLuca] = useState(c.copie_luca ?? 0);
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -2104,6 +2104,7 @@ function CorreggiCarta({
     if (reverse !== !!c.reverse) dati.reverse = reverse;
     if (primaEd !== !!c.first_edition) dati.first_edition = primaEd;
     if (qty !== c.quantity) dati.quantity = qty;
+    if (Math.min(luca, qty) !== (c.copie_luca ?? 0)) dati.copie_luca = Math.min(luca, qty);
     if (!Object.keys(dati).length) return onChiudi();
     const inVendita = c.cardtrader_product_id || c.ebay_listing_id || c.site_status === "PUBLISHED";
     if (inVendita && !window.confirm("La carta è in vendita: aggiorno anche le inserzioni (su CardTrader si ripubblica). Procedo?")) return;
@@ -2164,6 +2165,11 @@ function CorreggiCarta({
           Qtà
           <input type="number" min={1} className="input py-1 !w-16" value={qty}
             onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} />
+        </label>
+        <label className="flex items-center gap-1 text-ink-soft" title="Quante delle copie sono di Luca: si vendono per prime">
+          di cui di Luca
+          <input type="number" min={0} max={qty} className="input py-1 !w-16" value={Math.min(luca, qty)}
+            onChange={(e) => setLuca(Math.max(0, Math.min(qty, Number(e.target.value))))} />
         </label>
         <label className="flex items-center gap-1 text-ink-soft">
           <input type="checkbox" className="accent-lilac-deep" checked={reverse} onChange={(e) => setReverse(e.target.checked)} />
@@ -2255,7 +2261,14 @@ function RigaCarta({
         {c.quantity > 1 && ` · ×${c.quantity}`}
         {c.status !== "IN_STOCK" && ` · ${c.status}`}
       </span>
-      {c.owned_by === "Luca" && <span className="chip chip-lilac text-[10px] mt-0.5 inline-flex">🃏 di Luca</span>}
+      {(c.copie_luca ?? 0) > 0 && c.status !== "SOLD" && (
+        <span className="chip chip-lilac text-[10px] mt-0.5 inline-flex">
+          🃏 {c.copie_luca === c.quantity ? "di Luca" : `${c.copie_luca} di ${c.quantity} di Luca`}
+        </span>
+      )}
+      {c.status === "SOLD" && c.owned_by === "Luca" && (
+        <span className="chip chip-lilac text-[10px] mt-0.5 inline-flex">🃏 di Luca</span>
+      )}
       {c.status === "SOLD" && (
         <span className="block text-xs text-ink mt-0.5">
           💰 venduta{c.sold_platform ? ` su ${c.sold_platform}` : ""}{c.sale_price ? ` a ${eur(c.sale_price)}` : ""}

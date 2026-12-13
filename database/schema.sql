@@ -478,6 +478,7 @@ CREATE TABLE IF NOT EXISTS personal_cards (
     cardtrader_listed_at TIMESTAMP,
     ebay_listed_at TIMESTAMP,
     copia_di INTEGER,
+    copie_luca INTEGER NOT NULL DEFAULT 0,
     article_id INTEGER REFERENCES articles(id) ON DELETE SET NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

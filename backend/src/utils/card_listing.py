@@ -769,18 +769,75 @@ def _copia_foto(card: PersonalCard, article: Article) -> list:
     return urls
 
 
-# Le carte di Luca: owned_by sulla carta, carta_luca sull'articolo del sito
-# (il filtro "Carte di Luca" della lista articoli).
+# Le carte di Luca: nella stessa carta (e quindi nello stesso articolo e
+# nelle stesse inserzioni) delle nostre, ma contate a parte in copie_luca.
+# Alla vendita escono prima le sue, e diventano carte vendute con owned_by =
+# "Luca" (lo storico, e la mail del mese). L'articolo del sito ha il segno
+# carta_luca finche' di sue ne restano.
 LUCA = "Luca"
 
 
 def segna_di_luca(card: PersonalCard, di_luca: bool) -> None:
-    if di_luca:
-        card.owned_by = LUCA
-    elif card.owned_by == LUCA:
-        card.owned_by = None
+    """Tutte le copie della carta di Luca, o nessuna."""
+    card.copie_luca = int(card.quantity or 1) if di_luca else 0
+    _segno_articolo(card)
+
+
+def _segno_articolo(card: PersonalCard) -> None:
     if card.article is not None:
-        card.article.carta_luca = di_luca
+        card.article.carta_luca = int(card.copie_luca or 0) > 0
+
+
+def _venduta(card: PersonalCard, copie: int, di_luca: bool) -> PersonalCard:
+    """La carta venduta (copie della carta `card`), da aggiungere alla sessione."""
+    v = PersonalCard(**{col.name: getattr(card, col.name) for col in PersonalCard.__table__.columns
+                        if col.name not in _NON_COPIARE})
+    v.images = list(card.images or [])
+    v.quantity = copie
+    v.status = PersonalCardStatus.SOLD
+    v.copia_di = card.id
+    v.copie_luca = 0
+    v.owned_by = LUCA if di_luca else card.owned_by
+    return v
+
+
+def _avvisa_luca_finite(card: PersonalCard) -> None:
+    """Vendute tutte le copie di Luca di questa carta: lo si dice subito
+    (email + telefono). Best effort: la vendita e' gia' fatta."""
+    nome = f"{nome_vetrina(card)} #{card.id}"
+    testo = (f"Di {nome} ({card.collection or ''} {card.printed_code or card.card_number or ''}) "
+             f"non ci sono piu' copie di Luca: vendute tutte. "
+             + (f"Ne restano {card.quantity} nostre." if card.status != PersonalCardStatus.SOLD
+                else "La carta e' venduta tutta."))
+    LOGGER.info("Carte di Luca finite: %s", nome)
+    try:
+        from utils import notify
+        notify.invia("Carte di Luca finite", testo, tags="black_joker")
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Notifica copie di Luca finite non inviata: %s", exc)
+    try:
+        from utils.email import _config, send_email
+        send_email(to=_config()["to_admin"], subject=f"Carte di Luca finite: {nome_vetrina(card)}",
+                   text_body=testo)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Email copie di Luca finite non inviata: %s", exc)
+
+
+def vendita_totale_luca(db: Session, card: PersonalCard) -> None:
+    """La carta e' appena diventata VENDUTA tutta (sold_* gia' messi): le
+    copie di Luca vanno in una carta venduta sua, questa resta con le
+    nostre. Se erano tutte sue, la carta stessa e' di Luca."""
+    luca = min(int(card.copie_luca or 0), int(card.quantity or 1))
+    if luca <= 0:
+        return
+    if luca >= int(card.quantity or 1):
+        card.owned_by = LUCA
+    else:
+        db.add(_venduta(card, luca, di_luca=True))
+        card.quantity = int(card.quantity or 1) - luca
+    card.copie_luca = 0
+    db.commit()
+    _avvisa_luca_finite(card)
 
 
 def publish_site(db: Session, card: PersonalCard, admin_id: int) -> Dict[str, Any]:
@@ -812,8 +869,7 @@ def publish_site(db: Session, card: PersonalCard, admin_id: int) -> Dict[str, An
     article.card_reverse = bool(card.reverse)
     article.card_first_edition = bool(card.first_edition)
     article.cost = card.purchase_cost
-    if card.owned_by == LUCA:
-        article.carta_luca = True
+    article.carta_luca = int(card.copie_luca or 0) > 0
     if nuovo or not article.images:
         article.images = _copia_foto(card, article)
     if not article.images:
@@ -857,6 +913,7 @@ def on_article_sold(db: Session, article: Article, piattaforma: str = "sito") ->
     card.sold_platform = piattaforma
     card.sale_price = article.vinted_price if piattaforma == "vinted" and article.vinted_price else article.price
     db.commit()
+    vendita_totale_luca(db, card)
     for nome, fn, attiva in (("CardTrader", unpublish_cardtrader, card.cardtrader_product_id),
                              ("eBay", unpublish_ebay, card.ebay_listing_id)):
         if not attiva:
@@ -883,7 +940,7 @@ def file_non_condivisi(db: Session, urls, card_id: int) -> List[str]:
 _NON_COPIARE = {"id", "created_at", "updated_at", "article_id", "cardtrader_product_id",
                 "cardtrader_synced_at", "ebay_sku", "ebay_offer_id", "ebay_listing_id",
                 "ebay_group_key", "ebay_synced_at", "cardtrader_error", "ebay_error",
-                "vendite_contate", "status", "quantity", "copia_di"}
+                "vendite_contate", "status", "quantity", "copia_di", "copie_luca"}
 
 
 def vendita_parziale(db: Session, card: PersonalCard, piattaforma: str, copie: int,
@@ -897,19 +954,24 @@ def vendita_parziale(db: Session, card: PersonalCard, piattaforma: str, copie: i
     restano = int(card.quantity or 1) - copie
     if copie < 1 or restano < 1:
         raise ValueError("Vendita parziale: servono copie vendute tra 1 e la quantita' meno una")
-    venduta = PersonalCard(**{col.name: getattr(card, col.name) for col in PersonalCard.__table__.columns
-                              if col.name not in _NON_COPIARE})
-    venduta.images = list(card.images or [])
-    venduta.quantity = copie
-    venduta.status = PersonalCardStatus.SOLD
-    venduta.sold_date = _now().date()
-    venduta.sold_platform = piattaforma
-    venduta.sale_price = prezzo
-    venduta.copia_di = card.id
-    db.add(venduta)
+    # Prima le copie di Luca: una carta venduta sua, e il resto nostra.
+    luca = min(copie, int(card.copie_luca or 0))
+    for quante, di_luca in ((luca, True), (copie - luca, False)):
+        if quante < 1:
+            continue
+        venduta = _venduta(card, quante, di_luca)
+        venduta.sold_date = _now().date()
+        venduta.sold_platform = piattaforma
+        venduta.sale_price = prezzo
+        db.add(venduta)
     voci_prima = ebay_variations.stato_voci(db, card)
     card.quantity = restano
+    finite_luca = luca > 0 and luca == int(card.copie_luca or 0)
+    card.copie_luca = int(card.copie_luca or 0) - luca
+    _segno_articolo(card)
     db.commit()
+    if finite_luca:
+        _avvisa_luca_finite(card)
     admin_id = card.article.user_id if card.article is not None else 0
     avvisi = riallinea_canali(db, card, {"quantity"}, admin_id, voci_prima)
     for canale, motivo in avvisi.items():
@@ -941,7 +1003,7 @@ CAMBI_DI_CARTA = {"carta", "condition", "language", "reverse", "first_edition"}
 def correggi_carta(db: Session, card: PersonalCard, *, blueprint_id: Optional[int] = None,
                    condition: Optional[str] = None, language: Optional[str] = None,
                    reverse: Optional[bool] = None, first_edition: Optional[bool] = None,
-                   quantity: Optional[int] = None) -> set:
+                   quantity: Optional[int] = None, copie_luca: Optional[int] = None) -> set:
     """Applica la correzione e ritorna cosa e' cambiato. Cambiando carta
     nome, set e numero vengono dal blueprint, e i prezzi di mercato (che
     erano della carta sbagliata) si rifanno."""
@@ -961,10 +1023,14 @@ def correggi_carta(db: Session, card: PersonalCard, *, blueprint_id: Optional[in
         card.collection_it = None
         cambiati.add("carta")
     for campo, valore in (("condition", condition), ("language", (language or "").lower() or None),
-                          ("reverse", reverse), ("first_edition", first_edition), ("quantity", quantity)):
+                          ("reverse", reverse), ("first_edition", first_edition), ("quantity", quantity),
+                          ("copie_luca", copie_luca)):
         if valore is not None and getattr(card, campo) != valore:
             setattr(card, campo, valore)
             cambiati.add(campo)
+    # Le copie di Luca non possono essere piu' della quantita'.
+    card.copie_luca = max(0, min(int(card.copie_luca or 0), int(card.quantity or 1)))
+    _segno_articolo(card)
     db.commit()
     if "carta" in cambiati:
         from utils import card_pricing as cp

@@ -1648,14 +1648,14 @@ def test_hand_written_title_survives_republishing(client, admin_headers, db_sess
     assert client.get(f"/api/articles/{art_id}").json()["titolo_a_mano"] is False
 
 
-def test_lucas_cards_from_the_scanner_reach_the_site_marked(client, admin_headers, db_session):
-    """Impostazione "Carte di Luca" nello scanner: la carta nasce di Luca,
-    l'articolo del sito col segno; e le sue copie non si sommano alle nostre."""
+def test_lucas_copies_live_in_the_same_card_and_article(client, admin_headers, db_session):
+    """Impostazione "Carte di Luca": la copia e' sua ma nella stessa carta
+    (e nello stesso articolo) delle nostre, contata a parte."""
     from models.db import Article, PersonalCard
     scan = _carica(client, admin_headers).json()
     carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
                         json={"blueprint_id": 10, "di_luca": True}, headers=admin_headers).json()
-    assert carta["owned_by"] == "Luca"
+    assert (carta["copie_luca"], carta["owned_by"]) == (1, None)
     art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
     assert db_session.get(Article, art_id).carta_luca is True
 
@@ -1663,9 +1663,11 @@ def test_lucas_cards_from_the_scanner_reach_the_site_marked(client, admin_header
     seconda = client.post(f"/api/card-scanner/scans/{nostra['id']}/confirm",
                           json={"blueprint_id": 10, "price_now": False, "come_copia": True},
                           headers=admin_headers).json()
-    assert seconda["id"] != carta["id"] and seconda["owned_by"] is None
+    assert seconda["id"] == carta["id"]
     db_session.expire_all()
-    assert db_session.get(PersonalCard, carta["id"]).quantity == 1
+    card = db_session.get(PersonalCard, carta["id"])
+    assert (card.quantity, card.copie_luca) == (2, 1)
+    assert db_session.get(Article, art_id).quantity == 2
 
 
 def test_cards_marked_as_lucas_in_bulk(client, admin_headers, db_session):
@@ -1676,9 +1678,72 @@ def test_cards_marked_as_lucas_in_bulk(client, admin_headers, db_session):
                     headers=admin_headers)
     assert r.status_code == 200 and r.json() == {"aggiornate": 2}
     db_session.expire_all()
-    assert [db_session.get(PersonalCard, x["id"]).owned_by for x in (a, b)] == ["Luca", "Luca"]
+    assert [db_session.get(PersonalCard, x["id"]).copie_luca for x in (a, b)] == [1, 1]
     assert db_session.get(Article, art_id).carta_luca is True
     client.post("/api/card-scanner/cards/luca", json={"ids": [a["id"]], "di_luca": False}, headers=admin_headers)
     db_session.expire_all()
-    assert db_session.get(PersonalCard, a["id"]).owned_by is None
+    assert db_session.get(PersonalCard, a["id"]).copie_luca == 0
     assert db_session.get(Article, art_id).carta_luca is False
+
+
+def test_lucas_copies_are_sold_first_and_their_end_is_announced(client, admin_headers, db_session, monkeypatch):
+    """3 copie, 2 di Luca. Vendute 1 poi 1: sono le sue, e alla seconda
+    arriva l'avviso che le sue sono finite. Poi l'ultima, nostra."""
+    from models.db import Article, PersonalCard
+    from utils import card_listing as cl, notify
+    avvisi = []
+    monkeypatch.setattr(notify, "invia", lambda titolo, testo, **kw: avvisi.append((titolo, testo)))
+    carta = _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    card = db_session.get(PersonalCard, carta["id"])
+    card.quantity, card.copie_luca = 3, 2
+    db_session.commit()
+
+    cl.vendita_parziale(db_session, card, "cardtrader", 1, 4.0)
+    assert (card.quantity, card.copie_luca) == (2, 1) and avvisi == []
+    cl.vendita_parziale(db_session, card, "ebay", 1, 4.5)
+    assert (card.quantity, card.copie_luca) == (1, 0)
+    assert avvisi and avvisi[0][0] == "Carte di Luca finite" and "Ne restano 1 nostre" in avvisi[0][1]
+    db_session.expire_all()
+    assert db_session.get(Article, art_id).carta_luca is False
+    vendute = db_session.query(PersonalCard).filter(PersonalCard.copia_di == card.id).all()
+    assert [(v.owned_by, v.quantity, v.sold_platform) for v in vendute] == [("Luca", 1, "cardtrader"),
+                                                                           ("Luca", 1, "ebay")]
+
+
+def test_mixed_sale_splits_lucas_copies_from_ours(client, admin_headers, db_session, monkeypatch):
+    """Vendute 3 copie insieme, una sola di Luca: una venduta sua, due nostre.
+    E venduta tutta la carta (2 copie, 1 sua): la sua a parte."""
+    from models.db import PersonalCard
+    from utils import card_listing as cl, notify
+    monkeypatch.setattr(notify, "invia", lambda *a, **kw: True)
+    card = db_session.get(PersonalCard, _carta_confermata(client, admin_headers)["id"])
+    card.quantity, card.copie_luca = 4, 1
+    db_session.commit()
+    cl.vendita_parziale(db_session, card, "sito", 3, 5.0)
+    vendute = db_session.query(PersonalCard).filter(PersonalCard.copia_di == card.id).order_by(PersonalCard.id).all()
+    assert [(v.owned_by, v.quantity) for v in vendute] == [("Luca", 1), (None, 2)]
+    assert (card.quantity, card.copie_luca) == (1, 0)
+
+    altra = db_session.get(PersonalCard, _carta_confermata(client, admin_headers)["id"])
+    altra.quantity, altra.copie_luca = 2, 1
+    altra.status, altra.sold_platform, altra.sale_price = "SOLD", "vinted", 9
+    db_session.commit()
+    cl.vendita_totale_luca(db_session, altra)
+    sua = db_session.query(PersonalCard).filter(PersonalCard.copia_di == altra.id).one()
+    assert (sua.owned_by, sua.quantity, sua.status, sua.sold_platform) == ("Luca", 1, "SOLD", "vinted")
+    assert (altra.quantity, altra.copie_luca, altra.owned_by) == (1, 0, None)
+
+
+def test_lucas_copies_set_by_hand_never_exceed_the_quantity(client, admin_headers, db_session):
+    from models.db import Article
+    carta = _carta_confermata(client, admin_headers)
+    art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
+    r = client.patch(f"/api/card-scanner/cards/{carta['id']}", json={"quantity": 3, "copie_luca": 2},
+                     headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert (r.json()["card"]["quantity"], r.json()["card"]["copie_luca"]) == (3, 2)
+    db_session.expire_all()
+    assert db_session.get(Article, art_id).carta_luca is True
+    r = client.patch(f"/api/card-scanner/cards/{carta['id']}", json={"quantity": 1}, headers=admin_headers)
+    assert r.json()["card"]["copie_luca"] == 1

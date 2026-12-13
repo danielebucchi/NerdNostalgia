@@ -60,6 +60,7 @@ def segna_venduta(db: Session, card: PersonalCard, piattaforma: str,
     if prezzo is not None:
         card.sale_price = prezzo
     db.commit()
+    cl.vendita_totale_luca(db, card)
     from utils.article_ebay import nata_dall_articolo
     # Articolo entrato in un'inserzione eBay con varianti: sito, CardTrader e
     # Vinted sono dell'articolo, e si chiudono come per un articolo venduto.

@@ -61,7 +61,10 @@ def vendute(db: Session, inizio: date, fine: date) -> List[Dict[str, object]]:
                 .filter(Article.carta_luca.is_(True), Article.status == ArticleStatus.SOLD,
                         Article.sold_at >= da, Article.sold_at < a)
                 .order_by(Article.sold_at, Article.id).all()):
-        if art.id in articoli_visti:
+        # Gli articoli delle carte dello scanner li contano le carte (le copie
+        # di Luca vendute), che sanno quante delle copie erano sue.
+        if art.id in articoli_visti or db.query(PersonalCard.id).filter(
+                PersonalCard.article_id == art.id).first() is not None:
             continue
         su_vinted = art.vinted_status == VintedStatus.SOLD and art.vinted_price
         righe.append({"nome": art.title, "quante": 1, "dove": "vinted" if su_vinted else None,

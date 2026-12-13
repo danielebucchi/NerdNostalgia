@@ -140,6 +140,8 @@ class PersonalCardResponse(BaseModel):
     ebay_synced_at: Optional[datetime] = None
     # Copia venduta di una carta da piu' copie: la carta da cui viene.
     copia_di: Optional[int] = None
+    # Di quantity, le copie di Luca (si vendono per prime).
+    copie_luca: int = 0
     # Sulla carta: le copie gia' vendute ({quantita, data, piattaforma,
     # prezzo}). Solo nell'elenco della collezione.
     copie_vendute: List[dict] = []

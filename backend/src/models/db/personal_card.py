@@ -56,6 +56,9 @@ class PersonalCard(BaseModel):
 
     owned_by = Column(String(20), index=True)
     quantity = Column(Integer, nullable=False, default=1)
+    # Di `quantity`, quante copie sono di Luca: si vendono per prime. Le
+    # copie di Luca vendute diventano carte vendute con owned_by = "Luca".
+    copie_luca = Column(Integer, nullable=False, default=0)
 
     # Acquisto (puo' essere parte di un bulk al kg)
     purchase_date = Column(Date, index=True)

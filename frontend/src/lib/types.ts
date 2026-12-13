@@ -364,6 +364,8 @@ export interface PersonalCard {
   ebay_synced_at?: string | null;
   /** Copia venduta di una carta da più copie: la carta da cui viene. */
   copia_di?: number | null;
+  /** Di quantity, le copie di Luca: si vendono per prime. */
+  copie_luca?: number;
   /** Sulla carta: le copie già vendute (vendite parziali). */
   copie_vendute?: { quantita: number; data: string | null; piattaforma: string | null; prezzo: number | null }[];
   /** L'ultimo rifiuto di CardTrader / eBay ("30/11 14:20 — motivo"), finche'

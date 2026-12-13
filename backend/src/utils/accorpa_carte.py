@@ -138,6 +138,7 @@ def accorpa(db: Session, ids: List[int], admin_id: int) -> Dict[str, Any]:
             raise ValueError(f"Non sono riuscito a ritirare la carta {copia.id}: {exc}"
                              + (f" (gia' accorpate: {accorpate})" if accorpate else "")) from exc
         tenuta.quantity = int(tenuta.quantity or 1) + int(copia.quantity or 1)
+        tenuta.copie_luca = int(tenuta.copie_luca or 0) + int(copia.copie_luca or 0)
         da_cancellare += _cancella(db, copia)
         db.commit()
         accorpate.append(copia.id)
