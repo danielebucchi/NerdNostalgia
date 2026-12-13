@@ -353,7 +353,7 @@ export const controllaVendite = () => adminApi.post<EsitoVendite>(`${B}/sync-sal
 export interface GruppoDoppie {
   nome: string;
   dettagli: string;
-  carte: { id: number; quantity: number; canali: string[]; bloccata: string }[];
+  carte: { id: number; quantity: number; copie_luca?: number; canali: string[]; bloccata: string }[];
 }
 export interface EsitoAccorpa {
   card_id: number;

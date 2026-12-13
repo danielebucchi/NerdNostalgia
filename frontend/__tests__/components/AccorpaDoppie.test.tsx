@@ -11,7 +11,7 @@ const potion = {
   dettagli: "Base Set · 94 · IT · Poor",
   carte: [
     { id: 49, quantity: 1, canali: ["sito", "cardtrader"], bloccata: "" },
-    { id: 60, quantity: 2, canali: [], bloccata: "" },
+    { id: 60, quantity: 2, copie_luca: 1, canali: [], bloccata: "" },
   ],
 };
 const switchCarta = {
@@ -32,6 +32,7 @@ describe("AccorpaDoppie", () => {
     const chiudi = vi.fn();
     render(<AccorpaDoppie onChiudi={chiudi} />);
     expect(await screen.findByText("una da 3")).toBeInTheDocument();
+    expect(screen.getByText("🃏 1 di Luca, 2 nostre")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Ok, accorpa (2)" }));

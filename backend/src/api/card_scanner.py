@@ -1087,6 +1087,7 @@ def unpublish_site(card_id: int, db: Session = Depends(get_db), _admin: User = D
 class CartaDoppia(BaseModel):
     id: int
     quantity: int
+    copie_luca: int = 0  # di quantity, quante di Luca
     canali: List[str]
     bloccata: str = ""
 
@@ -1109,7 +1110,8 @@ def duplicates(db: Session = Depends(get_db), _admin: User = Depends(require_adm
             cl.set_vetrina(c), c.printed_code or c.card_number, (c.language or "").upper(), c.condition,
             "Reverse" if c.reverse else "", "1ª ed." if c.first_edition else "") if p)
         out.append(GruppoDoppie(nome=cl.nome_vetrina(c), dettagli=dettagli, carte=[
-            CartaDoppia(id=x.id, quantity=x.quantity or 1, canali=acc.canali_attivi(x), bloccata=acc.bloccata(x))
+            CartaDoppia(id=x.id, quantity=x.quantity or 1, copie_luca=int(x.copie_luca or 0),
+                        canali=acc.canali_attivi(x), bloccata=acc.bloccata(x))
             for x in gruppo]))
     return out
 

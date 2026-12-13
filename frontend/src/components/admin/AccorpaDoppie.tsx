@@ -64,11 +64,17 @@ export function AccorpaDoppie({ onChiudi }: { onChiudi: (cambiate: boolean) => v
           {gruppi?.map((g, i) => {
             const motivo = g.carte.find((c) => c.bloccata)?.bloccata;
             const totale = g.carte.reduce((t, c) => t + c.quantity, 0);
+            const diLuca = g.carte.reduce((t, c) => t + (c.copie_luca ?? 0), 0);
             return (
               <li key={i} className="rounded-xl ring-1 ring-ink/10 bg-white/70 px-3 py-2 text-sm">
                 <span className="font-semibold text-ink">{g.nome}</span>
                 <span className="text-ink-soft"> · {g.dettagli}</span>
                 <span className="text-ink"> · {g.carte.length} copie → <strong>una da {totale}</strong></span>
+                {diLuca > 0 && (
+                  <span className="chip chip-lilac text-[10px] ml-2">
+                    🃏 {diLuca === totale ? "tutte di Luca" : `${diLuca} di Luca, ${totale - diLuca} nostr${totale - diLuca === 1 ? "a" : "e"}`}
+                  </span>
+                )}
                 {motivo && <p className="text-xs text-pink-ink">Si salta: {motivo}</p>}
                 {esiti[i] && <p className="text-xs font-semibold text-ink">{esiti[i]}</p>}
               </li>
