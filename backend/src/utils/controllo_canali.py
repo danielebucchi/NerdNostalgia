@@ -37,6 +37,35 @@ def _quantita_ebay(offerte: List[dict]) -> Optional[int]:
     return None
 
 
+# Articoli del sito su CardTrader: il prezzo li' lo decide il mercato (la
+# seconda offerta piu' bassa), non quello del sito. Va bene, ma se e' molto
+# piu' basso (Slowking 22 € contro 55 €, la Lama Oscura venduta a 15 € con
+# il sito a 50 €) lo si segnala: sotto il 60% del sito con almeno 5 € di
+# differenza, o 50 € di differenza comunque.
+QUOTA_PREZZO_CT = 0.6
+DIFFERENZA_MINIMA = 5.0
+DIFFERENZA_GRANDE = 50.0
+
+
+def prezzi_troppo_bassi(db: Session, prodotti: Dict[Any, dict]) -> List[str]:
+    """Gli articoli del sito (non carte dello scanner) messi su CardTrader
+    molto sotto il prezzo del sito."""
+    carte = {a for (a,) in db.query(PersonalCard.article_id).filter(PersonalCard.article_id.isnot(None))}
+    righe = []
+    for art in (db.query(Article)
+                .filter(Article.status == ArticleStatus.PUBLISHED, Article.cardtrader_product_id.isnot(None))
+                .order_by(Article.id)):
+        p = prodotti.get(art.cardtrader_product_id)
+        if art.id in carte or p is None or p.get("price_cents") is None or not art.price:
+            continue
+        sito, ct_eur = float(art.price), p["price_cents"] / 100
+        differenza = sito - ct_eur
+        if (ct_eur < sito * QUOTA_PREZZO_CT and differenza >= DIFFERENZA_MINIMA) or differenza >= DIFFERENZA_GRANDE:
+            righe.append(f"{art.title} (articolo #{art.id}): su CardTrader a {ct_eur:.2f} €, "
+                         f"sul sito a {sito:.2f} €")
+    return righe
+
+
 def controlla(db: Session, correggi: bool = True) -> Dict[str, List[str]]:
     """Confronta e (se `correggi`) sistema. Ritorna {"corrette": [...],
     "da_guardare": [...], "errori": [...]} come righe leggibili."""
@@ -107,6 +136,7 @@ def controlla(db: Session, correggi: bool = True) -> Dict[str, List[str]]:
                 elif int(p.get("quantity") or 0) != int(card.quantity or 1):
                     sistema(card, "cardtrader", f"su CardTrader {p.get('quantity')} copie invece di {card.quantity}",
                             lambda card=card: cl.publish_cardtrader(db, card))
+            esito["da_guardare"] += prezzi_troppo_bassi(db, prodotti)
             orfani = [p for p in orfani if p.get("id") not in spiegati]
             if orfani:
                 nomi = ", ".join(f"{(p.get('name_en') or p.get('name') or '?')} ({p.get('id')})" for p in orfani[:10])

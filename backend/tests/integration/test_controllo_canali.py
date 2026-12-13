@@ -83,3 +83,35 @@ def test_unknown_products_and_closed_ebay_offer_are_reported(client, admin_heade
     assert esito["corrette"] == []
     assert any("Pikachu (5)" in r for r in esito["da_guardare"])
     assert any("non e' pubblicata" in r for r in esito["da_guardare"])
+
+
+def test_site_article_far_cheaper_on_cardtrader_is_reported(client, admin_headers, db_session, canali_finti,
+                                                            monkeypatch):
+    """Il prezzo CardTrader degli articoli lo fa il mercato: va bene, ma lo
+    Slowking a 22 € con il sito a 55 € si segnala. Il Venomoth a 14 contro
+    19 no, e le carte dello scanner hanno le loro regole."""
+    from models.db import ArticleCondition, ArticleStatus
+    from utils import controllo_canali
+    card, art_id = _in_vendita_ovunque(client, admin_headers, db_session)
+    utente = db_session.get(Article, art_id).user_id
+
+    def articolo(titolo, prezzo, pid):
+        a = Article(user_id=utente, title=titolo, price=prezzo, condition=ArticleCondition.USED,
+                    status=ArticleStatus.PUBLISHED, quantity=1, images=[], cardtrader_product_id=pid)
+        db_session.add(a)
+        db_session.commit()
+        return a
+    slowking = articolo("Slowking 14 holo neo Genesis", 55, 501)
+    articolo("Venomoth 13 holo jungle", 19, 502)
+    umbreon = articolo("Umbreon prime HGSS", 199, 503)
+    _ct(monkeypatch, [{"id": 777, "blueprint_id": 10, "quantity": 1, "price_cents": 10},
+                      {"id": 501, "blueprint_id": 1, "quantity": 1, "price_cents": 2200},
+                      {"id": 502, "blueprint_id": 2, "quantity": 1, "price_cents": 1400},
+                      {"id": 503, "blueprint_id": 3, "quantity": 1, "price_cents": 13500}])
+    canali_finti["offerte"][card.ebay_sku] = [{"status": "PUBLISHED", "availableQuantity": 1}]
+    esito = controllo_canali.run(db_session)
+    assert esito["da_guardare"] == [
+        f"Slowking 14 holo neo Genesis (articolo #{slowking.id}): su CardTrader a 22.00 €, sul sito a 55.00 €",
+        f"Umbreon prime HGSS (articolo #{umbreon.id}): su CardTrader a 135.00 €, sul sito a 199.00 €",
+    ]
+    assert "Da guardare a mano" in canali_finti["email"][0]["text_body"]
