@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CartaTile } from "@/components/guida/CartaTile";
+import { CarteDelSet } from "@/components/guida/CarteDelSet";
 import { absUrl } from "@/lib/seo";
 import { anno, dataItaliana, euro, getGuideSet } from "@/lib/price-guide";
 
@@ -68,9 +68,7 @@ export default async function SetPage({ params }: Params) {
         </div>
       </div>
 
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {s.cards.map((c) => <CartaTile key={c.slug} carta={c} />)}
-      </div>
+      <CarteDelSet carte={s.cards} />
 
       <p className="text-xs text-ink-soft mt-8">
         Prezzi: l&apos;offerta più bassa su CardTrader per una copia Near Mint (italiana se c&apos;è, se no inglese),
