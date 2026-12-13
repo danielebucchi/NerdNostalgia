@@ -586,8 +586,12 @@ def _anni_fa_giocattoli(db: Session) -> Optional[Contenuto]:
     from utils import nostalgia
     linee = TEMI_LINEE[:]
     random.Random(_ora().toordinal()).shuffle(linee)
+    # Come per videogiochi e console: niente pezzi gia' mostrati di recente,
+    # se no con i soli Gormiti in vendita il sabato dei giocattoli ripeteva
+    # lo stesso post (5 e 12 dicembre). Finiti, si passa al tema dopo.
+    usati = _usati_di_recente(db, "annifa")
     for linea in linee:
-        articoli = _in_categoria(db, linea)
+        articoli = [a for a in _in_categoria(db, linea) if a.id not in usati]
         if not articoli:
             continue
         v = nostalgia.per_linea(linea)

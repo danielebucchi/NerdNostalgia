@@ -189,6 +189,26 @@ def test_saturday_also_videogames_with_wikipedia(db_session, admin_user, ig, mon
     assert any("prezzo=0" in u for u in media)
 
 
+def test_saturday_toys_are_not_repeated_week_after_week(db_session, admin_user, ig, monkeypatch):
+    """Solo Gormiti in vendita: il primo sabato il post, il sabato dopo non
+    lo stesso post di nuovo (5 e 12 dicembre) ma il tema successivo."""
+    from models.db import Category
+    from utils import nostalgia
+    cat = Category(name="Gormiti", slug="gormiti-x")
+    db_session.add(cat)
+    db_session.commit()
+    for i in range(3):
+        a = _art(db_session, admin_user, f"Gormiti {i}", 5)
+        a.category_id = cat.id
+    db_session.commit()
+    monkeypatch.setattr(rub, "TEMI_SABATO", [rub._anni_fa_giocattoli])
+    monkeypatch.setattr(nostalgia, "per_linea", lambda linea: nostalgia.Voce(
+        titolo="Gormiti", anno=2005, data=None, riassunto="Una linea di giocattoli.", pagina="https://it.wikipedia.org"))
+    prima = rub.pubblica(db_session, giorno=5)
+    assert prima["rubrica"] == "annifa" and len(prima["articoli"]) == 3
+    assert rub.prepara(db_session, giorno=5) is None
+
+
 def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_user, ig, monkeypatch):
     """La guida informa: nessun prezzo, nessuna Storia, una puntata nuova a settimana."""
     from utils import instagram_guida
