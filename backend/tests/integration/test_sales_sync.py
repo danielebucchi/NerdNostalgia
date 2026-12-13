@@ -42,7 +42,7 @@ def test_sold_on_ebay_leaves_the_site_and_cardtrader(client, admin_headers, db_s
     assert (card.status, card.sold_platform, float(card.sale_price)) == ("SOLD", "ebay", 5.90)
     assert canali_finti["ritirate_ct"] == [777]
     assert canali_finti["ritirate_ebay"] == []  # venduta li': niente da ritirare
-    assert db_session.get(Article, art_id).status == ArticleStatus.ARCHIVED
+    assert db_session.get(Article, art_id).status == ArticleStatus.SOLD
     assert "venduto su ebay" in canali_finti["email"][0]["text_body"]
 
 
@@ -54,7 +54,26 @@ def test_sold_on_cardtrader_leaves_ebay_and_the_site(client, admin_headers, db_s
     db_session.refresh(card)
     assert (card.status, card.sold_platform, float(card.sale_price)) == ("SOLD", "cardtrader", 4.50)
     assert canali_finti["ritirate_ebay"] == ["O1"]
-    assert db_session.get(Article, art_id).status == ArticleStatus.ARCHIVED
+    assert db_session.get(Article, art_id).status == ArticleStatus.SOLD
+
+
+def test_sold_on_cardtrader_the_vinted_listing_goes_on_the_to_remove_list(client, admin_headers, db_session,
+                                                                         canali_finti):
+    """Venduta su CardTrader: l'articolo del sito e' VENDUTO (non archiviato),
+    e l'annuncio Vinted, che non si toglie da solo, va fra quelli da togliere."""
+    from models.db import VintedStatus
+    card, art_id = _in_vendita_ovunque(client, admin_headers, db_session)
+    art = db_session.get(Article, art_id)
+    art.vinted_status, art.vinted_item_id = VintedStatus.LISTED, 99123
+    db_session.commit()
+    canali_finti["ordini"] = [{"state": "paid", "order_items": [
+        {"product_id": 777, "quantity": 1, "seller_price": {"cents": 450, "currency": "EUR"}}]}]
+    esito = client.post("/api/card-scanner/sync-sales", headers=admin_headers).json()
+    db_session.expire_all()
+    art = db_session.get(Article, art_id)
+    assert (art.status, art.vinted_status) == (ArticleStatus.SOLD, VintedStatus.SOLD)
+    assert art.sold_at is not None
+    assert "vinted" in esito["vendute"][0]["da_ritirare_a_mano"]
 
 
 def test_cancelled_order_and_unsold_offer_change_nothing(client, admin_headers, db_session, canali_finti):
@@ -181,7 +200,7 @@ def test_one_copy_sold_on_cardtrader_lowers_the_quantity_everywhere(
     client.post("/api/card-scanner/sync-sales", headers=admin_headers)
     db_session.expire_all()
     assert db_session.get(PersonalCard, card.id).status == "SOLD"
-    assert db_session.get(Article, art_id).status == ArticleStatus.ARCHIVED
+    assert db_session.get(Article, art_id).status == ArticleStatus.SOLD
 
 
 def test_ebay_sold_count_is_applied_once_per_copy(client, admin_headers, db_session, canali_finti, monkeypatch):

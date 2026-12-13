@@ -61,13 +61,8 @@ def segna_venduta(db: Session, card: PersonalCard, piattaforma: str,
         card.sale_price = prezzo
     db.commit()
     cl.vendita_totale_luca(db, card)
-    from utils.article_ebay import nata_dall_articolo
-    # Articolo entrato in un'inserzione eBay con varianti: sito, CardTrader e
-    # Vinted sono dell'articolo, e si chiudono come per un articolo venduto.
-    dell_articolo = nata_dall_articolo(card) and card.article is not None
     rimasti = []
     altri = [
-        ("sito", cl.unpublish_site, card.article is not None and not dell_articolo),
         ("cardtrader", cl.unpublish_cardtrader, bool(card.cardtrader_product_id)),
         ("ebay", cl.unpublish_ebay, bool(card.ebay_listing_id)),
     ]
@@ -80,7 +75,10 @@ def segna_venduta(db: Session, card: PersonalCard, piattaforma: str,
             db.rollback()
             LOGGER.warning("Carta %s venduta su %s ma non ritirata da %s: %s", card.id, piattaforma, nome, exc)
             rimasti.append(nome)
-    if dell_articolo and card.article.status != ArticleStatus.SOLD:
+    # L'articolo del sito e' VENDUTO, non archiviato (come prima: lo si
+    # doveva rimettere venduto a mano), e se era anche su Vinted finisce fra
+    # gli annunci da togliere.
+    if card.article is not None and card.article.status != ArticleStatus.SOLD:
         rimasti += [r for r in segna_articolo_venduto(db, card.article, piattaforma) if r not in rimasti]
     return rimasti
 
