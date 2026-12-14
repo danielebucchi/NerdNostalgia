@@ -226,9 +226,12 @@ function RigaIncasso({ r, scelta, onScelta, onCambiata, onErrore }: {
             title="Venduto proprio a questo prezzo" onClick={() => salva({ conferma_prezzo: true })}>✓</button>
         )}
       </label>
-      <label className="flex items-center gap-1 text-xs text-ink-soft">
-        costo
-        <input className="input !w-20 py-1" inputMode="decimal" value={costo} aria-label="Costo d'acquisto"
+      {/* Le carte di Luca sono in contovendita: il costo e' quanto va a lui. */}
+      <label className={"flex items-center gap-1 text-xs " + (r.di_luca && !r.costo ? "text-pink-ink font-semibold" : "text-ink-soft")}
+        title={r.di_luca ? "Contovendita: quanto va a Luca" : "Quanto è costato"}>
+        {r.di_luca ? (r.costo ? "a Luca" : "costo contovendita?") : "costo"}
+        <input className={"input !w-20 py-1 " + (r.di_luca && !r.costo ? "ring-2 ring-star" : "")} inputMode="decimal"
+          value={costo} aria-label="Costo d'acquisto"
           onChange={(e) => setCosto(e.target.value)}
           onBlur={() => { const v = numero(costo); if (costo.trim() && Number.isFinite(v) && v !== r.costo) salva({ costo: v }); }} />
       </label>
