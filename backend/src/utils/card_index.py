@@ -127,9 +127,22 @@ def _image_url(bp: dict) -> Optional[str]:
     return bp.get("image_url")
 
 
+# Le vecchie carte giapponesi (Rocket Gang, Expansion Pack...) non hanno
+# numero di collezione: sulla carta c'e' il numero del Pokedex ("No.057"),
+# che CardTrader mette nella versione ("Lv.23 No.57"). E' quello che si
+# legge e che si scrive nel nome del file: vale da numero.
+RE_NUMERO_POKEDEX = re.compile(r"\bNo\.\s*(\d{1,4})\b", re.I)
+
+
+def numero_pokedex(version: Optional[str]) -> Optional[str]:
+    m = RE_NUMERO_POKEDEX.search(version or "")
+    return m.group(1) if m else None
+
+
 def index_expansion(db: Session, exp: dict) -> int:
     """Mette nell'indice le carte singole di un'espansione. Buste, box e
-    gadget non hanno numero di collezione: fuori."""
+    gadget non hanno numero di collezione: fuori (le vecchie giapponesi
+    senza numero entrano col numero del Pokedex, vedi numero_pokedex)."""
     bps = ct.blueprints_cached(exp["id"])
     esistenti = {
         r[0]: r[1] for r in
@@ -138,7 +151,7 @@ def index_expansion(db: Session, exp: dict) -> int:
     }
     n = 0
     for bp in bps:
-        numero = (bp.get("fixed_properties") or {}).get("collector_number")
+        numero = (bp.get("fixed_properties") or {}).get("collector_number") or numero_pokedex(bp.get("version"))
         if not numero:
             continue
         riga = CardBlueprint(

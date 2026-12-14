@@ -452,3 +452,19 @@ def test_chinese_goes_to_cardtrader_as_written_there(monkeypatch):
         {"name": "condition"}, {"name": "pokemon_language", "possible_values": ["jp", "kr", "zh-TW", "th"]}])
     assert ct.build_product_properties(1, language="zh")["pokemon_language"] == "zh-TW"
     assert ct.build_product_properties(1, language="kr")["pokemon_language"] == "kr"
+
+
+def test_old_japanese_cards_enter_the_index_with_the_pokedex_number(db_session, monkeypatch):
+    """Dark Primeape della Rocket Gang giapponese: niente numero di
+    collezione, "No.57" nella versione. Entra nell'indice col 57 (quello
+    stampato e scritto nel nome del file); buste e box restano fuori."""
+    from utils import cardtrader_client as ct
+    monkeypatch.setattr(ct, "blueprints_cached", lambda exp_id: [
+        {"id": 141914, "name": "Dark Primeape", "version": "Lv.23 No.57", "fixed_properties": {}},
+        {"id": 2, "name": "Rocket Gang Booster Pack", "version": None, "fixed_properties": {}},
+    ])
+    assert ci.numero_pokedex("Lv.23 No.57") == "57" and ci.numero_pokedex("Ultimate Rare") is None
+    ci.index_expansion(db_session, {"id": 1974, "game_id": 5, "code": "rog", "name": "Rocket Gang"})
+    bp = db_session.get(CardBlueprint, 141914)
+    assert (bp.collector_number, bp.number_norm) == ("57", "57")
+    assert db_session.get(CardBlueprint, 2) is None
