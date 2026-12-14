@@ -325,9 +325,9 @@ def test_not_insured_below_fifty_even_if_asked(client, published_article):
     assert float(body["shipping_total"]) == 7.81
 
 
-def test_insured_from_fifty_and_not_removable(client, admin_headers, admin_user):
-    """Dai 50 € la spedizione costa 5,90 € in piu' per tutti: rinunciare non
-    si puo' (sarebbe vendere a parte un diritto che il consumatore ha gia')."""
+def test_insured_from_fifty_unless_the_buyer_opts_out(client, admin_headers, admin_user):
+    """Dai 50 € la spedizione e' assicurata (5,90 € in piu'), ma il
+    compratore puo' togliere la spunta."""
     art = client.post(
         "/api/articles/", headers=admin_headers,
         json={
@@ -337,11 +337,15 @@ def test_insured_from_fifty_and_not_removable(client, admin_headers, admin_user)
         },
     ).json()
 
-    body = client.post(
-        "/api/orders/", json=_payload(art["id"]) | {"insured": False},
-    ).json()
+    body = client.post("/api/orders/", json=_payload(art["id"])).json()
     assert body["insured"] is True
     assert float(body["shipping_total"]) == 16.11   # 10,21 + 5,90
+    senza = {"id": body["id"], "token": body["public_token"]}
+    body = client.post(
+        "/api/orders/", json=_payload(art["id"]) | {"insured": False, "sostituisce": senza},
+    ).json()
+    assert body["insured"] is False
+    assert float(body["shipping_total"]) == 10.21
 
 
 def test_free_shipping_orders_are_always_insured(

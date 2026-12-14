@@ -47,18 +47,25 @@ export function isInsured(subtotal: number): boolean {
   return Number.isFinite(subtotal) && subtotal >= INSURED_FROM;
 }
 
+/** L'assicurazione si puo' togliere? Solo fra 50 e 249,99 €: sotto non
+ *  c'e', sopra e' inclusa nella spedizione gratuita. */
+export function assicurazioneFacoltativa(subtotal: number): boolean {
+  return isInsured(subtotal) && subtotal < FREE_SHIPPING_FROM;
+}
+
 /** Quota dell'assicurazione compresa nella spedizione: 5,90 € fra 50 e
- *  249,99 €, zero sotto (non assicurata) e sopra (spedizione gratuita). */
-export function insuranceFeeFor(subtotal: number): number {
-  if (!isInsured(subtotal) || subtotal >= FREE_SHIPPING_FROM) return 0;
+ *  249,99 € (se il compratore la tiene), zero sotto (non assicurata) e sopra
+ *  (spedizione gratuita). */
+export function insuranceFeeFor(subtotal: number, assicura = true): number {
+  if (!assicura || !assicurazioneFacoltativa(subtotal)) return 0;
   return INSURANCE_FEE;
 }
 
 /** Spedizione totale. `freeAll` è la promozione "spedizione gratuita su
  *  tutto" dalle settings: azzera la riga intera. */
-export function shippingFor(subtotal: number, freeAll = false): number {
+export function shippingFor(subtotal: number, freeAll = false, assicura = true): number {
   if (freeAll) return 0;
-  return round2(baseShippingFor(subtotal) + insuranceFeeFor(subtotal));
+  return round2(baseShippingFor(subtotal) + insuranceFeeFor(subtotal, assicura));
 }
 
 /** Quanto manca alla spedizione gratuita. Zero se ci siamo già. */
@@ -96,11 +103,12 @@ export function metodiDisponibili(soloCarte: boolean, carte: number, subtotal: n
 }
 
 /** Spedizione per il metodo scelto (la busta non ha assicurazione). */
-export function spedizionePer(metodo: MetodoSpedizione, subtotal: number, freeAll = false): number {
+export function spedizionePer(metodo: MetodoSpedizione, subtotal: number, freeAll = false,
+                              assicura = true): number {
   if (freeAll) return 0;
   if (metodo === "busta") return BUSTA_PREZZO;
   if (metodo === "busta_tracciata") return BUSTA_TRACCIATA_PREZZO;
-  return shippingFor(subtotal);
+  return shippingFor(subtotal, false, assicura);
 }
 
 export const NOME_METODO: Record<MetodoSpedizione, string> = {

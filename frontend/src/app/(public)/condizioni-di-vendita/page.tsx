@@ -142,7 +142,7 @@ export default function CondizioniPage() {
               </li>
               <li>
                 da {eur(INSURED_FROM)} a {eur(FREE_SHIPPING_FROM - 0.01)} la spedizione è assicurata e costa{" "}
-                {eur(INSURANCE_FEE)} in più;
+                {eur(INSURANCE_FEE)} in più (al pagamento può togliere l&apos;assicurazione);
               </li>
               <li>da {eur(FREE_SHIPPING_FROM)}: gratuita.</li>
             </ul>

@@ -26,6 +26,8 @@ import {
   eUnaCarta,
   insuranceFeeFor,
   metodiDisponibili,
+  assicurazioneFacoltativa,
+  INSURANCE_FEE,
   NOME_METODO,
   readPendingOrder,
   setPendingOrder,
@@ -133,9 +135,12 @@ export function PurchaseDialog({
   const metodo: MetodoSpedizione = metodi.includes(metodoScelto) ? metodoScelto : "corriere";
   // Il locker vale solo col corriere: in busta si spedisce a casa.
   const lockerMode = lockerConfig === null ? null : metodo === "corriere" ? lockerConfig : false;
-  // Dai 50 € l'assicurazione fa parte della spedizione: nessuna scelta.
-  const effectiveShipping = spedizionePer(metodo, subtotal, freeShippingAll);
-  const insuranceCost = freeShippingAll || metodo !== "corriere" ? 0 : insuranceFeeFor(subtotal);
+  // Dai 50 € (fino alla spedizione gratuita) il corriere e' assicurato, ma
+  // il compratore puo' togliere la spunta.
+  const [assicura, setAssicura] = useState(true);
+  const puoScegliere = !freeShippingAll && metodo === "corriere" && assicurazioneFacoltativa(subtotal);
+  const effectiveShipping = spedizionePer(metodo, subtotal, freeShippingAll, assicura);
+  const insuranceCost = freeShippingAll || metodo !== "corriere" ? 0 : insuranceFeeFor(subtotal, assicura);
   const grandTotal = subtotal + effectiveShipping;
   const currency = articles[0]?.currency || "EUR";
   // Con un indirizzo della rubrica selezionato i campi non servono: e' gia'
@@ -326,6 +331,7 @@ export function PurchaseDialog({
         : state.ship_province.trim() || undefined,
       ship_country: locker ? "Italia" : state.ship_country.trim() || "Italia",
       shipping_method: metodo,
+      insured: puoScegliere ? assicura : undefined,
       notes: state.notes.trim() || undefined,
       adult_confirmed: maggiorenne,
       website: state.website,
@@ -458,7 +464,13 @@ export function PurchaseDialog({
                 )}
               </span>
             </div>
-            {insuranceCost > 0 && (
+            {puoScegliere ? (
+              <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
+                <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={assicura}
+                  onChange={(e) => setAssicura(e.target.checked)} />
+                Spedizione assicurata (+ € {INSURANCE_FEE.toFixed(2)})
+              </label>
+            ) : insuranceCost > 0 && (
               <p className="text-xs text-ink-soft">
                 Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
               </p>

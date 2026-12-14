@@ -6,7 +6,8 @@ SPEDIZIONE BASE (sul subtotale articoli):
   25,01 – 249,99 €   →   6,21 € + 4%, con la parte % fra 1,00 € e un tetto
   da     250,00 €    →  gratis
 
-ASSICURAZIONE: dai 50 € la spedizione e' assicurata e costa 5,90 € in piu'.
+ASSICURAZIONE: dai 50 € la spedizione e' assicurata e costa 5,90 € in piu'
+(il compratore puo' togliere la spunta, vedi resolve_insured).
 Non e' una scelta del compratore: e' parte del prezzo della spedizione. Una
 casella "assicura il pacco" venduta a parte presenterebbe come servizio extra
 un diritto che il consumatore ha gia' per legge (il rischio del trasporto e'
@@ -83,9 +84,20 @@ def insurance_fee(subtotal, insured: bool) -> Decimal:
 
 
 def resolve_insured(subtotal, insured=None) -> bool:
-    """Il pacco viaggia assicurato? Dai 50 € in su, sempre. `insured` (quello
-    che manda un client vecchio) si ignora: non e' piu' una scelta."""
-    return Decimal(subtotal or 0) >= INSURED_FROM
+    """Il pacco viaggia assicurato?
+    - sotto i 50 €: no;
+    - dai 250 €: si', sempre (spedizione gratuita, il premio e' nostro);
+    - in mezzo: si', a meno che il compratore non tolga la spunta (insured
+      False). Era obbligatoria; da dicembre 2026 si puo' togliere su
+      richiesta di Daniele. Il rischio del trasporto resta comunque nostro
+      (Codice del Consumo, art. 63): senza assicurazione un pacco perso lo
+      rimborsiamo di tasca nostra."""
+    valore = Decimal(subtotal or 0)
+    if valore < INSURED_FROM:
+        return False
+    if valore >= FREE_SHIPPING_FROM:
+        return True
+    return insured is not False
 
 
 def calc_shipping(subtotal, insured=None, free_all: bool = False) -> Decimal:

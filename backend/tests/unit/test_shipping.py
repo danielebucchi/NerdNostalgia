@@ -56,13 +56,14 @@ def test_insured_from_fifty_always():
     assert INSURED_FROM == Decimal("50.00")
 
 
-def test_the_buyer_does_not_choose():
-    """Non e' piu' una casella: quello che manda il client si ignora, nei due
-    sensi. Dai 50 € la spedizione costa 5,90 € in piu' per tutti."""
+def test_insured_from_fifty_unless_the_buyer_opts_out():
+    """Sotto i 50 € non si assicura (anche se il client lo chiede); dai 50 €
+    si', salvo spunta tolta dal compratore."""
     assert calc_shipping(Decimal("10"), insured=True) == Decimal("6.21")
     assert calc_shipping(Decimal("10"), insured=None) == Decimal("6.21")
-    assert calc_shipping(Decimal("100"), insured=False) == Decimal("16.11")
     assert calc_shipping(Decimal("100"), insured=None) == Decimal("16.11")
+    assert calc_shipping(Decimal("100"), insured=True) == Decimal("16.11")
+    assert calc_shipping(Decimal("100"), insured=False) == Decimal("10.21")
 
 
 def test_above_free_threshold_insurance_is_included_and_not_removable():
