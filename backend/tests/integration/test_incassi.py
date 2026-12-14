@@ -58,8 +58,9 @@ def test_the_flow_waiting_cashed_registered_and_the_csv(client, admin_headers, d
     rid = attesa[0]["id"]
 
     # L'offerta accettata: 4 € invece di 5, e torna anche sulla carta venduta
+    assert attesa[0]["prezzo_confermato"] is False          # prezzo esposto: da confermare
     r = client.patch(f"/api/incassi/{rid}", json={"prezzo": 4, "costo": 0.5}, headers=admin_headers)
-    assert r.status_code == 200 and r.json()["prezzo"] == 4.0
+    assert r.status_code == 200 and r.json()["prezzo"] == 4.0 and r.json()["prezzo_confermato"] is True
     db_session.expire_all()
     assert float(db_session.get(PersonalCard, card.id).sale_price) == 4.0
 
@@ -71,7 +72,7 @@ def test_the_flow_waiting_cashed_registered_and_the_csv(client, admin_headers, d
     incassati = client.get("/api/incassi?stato=incassati", headers=admin_headers).json()
     assert incassati[0]["incassato_il"] == "2026-12-20"
     csv = client.get("/api/incassi/csv?stato=incassati", headers=admin_headers).text
-    assert "20/12/2026;Charizard · Set Base · 4 · IT · Near Mint;vinted;1;4,00;0,50;03/12/2026;" in csv
+    assert "20/12/2026;Charizard · Set Base · 4 · IT · Near Mint;vinted;1;4,00;0,50;03/12/2026;;\r\n" in csv
 
     client.post("/api/incassi/registra", json={"ids": [rid], "giorno": "2026-12-21"}, headers=admin_headers)
     assert client.get("/api/incassi?stato=incassati", headers=admin_headers).json() == []
@@ -98,3 +99,12 @@ def test_cardtrader_lines_are_cashed_on_the_credit_day(db_session):
     per_carta = {r.fonte_id: r for r in db_session.query(Incasso)}
     assert per_carta[copia.id].incassato_il == date(2026, 12, 12)
     assert per_carta[intera.id].incassato_il is None
+
+
+def test_price_confirmed_as_it_is_and_cardtrader_already_confirmed(client, admin_headers, db_session):
+    _carta(db_session, sold_date=date(2026, 12, 3), sold_platform="vinted", sale_price=5)
+    _carta(db_session, name="Mew", sold_date=date(2026, 12, 3), sold_platform="cardtrader", sale_price=9)
+    righe = {r["titolo"].split(" · ")[0]: r for r in client.get("/api/incassi", headers=admin_headers).json()}
+    assert righe["Mew"]["prezzo_confermato"] is True
+    r = client.patch(f"/api/incassi/{righe['Charizard']['id']}", json={"conferma_prezzo": True}, headers=admin_headers)
+    assert (r.json()["prezzo"], r.json()["prezzo_confermato"]) == (5.0, True)

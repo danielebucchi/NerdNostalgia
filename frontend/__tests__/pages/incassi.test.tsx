@@ -12,6 +12,7 @@ import IncassiPage from "@/app/admin/incassi/page";
 
 const riga = (id: number, titolo: string, prezzo: number, piattaforma = "vinted") => ({
   id, fonte: "carta", fonte_id: id, titolo, piattaforma, quantita: 1, data_vendita: "2026-12-03", prezzo,
+  prezzo_confermato: piattaforma === "cardtrader",
   costo: 0, di_luca: false, incassato_il: null, registrato_il: null, atteso_il: "2026-12-24",
 });
 
@@ -39,5 +40,14 @@ describe("Incassi", () => {
     fireEvent.change(prezzo, { target: { value: "4" } });
     fireEvent.blur(prezzo);
     await waitFor(() => expect(api.correggiIncasso).toHaveBeenCalledWith(1, { prezzo: 4 }));
+  });
+
+  it("il prezzo esposto va confermato: avviso e ✓", async () => {
+    api.elencoIncassi.mockResolvedValue([riga(1, "Charizard", 5), riga(2, "Mew", 9, "cardtrader")]);
+    api.correggiIncasso.mockResolvedValue({ ...riga(1, "Charizard", 5), prezzo_confermato: true });
+    render(<IncassiPage />);
+    expect(await screen.findByText(/1 prezzo da confermare/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Conferma il prezzo" }));
+    await waitFor(() => expect(api.correggiIncasso).toHaveBeenCalledWith(1, { conferma_prezzo: true }));
   });
 });

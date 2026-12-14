@@ -109,6 +109,8 @@ def sincronizza(db: Session) -> int:
             piattaforma=(card.sold_platform or "altro").lower(), data_vendita=card.sold_date,
             prezzo=_dec(float(card.sale_price) * q) if card.sale_price is not None else None,
             costo=_dec(float(card.purchase_cost or 0) * q) or Decimal("0"),
+            # Su CardTrader il prezzo e' quello dell'ordine: gia' vero.
+            prezzo_confermato=(card.sold_platform or "").lower() == "cardtrader",
             di_luca=card.owned_by == cl.LUCA))
         nuove += 1
 
@@ -126,6 +128,7 @@ def sincronizza(db: Session) -> int:
             data_vendita=dal_sito.get(art.id) or (art.sold_at.date() if art.sold_at else None),
             prezzo=_dec(_prezzo_articolo(art, piattaforma)), costo=_dec(art.cost) or Decimal("0"),
             di_luca=bool(art.carta_luca),
+            prezzo_confermato=art.id in dal_sito,
             # Pagato sul sito: i soldi ci sono gia' dal pagamento.
             incassato_il=dal_sito.get(art.id) if piattaforma == "sito" else None))
         nuove += 1
@@ -138,18 +141,21 @@ def sincronizza(db: Session) -> int:
 # ── Correzioni ───────────────────────────────────────────────────
 
 def correggi(db: Session, r: Incasso, *, prezzo=None, costo=None, piattaforma: Optional[str] = None,
-             titolo: Optional[str] = None) -> Incasso:
+             titolo: Optional[str] = None, conferma: bool = False) -> Incasso:
     """Prezzo (l'offerta accettata), costo, piattaforma e titolo della riga.
     Prezzo e piattaforma tornano anche sulla vendita, cosi' Vendute e
     statistiche dicono lo stesso."""
     if prezzo is not None:
         r.prezzo = _dec(prezzo)
+        r.prezzo_confermato = True
     if costo is not None:
         r.costo = _dec(costo)
     if piattaforma:
         r.piattaforma = piattaforma
     if titolo:
         r.titolo = titolo.strip()[:255]
+    if conferma:
+        r.prezzo_confermato = True
     if r.fonte == "carta":
         card = db.get(PersonalCard, r.fonte_id)
         if card is not None:

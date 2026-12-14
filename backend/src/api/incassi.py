@@ -38,6 +38,7 @@ class IncassoResponse(BaseModel):
     quantita: int
     data_vendita: Optional[date]
     prezzo: Optional[float]
+    prezzo_confermato: bool
     costo: float
     di_luca: bool
     incassato_il: Optional[date]
@@ -50,7 +51,8 @@ def _risposta(r: Incasso) -> IncassoResponse:
     return IncassoResponse(
         id=r.id, fonte=r.fonte, fonte_id=r.fonte_id, titolo=r.titolo, piattaforma=r.piattaforma,
         quantita=r.quantita or 1, data_vendita=r.data_vendita,
-        prezzo=float(r.prezzo) if r.prezzo is not None else None, costo=float(r.costo or 0),
+        prezzo=float(r.prezzo) if r.prezzo is not None else None,
+        prezzo_confermato=bool(r.prezzo_confermato), costo=float(r.costo or 0),
         di_luca=bool(r.di_luca), incassato_il=r.incassato_il, registrato_il=r.registrato_il,
         atteso_il=inc.stima_incasso(r) if r.incassato_il is None else None)
 
@@ -79,6 +81,8 @@ class Correzione(BaseModel):
     costo: Optional[Decimal] = Field(None, ge=0, le=100000)
     piattaforma: Optional[Literal["sito", "vinted", "cardtrader", "ebay", "altro"]] = None
     titolo: Optional[str] = Field(None, min_length=1, max_length=255)
+    # "Si', e' questo": il prezzo esposto e' quello incassato.
+    conferma_prezzo: bool = False
 
 
 @router.patch("/{incasso_id}", response_model=IncassoResponse)
@@ -88,7 +92,7 @@ def correggi(incasso_id: int, payload: Correzione, db: Session = Depends(get_db)
     if r is None:
         raise HTTPException(404, "Vendita non trovata")
     inc.correggi(db, r, prezzo=payload.prezzo, costo=payload.costo,
-                 piattaforma=payload.piattaforma, titolo=payload.titolo)
+                 piattaforma=payload.piattaforma, titolo=payload.titolo, conferma=payload.conferma_prezzo)
     return _risposta(r)
 
 
@@ -123,10 +127,11 @@ def esporta(stato: Stato = Query("incassati"), db: Session = Depends(get_db),
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["Data incasso", "Descrizione", "Piattaforma", "Quantita", "Importo", "Costo acquisto",
-                "Data vendita", "Di Luca"])
+                "Data vendita", "Di Luca", "Prezzo da confermare"])
     for r in _righe(db, stato):
         w.writerow([r.incassato_il.strftime("%d/%m/%Y") if r.incassato_il else "", r.titolo, r.piattaforma or "",
                     r.quantita or 1, _euro(r.prezzo), _euro(r.costo),
-                    r.data_vendita.strftime("%d/%m/%Y") if r.data_vendita else "", "si" if r.di_luca else ""])
+                    r.data_vendita.strftime("%d/%m/%Y") if r.data_vendita else "", "si" if r.di_luca else "",
+                    "" if r.prezzo_confermato else "si"])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="incassi-{stato}.csv"'})

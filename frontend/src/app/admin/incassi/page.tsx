@@ -147,6 +147,15 @@ export default function IncassiPage() {
         {esito && <span className="text-ink-soft">{esito}</span>}
       </div>
 
+      {(() => {
+        const daConfermare = visibili.filter((r) => !r.prezzo_confermato).length;
+        return daConfermare > 0 && scheda !== "registrati" ? (
+          <p className="text-sm text-pink-ink mb-3">
+            ⚠ {daConfermare} prezz{daConfermare === 1 ? "o" : "i"} da confermare: è il prezzo esposto, scrivi l&apos;offerta
+            accettata o conferma con ✓ prima di registrare.
+          </p>
+        ) : null;
+      })()}
       {righe === null && <p className="text-ink-soft text-sm">Carico…</p>}
       {righe !== null && visibili.length === 0 && <p className="text-ink-soft text-sm">Niente qui.</p>}
 
@@ -205,11 +214,17 @@ function RigaIncasso({ r, scelta, onScelta, onCambiata, onErrore }: {
       {r.incassato_il
         ? <span className="text-xs text-ink">incassata {dataIt(r.incassato_il)}</span>
         : <span className="text-xs text-ink-soft">attesa ~{dataIt(r.atteso_il)}</span>}
-      <label className="flex items-center gap-1 text-xs text-ink-soft">
-        prezzo
-        <input className="input !w-20 py-1" inputMode="decimal" value={prezzo} aria-label="Prezzo di vendita"
+      <label className={"flex items-center gap-1 text-xs " + (r.prezzo_confermato ? "text-ink-soft" : "text-pink-ink font-semibold")}
+        title={r.prezzo_confermato ? "Prezzo confermato" : "Prezzo esposto: scrivi l'offerta accettata o conferma con ✓"}>
+        {r.prezzo_confermato ? "prezzo" : "prezzo?"}
+        <input className={"input !w-20 py-1 " + (r.prezzo_confermato ? "" : "ring-2 ring-star")} inputMode="decimal"
+          value={prezzo} aria-label="Prezzo di vendita"
           onChange={(e) => setPrezzo(e.target.value)}
           onBlur={() => { const v = numero(prezzo); if (prezzo.trim() && Number.isFinite(v) && v !== r.prezzo) salva({ prezzo: v }); }} />
+        {!r.prezzo_confermato && (
+          <button type="button" className="btn btn-ghost text-xs !px-2 !py-1" aria-label="Conferma il prezzo"
+            title="Venduto proprio a questo prezzo" onClick={() => salva({ conferma_prezzo: true })}>✓</button>
+        )}
       </label>
       <label className="flex items-center gap-1 text-xs text-ink-soft">
         costo

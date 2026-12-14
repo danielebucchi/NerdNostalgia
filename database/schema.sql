@@ -828,6 +828,7 @@ CREATE TABLE IF NOT EXISTS incassi (
     quantita INTEGER NOT NULL DEFAULT 1,
     data_vendita DATE,
     prezzo NUMERIC(10,2),
+    prezzo_confermato BOOLEAN NOT NULL DEFAULT 0,
     costo NUMERIC(10,2) NOT NULL DEFAULT 0,
     di_luca BOOLEAN NOT NULL DEFAULT 0,
     incassato_il DATE,

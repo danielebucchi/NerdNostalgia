@@ -31,6 +31,10 @@ class Incasso(Base):
     quantita = Column(Integer, nullable=False, default=1)
     data_vendita = Column(Date)
     prezzo = Column(Numeric(10, 2))                   # totale della riga
+    # Il prezzo esposto non e' detto sia quello incassato (offerte accettate):
+    # confermato quando lo si corregge o conferma, o quando e' quello pagato
+    # davvero (ordine CardTrader, ordine del sito).
+    prezzo_confermato = Column(Boolean, nullable=False, default=False)
     costo = Column(Numeric(10, 2), nullable=False, default=0)
     di_luca = Column(Boolean, nullable=False, default=False)
     incassato_il = Column(Date, index=True)

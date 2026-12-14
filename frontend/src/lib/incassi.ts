@@ -15,6 +15,8 @@ export interface Incasso {
   quantita: number;
   data_vendita: string | null;
   prezzo: number | null;
+  /** false = il prezzo esposto: l'offerta accettata potrebbe essere un'altra. */
+  prezzo_confermato: boolean;
   costo: number;
   di_luca: boolean;
   incassato_il: string | null;
@@ -28,7 +30,7 @@ export const elencoIncassi = (stato: StatoIncassi) => adminApi.get<Incasso[]>(`$
 
 export const correggiIncasso = (
   id: number,
-  dati: { prezzo?: number; costo?: number; piattaforma?: PiattaformaIncasso; titolo?: string },
+  dati: { prezzo?: number; costo?: number; piattaforma?: PiattaformaIncasso; titolo?: string; conferma_prezzo?: boolean },
 ) => adminApi.patch<Incasso>(`${B}/${id}`, dati);
 
 export const segnaIncassate = (ids: number[], giorno: string | null, annulla = false) =>
