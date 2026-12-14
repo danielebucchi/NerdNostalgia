@@ -305,6 +305,18 @@ def _ordini_scaduti_job():
         db.close()
 
 
+def _foto_vendute_job():
+    """Ogni notte: via le foto degli articoli venduti da piu' di 90 giorni."""
+    from utils import foto_vendute
+    db = SessionLocal()
+    try:
+        foto_vendute.esegui(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Foto dei venduti non pulite: %s", exc)
+    finally:
+        db.close()
+
+
 def _pulizia_dati_job():
     from utils import pulizia
     db = SessionLocal()
@@ -406,6 +418,16 @@ def start_scheduler() -> None:
         _andamento_job,
         CronTrigger(day_of_week="mon", hour=8, minute=30),
         id="weekly_andamento",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Alle 3:00, prima del backup delle 3:30: le foto dei venduti da piu'
+    # di 90 giorni non finiscono piu' negli archivi.
+    _scheduler.add_job(
+        _foto_vendute_job,
+        CronTrigger(hour=3, minute=0),
+        id="sold_photos_cleanup",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
