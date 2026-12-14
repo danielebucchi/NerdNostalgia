@@ -48,8 +48,11 @@ export default function IncassiPage() {
   const scelte = visibili.filter((r) => selezione.has(r.id));
   const totale = (rr: Incasso[]) => rr.reduce((t, r) => t + (r.prezzo ?? 0), 0);
 
+  // Una riga che cambia stato (data dell'incasso messa o tolta) lascia la scheda.
   function sostituisci(r: Incasso) {
-    setRighe((rr) => (rr ?? []).map((x) => (x.id === r.id ? r : x)));
+    const resta = scheda === "attesa" ? !r.incassato_il : scheda === "incassati" ? !!r.incassato_il && !r.registrato_il : true;
+    setRighe((rr) => (rr ?? []).flatMap((x) => (x.id !== r.id ? [x] : resta ? [r] : [])));
+    if (!resta) setEsito(r.incassato_il ? `"${r.titolo.slice(0, 30)}" incassata il ${dataIt(r.incassato_il)}` : `"${r.titolo.slice(0, 30)}" di nuovo in attesa`);
   }
 
   async function azione(fn: () => Promise<{ aggiornate: number }>, testo: string) {
@@ -214,9 +217,17 @@ function RigaIncasso({ r, scelta, onScelta, onCambiata, onErrore }: {
         {PIATTAFORME.map((p) => <option key={p} value={p}>{p}</option>)}
       </select>
       <span className="text-xs text-ink-soft">venduta {dataIt(r.data_vendita)}</span>
-      {r.incassato_il
-        ? <span className="text-xs text-ink">incassata {dataIt(r.incassato_il)}</span>
-        : <span className="text-xs text-ink-soft">attesa ~{dataIt(r.atteso_il)}</span>}
+      {r.registrato_il ? (
+        <span className="text-xs text-ink">incassata {dataIt(r.incassato_il)}</span>
+      ) : (
+        <label className="flex items-center gap-1 text-xs text-ink-soft"
+          title={r.incassato_il ? "Il giorno in cui i soldi sono arrivati nel saldo" : `Attesa intorno al ${dataIt(r.atteso_il)}`}>
+          {r.incassato_il ? "incassata il" : `attesa ~${dataIt(r.atteso_il)} · incassata il`}
+          <input type="date" className="input !w-36 py-1 text-xs" aria-label="Data dell'incasso"
+            value={r.incassato_il ?? ""}
+            onChange={(e) => salva({ incassato_il: e.target.value || null })} />
+        </label>
+      )}
       <label className={"flex items-center gap-1 text-xs " + (r.prezzo_confermato ? "text-ink-soft" : "text-pink-ink font-semibold")}
         title={r.prezzo_confermato ? "Prezzo confermato" : "Prezzo esposto: scrivi l'offerta accettata o conferma con ✓"}>
         {r.prezzo_confermato ? "prezzo" : "prezzo?"}

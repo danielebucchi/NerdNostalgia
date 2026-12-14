@@ -125,3 +125,20 @@ def test_excel_download_has_real_dates_amounts_and_a_total(client, admin_headers
     assert "<v>46376</v>" in foglio                   # 20/12/2026 come data di Excel
     assert "Mew &amp; Co &lt;1&gt;" in foglio          # testo protetto nell'XML
     assert "<v>7.5</v>" in foglio and "2 vendite" in foglio   # totale
+
+
+def test_the_cash_date_of_a_single_line_can_be_changed(client, admin_headers, db_session):
+    _carta(db_session, sold_date=date(2026, 12, 3), sold_platform="vinted", sale_price=5)
+    rid = client.get("/api/incassi", headers=admin_headers).json()[0]["id"]
+    r = client.patch(f"/api/incassi/{rid}", json={"incassato_il": "2026-12-22"}, headers=admin_headers)
+    assert r.json()["incassato_il"] == "2026-12-22"
+    r = client.patch(f"/api/incassi/{rid}", json={"incassato_il": "2026-12-23"}, headers=admin_headers)
+    assert r.json()["incassato_il"] == "2026-12-23"
+    r = client.patch(f"/api/incassi/{rid}", json={"prezzo": 4}, headers=admin_headers)
+    assert r.json()["incassato_il"] == "2026-12-23"         # non detta: resta
+    r = client.patch(f"/api/incassi/{rid}", json={"incassato_il": None}, headers=admin_headers)
+    assert r.json()["incassato_il"] is None
+    client.patch(f"/api/incassi/{rid}", json={"incassato_il": "2026-12-22"}, headers=admin_headers)
+    client.post("/api/incassi/registra", json={"ids": [rid]}, headers=admin_headers)
+    r = client.patch(f"/api/incassi/{rid}", json={"incassato_il": "2026-12-24"}, headers=admin_headers)
+    assert r.status_code == 400

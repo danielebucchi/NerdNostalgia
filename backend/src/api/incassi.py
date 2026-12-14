@@ -85,6 +85,8 @@ class Correzione(BaseModel):
     titolo: Optional[str] = Field(None, min_length=1, max_length=255)
     # "Si', e' questo": il prezzo esposto e' quello incassato.
     conferma_prezzo: bool = False
+    # Il giorno dell'incasso di questa riga (null = di nuovo in attesa).
+    incassato_il: Optional[date] = None
 
 
 @router.patch("/{incasso_id}", response_model=IncassoResponse)
@@ -93,8 +95,11 @@ def correggi(incasso_id: int, payload: Correzione, db: Session = Depends(get_db)
     r = db.get(Incasso, incasso_id)
     if r is None:
         raise HTTPException(404, "Vendita non trovata")
+    extra = {"incassato_il": payload.incassato_il} if "incassato_il" in payload.model_fields_set else {}
+    if extra and r.registrato_il is not None:
+        raise HTTPException(400, "Gia' registrata su Fiscozen: prima rimettila da registrare")
     inc.correggi(db, r, prezzo=payload.prezzo, costo=payload.costo,
-                 piattaforma=payload.piattaforma, titolo=payload.titolo, conferma=payload.conferma_prezzo)
+                 piattaforma=payload.piattaforma, titolo=payload.titolo, conferma=payload.conferma_prezzo, **extra)
     return _risposta(r)
 
 

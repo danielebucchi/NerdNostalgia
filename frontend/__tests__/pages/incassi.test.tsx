@@ -42,6 +42,17 @@ describe("Incassi", () => {
     await waitFor(() => expect(api.correggiIncasso).toHaveBeenCalledWith(1, { prezzo: 4 }));
   });
 
+  it("la data dell'incasso si mette su una riga sola, e la riga lascia l'attesa", async () => {
+    api.elencoIncassi.mockResolvedValue([riga(1, "Charizard", 5), riga(2, "Pikachu", 2)]);
+    api.correggiIncasso.mockResolvedValue({ ...riga(1, "Charizard", 5), incassato_il: "2026-12-22" });
+    render(<IncassiPage />);
+    await screen.findByText("Charizard");
+    fireEvent.change(screen.getAllByLabelText("Data dell'incasso")[0], { target: { value: "2026-12-22" } });
+    await waitFor(() => expect(api.correggiIncasso).toHaveBeenCalledWith(1, { incassato_il: "2026-12-22" }));
+    await waitFor(() => expect(screen.queryByText("Charizard")).not.toBeInTheDocument());
+    expect(screen.getByText("Pikachu")).toBeInTheDocument();
+  });
+
   it("scarica l'Excel della scheda aperta", async () => {
     api.elencoIncassi.mockResolvedValue([riga(1, "Charizard", 5)]);
     api.scaricaExcelIncassi.mockResolvedValue(undefined);

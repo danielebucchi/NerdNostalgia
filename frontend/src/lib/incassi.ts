@@ -30,7 +30,8 @@ export const elencoIncassi = (stato: StatoIncassi) => adminApi.get<Incasso[]>(`$
 
 export const correggiIncasso = (
   id: number,
-  dati: { prezzo?: number; costo?: number; piattaforma?: PiattaformaIncasso; titolo?: string; conferma_prezzo?: boolean },
+  dati: { prezzo?: number; costo?: number; piattaforma?: PiattaformaIncasso; titolo?: string; conferma_prezzo?: boolean;
+    incassato_il?: string | null },
 ) => adminApi.patch<Incasso>(`${B}/${id}`, dati);
 
 export const segnaIncassate = (ids: number[], giorno: string | null, annulla = false) =>

@@ -140,8 +140,11 @@ def sincronizza(db: Session) -> int:
 
 # ── Correzioni ───────────────────────────────────────────────────
 
+_NON_DETTO = object()
+
+
 def correggi(db: Session, r: Incasso, *, prezzo=None, costo=None, piattaforma: Optional[str] = None,
-             titolo: Optional[str] = None, conferma: bool = False) -> Incasso:
+             titolo: Optional[str] = None, conferma: bool = False, incassato_il=_NON_DETTO) -> Incasso:
     """Prezzo (l'offerta accettata), costo, piattaforma e titolo della riga.
     Prezzo e piattaforma tornano anche sulla vendita, cosi' Vendute e
     statistiche dicono lo stesso."""
@@ -156,6 +159,9 @@ def correggi(db: Session, r: Incasso, *, prezzo=None, costo=None, piattaforma: O
         r.titolo = titolo.strip()[:255]
     if conferma:
         r.prezzo_confermato = True
+    # Il giorno dell'incasso di questa riga sola (None = non ancora incassata).
+    if incassato_il is not _NON_DETTO:
+        r.incassato_il = incassato_il
     if r.fonte == "carta":
         card = db.get(PersonalCard, r.fonte_id)
         if card is not None:
