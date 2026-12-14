@@ -651,3 +651,20 @@ def test_an_order_with_23_items_goes_through(client, admin_headers, admin_user):
     assert len(r.json()["items"]) == 23
     troppi = _payload(ids[0], items=[{"article_id": ids[0], "quantity": 1}] * 81)
     assert client.post("/api/orders/", json=troppi).status_code == 422
+
+
+def test_a_new_attempt_replaces_the_buyers_own_unpaid_order(client, published_article):
+    """PayPal chiuso o pagamento non riuscito: il nuovo tentativo dello
+    stesso carrello annulla l'ordine vecchio, invece di trovare le carte
+    prenotate da lui stesso (Carlo, 23 carte, carrello "vuoto")."""
+    primo = client.post("/api/orders/", json=_payload(published_article["id"])).json()
+    # Con il token sbagliato: bloccato (nessuno annulla l'ordine di un altro)
+    sbagliato = {"id": primo["id"], "token": "x" * 32}
+    assert client.post("/api/orders/", json=_payload(published_article["id"], sostituisce=sbagliato)).status_code == 409
+
+    giusto = {"id": primo["id"], "token": primo["public_token"]}
+    r = client.post("/api/orders/", json=_payload(published_article["id"], sostituisce=giusto))
+    assert r.status_code in (200, 201), r.text
+    assert r.json()["id"] != primo["id"]
+    vecchio = client.get(f"/api/orders/{primo['id']}/status?token={primo['public_token']}").json()
+    assert vecchio["cancelled"] is True

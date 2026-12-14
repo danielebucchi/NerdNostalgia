@@ -280,6 +280,8 @@ export interface OrderCreateInput {
   /** Dichiarazione di maggiore eta': senza, il server rifiuta l'ordine. */
   adult_confirmed: boolean;
   website?: string; // honeypot
+  /** L'ordine ancora da pagare dello stesso carrello: il nuovo tentativo lo sostituisce. */
+  sostituisce?: { id: number; token: string };
 }
 
 export interface OrderConfirmation {

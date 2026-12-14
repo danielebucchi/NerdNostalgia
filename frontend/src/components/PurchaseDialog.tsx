@@ -27,6 +27,7 @@ import {
   insuranceFeeFor,
   metodiDisponibili,
   NOME_METODO,
+  readPendingOrder,
   setPendingOrder,
   spedizionePer,
   type MetodoSpedizione,
@@ -306,6 +307,9 @@ export function PurchaseDialog({
     }
 
     const locker = lockerMode ? point : null;
+    // Un tentativo prima (PayPal chiuso, pagamento non riuscito): quell'ordine
+    // si annulla e le carte tornano libere, se no si bloccava da solo.
+    const inSospeso = readPendingOrder();
     const order = await createOrder({
       buyer_name: state.buyer_name.trim(),
       buyer_email: state.buyer_email.trim(),
@@ -326,6 +330,7 @@ export function PurchaseDialog({
       adult_confirmed: maggiorenne,
       website: state.website,
       items: articles.map((a) => ({ article_id: a.id, quantity: 1 })),
+      sostituisce: inSospeso ? { id: inSospeso.id, token: inSospeso.token } : undefined,
     });
     setPendingOrder(order.id, order.public_token);
     void salvaIndirizzoSeServe();

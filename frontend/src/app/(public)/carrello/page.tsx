@@ -19,6 +19,7 @@ import {
   PERCENT_BAND_FROM,
   PERCENT_MAX,
   PERCENT_RATE,
+  readPendingOrder,
   shippingFor,
   useCart,
 } from "@/lib/cart";
@@ -61,6 +62,7 @@ function CartContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [inSospeso, setInSospeso] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -85,9 +87,13 @@ function CartContent() {
           .forEach((it) => remove(it.article_id));
 
         // Fuori i venduti e i prenotati da un ordine altrui: non si possono
-        // comprare, e lasciarli nel riepilogo illuderebbe il compratore.
+        // comprare, e lasciarli nel riepilogo illuderebbe il compratore. Con
+        // un suo ordine ancora da pagare, le prenotate sono (quasi certo) le
+        // sue: restano, e il nuovo tentativo sostituisce quell'ordine.
+        const suo = readPendingOrder() !== null;
+        setInSospeso(suo && valid.some((a) => a.reserved));
         setArticles(
-          valid.filter((a) => a.status === "PUBLISHED" && !a.reserved),
+          valid.filter((a) => a.status === "PUBLISHED" && (!a.reserved || suo)),
         );
       } catch (err) {
         if (!cancelled) {
@@ -122,6 +128,13 @@ function CartContent() {
       <h1 className="display text-3xl sm:text-4xl text-ink mb-6">
         🛒 Il mio carrello
       </h1>
+
+      {inSospeso && articles.length > 0 && (
+        <p className="card p-4 mb-4 text-sm text-ink">
+          ⏳ Hai già un ordine con questi articoli in attesa di pagamento. Se il pagamento non è andato a buon
+          fine, procedi di nuovo qui sotto: l&apos;ordine precedente viene sostituito.
+        </p>
+      )}
 
       {!hydrated || loading ? (
         <p className="text-ink-soft">Caricamento…</p>

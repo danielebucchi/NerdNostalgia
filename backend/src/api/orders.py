@@ -75,6 +75,11 @@ def _e_una_carta(article) -> bool:
 MAX_ARTICOLI = 80
 
 
+class OrdineDaSostituire(BaseModel):
+    id: int
+    token: str = Field(..., min_length=8, max_length=64)
+
+
 class OrderItemIn(BaseModel):
     article_id: int = Field(..., ge=1)
     quantity: int = Field(1, ge=1, le=10)
@@ -115,6 +120,10 @@ class OrderCreate(BaseModel):
     adult_confirmed: bool = False
     # Honeypot anti-bot: deve restare vuoto
     website: Optional[str] = Field(None, max_length=200)
+    # L'ordine ancora da pagare dello stesso carrello (id e token che il sito
+    # tiene da parte): un nuovo tentativo lo sostituisce, se no le sue
+    # prenotazioni bloccavano il compratore stesso fino alla scadenza.
+    sostituisce: Optional["OrdineDaSostituire"] = None
 
 
 class OrderItemResponse(BaseModel):
@@ -221,7 +230,9 @@ def _free_shipping_all(db: Session) -> bool:
     response_model=OrderResponse,
     status_code=status.HTTP_201_CREATED,
 )
-@limiter.limit("3/minute;20/hour")
+# Ogni tentativo di pagamento (PayPal chiuso, carta rifiutata) crea un ordine
+# nuovo: con 3 al minuto chi riprovava subito restava bloccato.
+@limiter.limit("6/minute;30/hour")
 def create_order(
     payload: OrderCreate,
     request: Request,
@@ -279,6 +290,21 @@ def create_order(
             status_code=400,
             detail="Scegli sulla mappa il locker InPost dove ritirare il pacco.",
         )
+
+    # Nuovo tentativo dello stesso compratore (PayPal chiuso, carta
+    # rifiutata, pagina ricaricata): l'ordine vecchio ancora da pagare si
+    # annulla e le sue carte tornano libere. Solo col suo token: nessuno puo'
+    # annullare l'ordine di un altro.
+    if payload.sostituisce is not None:
+        vecchio = db.get(Order, payload.sostituisce.id)
+        if (vecchio is not None and vecchio.status == OrderStatus.PENDING and vecchio.public_token
+                and secrets.compare_digest(vecchio.public_token, payload.sostituisce.token)):
+            vecchio.status = OrderStatus.CANCELLED
+            vecchio.cancelled_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            nota = "Sostituito da un nuovo tentativo dello stesso carrello."
+            vecchio.admin_notes = f"{vecchio.admin_notes}\n{nota}" if vecchio.admin_notes else nota
+            release_order(db, vecchio)  # fa il commit
+            LOGGER.info("Ordine %s sostituito da un nuovo tentativo", vecchio.id)
 
     taken = unavailable_article_ids(db, article_ids)
     if taken:
