@@ -637,3 +637,17 @@ def test_envelope_rules():
     assert metodi_disponibili(True, 21, Decimal("10")) == ["corriere"]
     assert metodi_disponibili(True, 1, Decimal("50.01")) == ["corriere"]
     assert metodi_disponibili(False, 1, Decimal("5")) == ["corriere"]
+
+
+def test_an_order_with_23_items_goes_through(client, admin_headers, admin_user):
+    """Un cliente con 23 carte del Team Rocket non riusciva a ordinare:
+    il limite era 20 articoli. Ora 80 (sotto le 100 righe di Stripe)."""
+    ids = [client.post("/api/articles/", headers=admin_headers, json={
+        "user_id": admin_user.id, "title": f"Carta Team Rocket {i}", "price": 2, "currency": "EUR",
+        "condition": "USED", "status": "PUBLISHED", "quantity": 1, "shipping_price": 1,
+    }).json()["id"] for i in range(23)]
+    r = client.post("/api/orders/", json=_payload(ids[0], items=[{"article_id": i, "quantity": 1} for i in ids]))
+    assert r.status_code in (200, 201), r.text
+    assert len(r.json()["items"]) == 23
+    troppi = _payload(ids[0], items=[{"article_id": ids[0], "quantity": 1}] * 81)
+    assert client.post("/api/orders/", json=troppi).status_code == 422

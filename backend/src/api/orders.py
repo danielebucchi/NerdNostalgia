@@ -72,6 +72,9 @@ def _e_una_carta(article) -> bool:
 
 
 # ─────────────────── Schemas Pydantic ───────────────────
+MAX_ARTICOLI = 80
+
+
 class OrderItemIn(BaseModel):
     article_id: int = Field(..., ge=1)
     quantity: int = Field(1, ge=1, le=10)
@@ -95,8 +98,10 @@ class OrderCreate(BaseModel):
     ship_postal_code: str = Field(..., min_length=3, max_length=20)
     ship_province: Optional[str] = Field(None, max_length=120)
     ship_country: str = Field("Italia", min_length=2, max_length=80)
-    # Carrello
-    items: List[OrderItemIn] = Field(..., min_length=1, max_length=20)
+    # Carrello. Prima al massimo 20: un cliente con 23 carte del Team Rocket
+    # non riusciva a pagare. 80 resta sotto le 100 righe di una sessione
+    # Stripe (con spedizione e assicurazione).
+    items: List[OrderItemIn] = Field(..., min_length=1, max_length=MAX_ARTICOLI)
     notes: Optional[str] = Field(None, max_length=2000)
     # Come spedire: il corriere (casa o locker), o per ordini di sole carte
     # la busta (helpers/shipping.metodi_disponibili). Il server ricontrolla.

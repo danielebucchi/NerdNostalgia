@@ -161,6 +161,29 @@ export async function getArticle(id: number | string): Promise<Article | null> {
   return res.json();
 }
 
+/* L'errore del server come lo legge un cliente. Gli errori di validazione
+ * arrivano come elenco tecnico ([{type, loc, msg, ...}]): mostrato cosi'
+ * diceva "too_long ... List should have at most 20 items" con tutto il
+ * carrello dentro. */
+const CAMPI: Record<string, string> = {
+  buyer_name: "nome", buyer_email: "email", buyer_phone: "telefono", ship_street: "indirizzo",
+  ship_city: "città", ship_postal_code: "CAP", ship_province: "provincia", ship_country: "paese",
+  items: "carrello", notes: "note", message: "messaggio", email: "email", name: "nome",
+};
+
+export function messaggioErrore(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return "Qualcosa non è andato: riprova tra poco.";
+  const righe = detail.map((e: { type?: string; loc?: unknown[]; ctx?: { max_length?: number } }) => {
+    const campo = String((e.loc ?? []).filter((x) => typeof x === "string" && x !== "body").pop() ?? "");
+    if (campo === "items" && e.type === "too_long") {
+      return `Puoi ordinare al massimo ${e.ctx?.max_length ?? ""} articoli alla volta: dividi il carrello in due ordini.`.replace("  ", " ");
+    }
+    return `Controlla il campo ${CAMPI[campo] ?? campo}.`;
+  });
+  return [...new Set(righe)].join(" ");
+}
+
 export async function submitInquiry(payload: InquiryCreate): Promise<Inquiry> {
   const res = await fetch(`${API_BASE}/api/inquiries/`, {
     method: "POST",
@@ -172,7 +195,7 @@ export async function submitInquiry(payload: InquiryCreate): Promise<Inquiry> {
     try {
       const body = await res.json();
       if (body?.detail) {
-        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+        detail = messaggioErrore(body.detail);
       }
     } catch {
       /* ignore */
@@ -290,7 +313,7 @@ export async function createOrder(payload: OrderCreateInput): Promise<OrderConfi
     try {
       const body = await res.json();
       if (body?.detail) {
-        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+        detail = messaggioErrore(body.detail);
       }
     } catch {
       /* ignore */
@@ -310,7 +333,7 @@ export async function createStripeCheckout(orderId: number, token: string): Prom
     let detail = `${res.status}`;
     try {
       const body = await res.json();
-      if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      if (body?.detail) detail = messaggioErrore(body.detail);
     } catch {
       /* ignore */
     }
@@ -413,7 +436,7 @@ async function postOrThrow(url: string): Promise<Record<string, unknown>> {
     try {
       const body = await res.json();
       if (body?.detail) {
-        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+        detail = messaggioErrore(body.detail);
       }
     } catch {
       /* ignore */
