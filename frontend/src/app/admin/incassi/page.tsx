@@ -172,7 +172,8 @@ export default function IncassiPage() {
               {scheda === "registrati" ? "Registrate il" : "Incassate il"} {dataIt(g)} · {rr.length} · {euro(totale(rr))}
             </h2>
           )}
-          <ul className="space-y-2">
+          <Intestazione />
+          <ul className="rounded-xl ring-1 ring-ink/10 bg-white/70 divide-y divide-ink/5">
             {rr.map((r) => (
               <RigaIncasso key={r.id} r={r} scelta={selezione.has(r.id)}
                 onScelta={(v) => setSelezione((s) => { const n = new Set(s); if (v) n.add(r.id); else n.delete(r.id); return n; })}
@@ -182,6 +183,25 @@ export default function IncassiPage() {
         </section>
       ))}
     </AdminShell>
+  );
+}
+
+// Una riga sola per vendita: su computer a colonne (con l'intestazione), su
+// telefono il titolo sopra e i campi sotto.
+const RIGA = "flex flex-wrap items-center gap-x-2 gap-y-1 md:grid md:grid-cols-[1rem_minmax(0,1fr)_6.5rem_3rem_8.5rem_5.5rem_4.5rem]";
+const PICCOLO = "input md:!w-full !py-0.5 !px-1.5 !text-xs !rounded-lg";
+
+function Intestazione() {
+  return (
+    <div className={RIGA + " hidden md:grid px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-soft"}>
+      <span />
+      <span>Oggetto</span>
+      <span>Dove</span>
+      <span>Venduta</span>
+      <span>Incassata il</span>
+      <span className="text-right pr-4">Prezzo</span>
+      <span className="text-right">Costo</span>
+    </div>
   );
 }
 
@@ -204,51 +224,45 @@ function RigaIncasso({ r, scelta, onScelta, onCambiata, onErrore }: {
     }
   }
 
+  const da_confermare = !r.prezzo_confermato;
+  const costo_mancante = r.di_luca && !r.costo;
   return (
-    <li className="rounded-xl ring-1 ring-ink/10 bg-white/70 px-3 py-2 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
-      <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={scelta} aria-label={`Seleziona ${r.titolo}`}
+    <li className={RIGA + " px-2 py-1 text-xs hover:bg-lilac/10"}>
+      <input type="checkbox" className="accent-lilac-deep h-3.5 w-3.5" checked={scelta} aria-label={`Seleziona ${r.titolo}`}
         onChange={(e) => onScelta(e.target.checked)} />
-      <span className="flex-1 min-w-[14rem] text-ink">
+      <span className="min-w-0 basis-full md:basis-auto truncate text-ink" title={r.titolo}>
+        {r.di_luca && <span className="text-lilac-ink font-semibold" title="Di Luca (contovendita)">🃏 </span>}
         {r.titolo}{r.quantita > 1 ? ` ×${r.quantita}` : ""}
-        {r.di_luca && <span className="chip chip-lilac text-[10px] ml-2">🃏 Luca</span>}
       </span>
-      <select className="input !w-32 py-1 text-xs" aria-label="Piattaforma" value={r.piattaforma ?? "altro"}
+      <select className={PICCOLO + " !w-24"} aria-label="Piattaforma" value={r.piattaforma ?? "altro"}
         onChange={(e) => salva({ piattaforma: e.target.value as PiattaformaIncasso })}>
         {PIATTAFORME.map((p) => <option key={p} value={p}>{p}</option>)}
       </select>
-      <span className="text-xs text-ink-soft">venduta {dataIt(r.data_vendita)}</span>
+      <span className="text-ink-soft tabular-nums" title="Venduta il">{dataIt(r.data_vendita).slice(0, 5)}</span>
       {r.registrato_il ? (
-        <span className="text-xs text-ink">incassata {dataIt(r.incassato_il)}</span>
+        <span className="text-ink tabular-nums">{dataIt(r.incassato_il)}</span>
       ) : (
-        <label className="flex items-center gap-1 text-xs text-ink-soft"
-          title={r.incassato_il ? "Il giorno in cui i soldi sono arrivati nel saldo" : `Attesa intorno al ${dataIt(r.atteso_il)}`}>
-          {r.incassato_il ? "incassata il" : `attesa ~${dataIt(r.atteso_il)} · incassata il`}
-          <input type="date" className="input !w-36 py-1 text-xs" aria-label="Data dell'incasso"
-            value={r.incassato_il ?? ""}
-            onChange={(e) => salva({ incassato_il: e.target.value || null })} />
-        </label>
+        <input type="date" className={PICCOLO + " !w-32"} aria-label="Data dell'incasso" value={r.incassato_il ?? ""}
+          title={r.incassato_il ? "Il giorno in cui i soldi sono arrivati nel saldo" : `Attesa intorno al ${dataIt(r.atteso_il)}`}
+          onChange={(e) => salva({ incassato_il: e.target.value || null })} />
       )}
-      <label className={"flex items-center gap-1 text-xs " + (r.prezzo_confermato ? "text-ink-soft" : "text-pink-ink font-semibold")}
-        title={r.prezzo_confermato ? "Prezzo confermato" : "Prezzo esposto: scrivi l'offerta accettata o conferma con ✓"}>
-        {r.prezzo_confermato ? "prezzo" : "prezzo?"}
-        <input className={"input !w-20 py-1 " + (r.prezzo_confermato ? "" : "ring-2 ring-star")} inputMode="decimal"
+      <span className="flex items-center gap-0.5"
+        title={da_confermare ? "Prezzo esposto: scrivi l'offerta accettata o conferma con ✓" : "Prezzo confermato"}>
+        <input className={PICCOLO + " !w-16 text-right" + (da_confermare ? " ring-2 ring-star" : "")} inputMode="decimal"
           value={prezzo} aria-label="Prezzo di vendita"
           onChange={(e) => setPrezzo(e.target.value)}
           onBlur={() => { const v = numero(prezzo); if (prezzo.trim() && Number.isFinite(v) && v !== r.prezzo) salva({ prezzo: v }); }} />
-        {!r.prezzo_confermato && (
-          <button type="button" className="btn btn-ghost text-xs !px-2 !py-1" aria-label="Conferma il prezzo"
+        {da_confermare && (
+          <button type="button" className="text-lilac-ink font-bold px-1" aria-label="Conferma il prezzo"
             title="Venduto proprio a questo prezzo" onClick={() => salva({ conferma_prezzo: true })}>✓</button>
         )}
-      </label>
+      </span>
       {/* Le carte di Luca sono in contovendita: il costo e' quanto va a lui. */}
-      <label className={"flex items-center gap-1 text-xs " + (r.di_luca && !r.costo ? "text-pink-ink font-semibold" : "text-ink-soft")}
-        title={r.di_luca ? "Contovendita: quanto va a Luca" : "Quanto è costato"}>
-        {r.di_luca ? (r.costo ? "a Luca" : "costo contovendita?") : "costo"}
-        <input className={"input !w-20 py-1 " + (r.di_luca && !r.costo ? "ring-2 ring-star" : "")} inputMode="decimal"
-          value={costo} aria-label="Costo d'acquisto"
-          onChange={(e) => setCosto(e.target.value)}
-          onBlur={() => { const v = numero(costo); if (costo.trim() && Number.isFinite(v) && v !== r.costo) salva({ costo: v }); }} />
-      </label>
+      <input className={PICCOLO + " !w-16 text-right" + (costo_mancante ? " ring-2 ring-star" : "")} inputMode="decimal"
+        value={costo} aria-label="Costo d'acquisto"
+        title={r.di_luca ? (r.costo ? "Contovendita: quanto va a Luca" : "Costo contovendita da mettere: quanto va a Luca") : "Quanto è costato"}
+        onChange={(e) => setCosto(e.target.value)}
+        onBlur={() => { const v = numero(costo); if (costo.trim() && Number.isFinite(v) && v !== r.costo) salva({ costo: v }); }} />
     </li>
   );
 }
