@@ -273,6 +273,7 @@ export const correggiCarta = (
     first_edition?: boolean;
     quantity?: number;
     copie_luca?: number;
+    purchase_cost?: number;
   },
 ) => adminApi.patch<{ card: PersonalCard; warnings: Record<string, string> }>(`${B}/cards/${cardId}`, dati);
 

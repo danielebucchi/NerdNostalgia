@@ -1007,7 +1007,8 @@ CAMBI_DI_CARTA = {"carta", "condition", "language", "reverse", "first_edition"}
 def correggi_carta(db: Session, card: PersonalCard, *, blueprint_id: Optional[int] = None,
                    condition: Optional[str] = None, language: Optional[str] = None,
                    reverse: Optional[bool] = None, first_edition: Optional[bool] = None,
-                   quantity: Optional[int] = None, copie_luca: Optional[int] = None) -> set:
+                   quantity: Optional[int] = None, copie_luca: Optional[int] = None,
+                   purchase_cost=None) -> set:
     """Applica la correzione e ritorna cosa e' cambiato. Cambiando carta
     nome, set e numero vengono dal blueprint, e i prezzi di mercato (che
     erano della carta sbagliata) si rifanno."""
@@ -1028,7 +1029,7 @@ def correggi_carta(db: Session, card: PersonalCard, *, blueprint_id: Optional[in
         cambiati.add("carta")
     for campo, valore in (("condition", condition), ("language", (language or "").lower() or None),
                           ("reverse", reverse), ("first_edition", first_edition), ("quantity", quantity),
-                          ("copie_luca", copie_luca)):
+                          ("copie_luca", copie_luca), ("purchase_cost", purchase_cost)):
         if valore is not None and getattr(card, campo) != valore:
             setattr(card, campo, valore)
             cambiati.add(campo)

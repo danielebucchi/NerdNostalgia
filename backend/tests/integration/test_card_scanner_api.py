@@ -1756,3 +1756,20 @@ def test_lucas_copies_set_by_hand_never_exceed_the_quantity(client, admin_header
     assert db_session.get(Article, art_id).carta_luca is True
     r = client.patch(f"/api/card-scanner/cards/{carta['id']}", json={"quantity": 1}, headers=admin_headers)
     assert r.json()["card"]["copie_luca"] == 1
+
+
+def test_purchase_cost_at_confirm_defaults_to_zero_and_averages_on_copies(client, admin_headers, db_session):
+    from models.db import PersonalCard
+    senza = _carica(client, admin_headers).json()
+    carta = client.post(f"/api/card-scanner/scans/{senza['id']}/confirm",
+                        json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
+    assert float(carta["purchase_cost"]) == 0
+    seconda = _carica(client, admin_headers).json()
+    client.post(f"/api/card-scanner/scans/{seconda['id']}/confirm",
+                json={"blueprint_id": 10, "price_now": False, "come_copia": True, "purchase_cost": 1.0},
+                headers=admin_headers)
+    db_session.expire_all()
+    card = db_session.get(PersonalCard, carta["id"])
+    assert card.quantity == 2 and float(card.purchase_cost) == 0.5
+    r = client.patch(f"/api/card-scanner/cards/{card.id}", json={"purchase_cost": 2}, headers=admin_headers)
+    assert float(r.json()["card"]["purchase_cost"]) == 2

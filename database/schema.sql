@@ -817,3 +817,24 @@ CREATE TABLE IF NOT EXISTS erasure_requests (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at TIMESTAMP NOT NULL
 );
+
+-- Incassi da registrare su Fiscozen (vedi migrations/0056_incassi.sql)
+CREATE TABLE IF NOT EXISTS incassi (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fonte VARCHAR(10) NOT NULL,
+    fonte_id INTEGER NOT NULL,
+    titolo VARCHAR(255) NOT NULL,
+    piattaforma VARCHAR(20),
+    quantita INTEGER NOT NULL DEFAULT 1,
+    data_vendita DATE,
+    prezzo NUMERIC(10,2),
+    costo NUMERIC(10,2) NOT NULL DEFAULT 0,
+    di_luca BOOLEAN NOT NULL DEFAULT 0,
+    incassato_il DATE,
+    registrato_il DATE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (fonte, fonte_id)
+);
+CREATE INDEX IF NOT EXISTS idx_incassi_incassato ON incassi(incassato_il);
+CREATE INDEX IF NOT EXISTS idx_incassi_registrato ON incassi(registrato_il);

@@ -1,0 +1,43 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+vi.mock("@/components/admin/AdminShell", () => ({ AdminShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+const api = vi.hoisted(() => ({
+  elencoIncassi: vi.fn(), correggiIncasso: vi.fn(), segnaIncassate: vi.fn(), segnaRegistrate: vi.fn(),
+  scaricaCsvIncassi: vi.fn(),
+}));
+vi.mock("@/lib/incassi", async (orig) => ({ ...(await orig<typeof import("@/lib/incassi")>()), ...api }));
+
+import IncassiPage from "@/app/admin/incassi/page";
+
+const riga = (id: number, titolo: string, prezzo: number, piattaforma = "vinted") => ({
+  id, fonte: "carta", fonte_id: id, titolo, piattaforma, quantita: 1, data_vendita: "2026-12-03", prezzo,
+  costo: 0, di_luca: false, incassato_il: null, registrato_il: null, atteso_il: "2026-12-24",
+});
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("Incassi", () => {
+  it("spunto le vendite arrivate col bonifico e le segno incassate nel giorno scelto", async () => {
+    api.elencoIncassi.mockResolvedValue([riga(1, "Charizard", 5), riga(2, "Pikachu", 2.5), riga(3, "Mew", 9, "cardtrader")]);
+    api.segnaIncassate.mockResolvedValue({ aggiornate: 2 });
+    render(<IncassiPage />);
+    expect(await screen.findByText("Charizard")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Piattaforma", { selector: "select.\\!w-40" }), { target: { value: "vinted" } });
+    fireEvent.click(screen.getByLabelText("Seleziona tutte"));
+    expect(screen.getByText("7,50 €")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Giorno dell'incasso"), { target: { value: "2026-12-20" } });
+    fireEvent.click(screen.getByRole("button", { name: /Incassate il 20\/12\/2026/ }));
+    await waitFor(() => expect(api.segnaIncassate).toHaveBeenCalledWith([1, 2], "2026-12-20"));
+  });
+
+  it("il prezzo dell'offerta accettata si corregge sulla riga", async () => {
+    api.elencoIncassi.mockResolvedValue([riga(1, "Charizard", 5)]);
+    api.correggiIncasso.mockResolvedValue({ ...riga(1, "Charizard", 4) });
+    render(<IncassiPage />);
+    const prezzo = await screen.findByLabelText("Prezzo di vendita");
+    fireEvent.change(prezzo, { target: { value: "4" } });
+    fireEvent.blur(prezzo);
+    await waitFor(() => expect(api.correggiIncasso).toHaveBeenCalledWith(1, { prezzo: 4 }));
+  });
+});

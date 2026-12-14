@@ -15,6 +15,7 @@ from .card_purchases import CardPurchase
 from .card_scan import CardBlueprint, CardReference, CardScan, CardScanStatus, OcrCorrection
 from .category_alert import CategoryAlert
 from .card_alert import CardAlert
+from .incasso import Incasso
 from .consignment_sale import ConsignmentSale
 from .expense import Expense
 from .consent_record import ConsentRecord
@@ -37,6 +38,7 @@ from .vinted import VintedSettings, VintedSyncLog
 from .wanted import WantedItem, WantedStatus
 
 __all__ = [
+    "Incasso",
     "Base",
     "BaseModel",
     "User",

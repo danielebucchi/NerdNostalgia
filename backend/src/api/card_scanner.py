@@ -17,6 +17,7 @@ import io
 import logging
 import zipfile
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -616,6 +617,8 @@ class ConfirmRequest(BaseModel):
     # confermate sono sue. Stessa carta e stesso articolo delle nostre, ma
     # contate a parte e vendute per prime.
     di_luca: bool = False
+    # Quanto e' costata ogni copia (0 se non lo si dice): margini e Fiscozen.
+    purchase_cost: Optional[Decimal] = Field(None, ge=0, le=100000)
 
 
 @router.post("/scans/{scan_id}/confirm", response_model=PersonalCardResponse)
@@ -674,6 +677,11 @@ def confirm_scan(
                 .order_by(PersonalCard.id).first())
     if copia_di is not None:
         voci_prima = ebay_variations.stato_voci(db, copia_di)
+        # Il costo e' per copia: media pesata fra le copie che c'erano e queste.
+        if payload.purchase_cost is not None:
+            prima, nuove = int(copia_di.quantity or 1), payload.quantity
+            copia_di.purchase_cost = ((Decimal(str(copia_di.purchase_cost or 0)) * prima
+                                       + payload.purchase_cost * nuove) / (prima + nuove)).quantize(Decimal("0.01"))
         copia_di.quantity = int(copia_di.quantity or 1) + payload.quantity
         # Le copie di Luca stanno nella stessa carta, contate a parte.
         if payload.di_luca:
@@ -708,6 +716,7 @@ def confirm_scan(
         purchase_date=date.today(),
         purchase_source="scanner",
         copie_luca=payload.quantity if payload.di_luca else 0,
+        purchase_cost=payload.purchase_cost if payload.purchase_cost is not None else Decimal("0"),
     )
     db.add(card)
     db.commit()
@@ -896,6 +905,8 @@ class CorrectRequest(BaseModel):
     quantity: Optional[int] = Field(None, ge=1, le=999)
     # Di quantity, quante sono di Luca.
     copie_luca: Optional[int] = Field(None, ge=0, le=999)
+    # Costo d'acquisto per copia.
+    purchase_cost: Optional[Decimal] = Field(None, ge=0, le=100000)
 
 
 class CorrectResponse(BaseModel):
@@ -920,12 +931,12 @@ def correct_card(card_id: int, payload: CorrectRequest, db: Session = Depends(ge
             db, card, blueprint_id=payload.blueprint_id, condition=payload.condition,
             language=payload.language, reverse=payload.reverse,
             first_edition=payload.first_edition, quantity=payload.quantity,
-            copie_luca=payload.copie_luca)
+            copie_luca=payload.copie_luca, purchase_cost=payload.purchase_cost)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     # Le copie di Luca non cambiano niente sui marketplace (il segno del sito
     # lo mette correggi_carta).
-    avvisi = cl.riallinea_canali(db, card, cambiati - {"copie_luca"}, _admin.id, voci_prima)
+    avvisi = cl.riallinea_canali(db, card, cambiati - {"copie_luca", "purchase_cost"}, _admin.id, voci_prima)
     db.refresh(card)
     return CorrectResponse(card=_to_response(card), warnings=avvisi)
 

@@ -102,6 +102,8 @@ interface Impostazioni {
   /** Le carte confermate in questa sessione sono di Luca. Non si ricorda
    * ricaricando la pagina: dimenticarlo acceso segnerebbe le nostre. */
   diLuca: boolean;
+  /** Quanto e' costata ogni carta che confermi ora ("" = 0). */
+  costo: string;
 }
 
 export default function ScannerCartePage() {
@@ -113,6 +115,7 @@ export default function ScannerCartePage() {
     lingua: "",
     valutaSubito: true,
     diLuca: false,
+    costo: "",
   });
   const [coda, setCoda] = useState<Scan[]>([]);
   const [carte, setCarte] = useState<PersonalCard[]>([]);
@@ -445,6 +448,13 @@ function ImpostazioniScan({
           onChange={(e) => setImp((i) => ({ ...i, diLuca: e.target.checked }))}
         />
         🃏 Carte di Luca (quelle che confermi ora: stesso articolo delle nostre, vendute per prime)
+      </label>
+      <label className="flex items-center gap-2 text-xs text-ink-soft -mt-1 w-fit">
+        Costo d&apos;acquisto a carta €
+        <input className="input py-1 !w-20 text-xs" inputMode="decimal" placeholder="0" value={imp.costo}
+          aria-label="Costo d'acquisto a carta"
+          onChange={(e) => setImp((i) => ({ ...i, costo: e.target.value }))} />
+        <span>(per le carte che confermi ora)</span>
       </label>
 
       {/* Indice, apprendimento e scanner Windows: si guardano di rado */}
@@ -925,6 +935,7 @@ function datiConferma(s: Scan, c: Candidato, imp: Impostazioni) {
     quantity: 1,
     price_now: imp.valutaSubito,
     di_luca: imp.diLuca,
+    purchase_cost: Number(imp.costo.replace(",", ".")) || 0,
   };
 }
 
@@ -2080,6 +2091,7 @@ function CorreggiCarta({
   const [primaEd, setPrimaEd] = useState(!!c.first_edition);
   const [qty, setQty] = useState(c.quantity || 1);
   const [luca, setLuca] = useState(c.copie_luca ?? 0);
+  const [costo, setCosto] = useState(c.purchase_cost != null ? String(c.purchase_cost) : "0");
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -2107,6 +2119,8 @@ function CorreggiCarta({
     if (primaEd !== !!c.first_edition) dati.first_edition = primaEd;
     if (qty !== c.quantity) dati.quantity = qty;
     if (Math.min(luca, qty) !== (c.copie_luca ?? 0)) dati.copie_luca = Math.min(luca, qty);
+    const costoNum = Number(costo.replace(",", "."));
+    if (costo.trim() && Number.isFinite(costoNum) && costoNum !== Number(c.purchase_cost ?? 0)) dati.purchase_cost = costoNum;
     if (!Object.keys(dati).length) return onChiudi();
     const inVendita = c.cardtrader_product_id || c.ebay_listing_id || c.site_status === "PUBLISHED";
     if (inVendita && !window.confirm("La carta è in vendita: aggiorno anche le inserzioni (su CardTrader si ripubblica). Procedo?")) return;
@@ -2167,6 +2181,10 @@ function CorreggiCarta({
           Qtà
           <input type="number" min={1} className="input py-1 !w-16" value={qty}
             onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} />
+        </label>
+        <label className="flex items-center gap-1 text-ink-soft" title="Quanto e' costata ogni copia">
+          Costo €
+          <input className="input py-1 !w-16" inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
         </label>
         <label className="flex items-center gap-1 text-ink-soft" title="Quante delle copie sono di Luca: si vendono per prime">
           di cui di Luca

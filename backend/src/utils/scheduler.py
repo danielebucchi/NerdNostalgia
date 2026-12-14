@@ -99,6 +99,18 @@ def _vendite_luca_job():
         db.close()
 
 
+def _incassi_job():
+    """Ogni ora: le vendite nuove fra gli incassi, e gli accrediti CardTrader."""
+    from utils import incassi
+    db = SessionLocal()
+    try:
+        incassi.run(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Incassi non aggiornati: %s", exc)
+    finally:
+        db.close()
+
+
 def _ebay_traffico_job():
     """Ogni notte: visite e impressioni delle inserzioni eBay (ultimi 30 giorni)."""
     from utils import ebay_traffico
@@ -394,6 +406,15 @@ def start_scheduler() -> None:
         _andamento_job,
         CronTrigger(day_of_week="mon", hour=8, minute=30),
         id="weekly_andamento",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Ogni ora: incassi (vendite nuove, accrediti CardTrader).
+    _scheduler.add_job(
+        _incassi_job,
+        CronTrigger(minute=50),
+        id="incassi",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
