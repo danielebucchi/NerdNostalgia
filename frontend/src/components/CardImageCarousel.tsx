@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Props {
   images: string[];
@@ -19,6 +19,12 @@ interface Props {
  * - Si ferma in pausa al passaggio del mouse
  * - Rispetta prefers-reduced-motion (resta sulla copertina)
  * - Indicatori a pallini in basso a destra quando ci sono piu' immagini
+ *
+ * Leggero anche con tante card (catalogo con "Mostra altri" sul telefono):
+ * nel DOM ci sono solo la foto mostrata e la prossima, e le foto girano solo
+ * quando la card e' sullo schermo. Prima ogni card teneva caricate tutte le
+ * foto e il suo timer girava sempre: dopo qualche pagina il telefono finiva
+ * la memoria e il browser ricaricava la pagina.
  */
 export function CardImageCarousel({
   images,
@@ -29,6 +35,8 @@ export function CardImageCarousel({
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [visibile, setVisibile] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -39,13 +47,22 @@ export function CardImageCarousel({
     return () => mq.removeEventListener("change", handler);
   }, []);
 
+  // Le foto girano solo con la card sullo schermo.
   useEffect(() => {
-    if (images.length <= 1 || paused || reducedMotion) return;
+    const el = box.current;
+    if (!el || images.length <= 1 || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setVisibile(e.isIntersecting), { rootMargin: "100px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [images.length]);
+
+  useEffect(() => {
+    if (images.length <= 1 || paused || reducedMotion || !visibile) return;
     const id = window.setInterval(() => {
       setIndex((i) => (i + 1) % images.length);
     }, intervalMs);
     return () => window.clearInterval(id);
-  }, [images.length, paused, reducedMotion, intervalMs]);
+  }, [images.length, paused, reducedMotion, intervalMs, visibile]);
 
   if (images.length === 0) {
     return (
@@ -62,13 +79,15 @@ export function CardImageCarousel({
 
   return (
     <div
+      ref={box}
       className="absolute inset-0"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
     >
-      {images.map((src, i) => (
+      {images.map((src, i) => (i === index || i === (index + 1) % images.length) && (
+        // Solo la foto mostrata e la prossima (pronta per la dissolvenza).
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={src}
