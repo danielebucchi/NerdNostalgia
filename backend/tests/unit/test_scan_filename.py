@@ -26,3 +26,11 @@ def test_names_without_the_convention_say_nothing_wrong(nome):
     assert d.condizione is None and not d.prima_edizione
     # "IMG_2024": il numero non e' in testa, quindi non e' il numero della carta
     assert d.numero is None
+
+
+@pytest.mark.parametrize("nome, reverse", [
+    ("12_rev_NM.jpg", True), ("12_REV.jpg", True), ("12-reverse-PL.jpg", True), ("12_NM.jpg", False),
+    ("revolver.jpg", False),
+])
+def test_rev_in_the_name_means_reverse(nome, reverse):
+    assert leggi(nome).reverse is reverse

@@ -64,6 +64,8 @@ export interface Lettura {
     numero?: string | null;
     condizione?: string | null;
     prima_edizione?: boolean;
+    /** "rev" nel nome: reverse holo (l'unico modo per averlo). */
+    reverse?: boolean;
     copia?: number | null;
   } | null;
   printed_code?: string | null;

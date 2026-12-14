@@ -187,14 +187,23 @@ def test_scan_comes_with_the_analysis_of_the_top_card(client, admin_headers):
 
 
 def test_confirm_without_choices_uses_the_analysis(client, admin_headers):
-    """Reverse sicuro → reverse; prima edizione incerta → no; condizione
-    stimata → quella."""
+    """Condizione stimata → quella. Reverse no, anche se l'analisi lo da'
+    per sicuro: lo dice solo il nome del file (le holo di Jungle sembravano
+    reverse). Prima edizione incerta → no."""
     scan = _carica(client, admin_headers).json()
     carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
                         json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
-    assert carta["reverse"] is True
+    assert carta["reverse"] is False
     assert carta["first_edition"] is False
     assert carta["condition"] == "Slightly Played"
+
+
+def test_reverse_comes_from_rev_in_the_file_name(client, admin_headers):
+    scan = _carica(client, admin_headers, nome="4_rev_NM.png").json()
+    assert scan["ocr"]["from_filename"]["reverse"] is True
+    carta = client.post(f"/api/card-scanner/scans/{scan['id']}/confirm",
+                        json={"blueprint_id": 10, "price_now": False}, headers=admin_headers).json()
+    assert carta["reverse"] is True and carta["condition"] == "Near Mint"
 
 
 def test_explicit_choices_win_over_the_analysis(client, admin_headers):
@@ -383,7 +392,7 @@ def test_csv_export(client, admin_headers):
     assert r.status_code == 200
     righe = r.text.lstrip("﻿").splitlines()
     assert righe[0].startswith("id;nome;espansione;numero")
-    assert "Durant ex;Surging Sparks;004/191;it;Slightly Played;1;;si;" in righe[1]
+    assert "Durant ex;Surging Sparks;004/191;it;Slightly Played;1;;;" in righe[1]
     assert ";4,40;" in righe[1]
 
 
@@ -1064,7 +1073,7 @@ def test_article_page_gives_the_vinted_title_of_the_card(client, admin_headers, 
     carta = _carta_confermata(client, admin_headers)
     art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
     a = client.get(f"/api/articles/{art_id}").json()
-    assert a["vinted_title"] == "Durant ex 4 reverse surging sparks IT pokemon"  # la carta di prova e' reverse
+    assert a["vinted_title"] == "Durant ex 4 surging sparks IT pokemon"
     assert a["vinted_description"].splitlines()[1] == "Lingua: Italiano"
 
 

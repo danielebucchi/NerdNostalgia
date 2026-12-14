@@ -64,6 +64,10 @@ def _guard_cardtrader():
         )
 
 
+def _reverse_dal_nome(scan: CardScan) -> bool:
+    return bool(((scan.ocr or {}).get("from_filename") or {}).get("reverse"))
+
+
 def _prima_edizione_dal_nome(scan: CardScan) -> bool:
     return bool(((scan.ocr or {}).get("from_filename") or {}).get("prima_edizione"))
 
@@ -643,12 +647,11 @@ def confirm_scan(
     if analisi.get("blueprint_id") != bp.id:
         analisi = {}
 
-    def dall_analisi(chiave):
-        return bool((analisi.get(chiave) or {}).get("value"))
-
     condizione = (payload.condition or letto.get("condition_forced")
                   or (analisi.get("condition") or {}).get("value") or "Near Mint")
-    reverse = payload.reverse if payload.reverse is not None else dall_analisi("reverse")
+    # Reverse solo se scelto a mano o scritto nel nome del file ("rev"): la
+    # stima dall'immagine scambiava per reverse le holo (Jungle).
+    reverse = payload.reverse if payload.reverse is not None else _reverse_dal_nome(scan)
     # Prima edizione solo se scelta a mano o scritta nel nome del file, mai
     # dalla stima sullo scan (vedi _riconosci).
     prima = payload.first_edition if payload.first_edition is not None else _prima_edizione_dal_nome(scan)

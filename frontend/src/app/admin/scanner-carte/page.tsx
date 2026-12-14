@@ -930,12 +930,13 @@ function datiConferma(s: Scan, c: Candidato, imp: Impostazioni) {
 
 /** Valori iniziali dei controlli della riga, dall'analisi della carta. */
 function dallAnalisi(a: Analisi | undefined, imp: Impostazioni, forzata?: string | null, dalNome?: string | null,
-                     primaEdDalNome?: boolean) {
+                     primaEdDalNome?: boolean, reverseDalNome?: boolean) {
   return {
     // Quella del nome del file (carta per carta), poi quella scelta ora
     // nella pagina, poi quella forzata al caricamento, infine la stima.
     condizione: dalNome || imp.condizione || forzata || a?.condition?.value || "Near Mint",
-    reverse: a?.reverse?.value === true,
+    // Solo dal nome del file ("_rev_"): la stima prendeva per reverse le holo.
+    reverse: !!reverseDalNome,
     // Solo dal nome del file ("_1ed_"): la stima sullo scan sbagliava.
     primaEd: !!primaEdDalNome,
   };
@@ -992,13 +993,14 @@ function RigaScan({
   const [collezione, setCollezione] = useState("");
   const [collezioneId, setCollezioneId] = useState<number | null>(scan.expansion_id ?? null);
   const [qty, setQty] = useState(1);
-  const iniziali = dallAnalisi(scan.features, imp, scan.ocr.condition_forced, scan.ocr.from_filename?.condizione, scan.ocr.from_filename?.prima_edizione);
+  const iniziali = dallAnalisi(scan.features, imp, scan.ocr.condition_forced, scan.ocr.from_filename?.condizione, scan.ocr.from_filename?.prima_edizione, scan.ocr.from_filename?.reverse);
   // Cosa ha detto il nome del file, per vederlo prima di confermare.
   const fn = scan.ocr.from_filename;
-  const nomeFile = fn && (fn.condizione || fn.prima_edizione || (fn.copia ?? 0) >= 2)
+  const nomeFile = fn && (fn.condizione || fn.prima_edizione || fn.reverse || (fn.copia ?? 0) >= 2)
     ? "dal nome: " + [
         fn.condizione,
         fn.prima_edizione && "1ª edizione",
+        fn.reverse && "reverse",
         (fn.copia ?? 0) >= 2 && `copia ${fn.copia}: +1 alla quantità della carta già in magazzino`,
       ].filter(Boolean).join(" · ")
     : null;
@@ -1028,7 +1030,7 @@ function RigaScan({
   // La condizione scelta nelle impostazioni vale anche per le righe gia' in
   // coda, se non la si e' cambiata a mano.
   useEffect(() => {
-    if (!toccati.has("condition")) setCondizione(dallAnalisi(scan.features, imp, scan.ocr.condition_forced, scan.ocr.from_filename?.condizione, scan.ocr.from_filename?.prima_edizione).condizione);
+    if (!toccati.has("condition")) setCondizione(dallAnalisi(scan.features, imp, scan.ocr.condition_forced, scan.ocr.from_filename?.condizione, scan.ocr.from_filename?.prima_edizione, scan.ocr.from_filename?.reverse).condizione);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imp.condizione]);
 
@@ -1050,7 +1052,7 @@ function RigaScan({
   // Quando arriva l'analisi giusta, i controlli ripartono da lì.
   useEffect(() => {
     if (!analisiValida) return;
-    const v = dallAnalisi(scan.features, imp, scan.ocr.condition_forced, scan.ocr.from_filename?.condizione, scan.ocr.from_filename?.prima_edizione);
+    const v = dallAnalisi(scan.features, imp, scan.ocr.condition_forced, scan.ocr.from_filename?.condizione, scan.ocr.from_filename?.prima_edizione, scan.ocr.from_filename?.reverse);
     if (!toccati.has("condition")) setCondizione(v.condizione);
     if (!toccati.has("reverse")) setReverse(v.reverse);
     if (!toccati.has("first_edition")) setPrimaEd(v.primaEd);
