@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 vi.mock("@/components/admin/AdminShell", () => ({ AdminShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 const api = vi.hoisted(() => ({
   elencoIncassi: vi.fn(), correggiIncasso: vi.fn(), segnaIncassate: vi.fn(), segnaRegistrate: vi.fn(),
-  scaricaCsvIncassi: vi.fn(),
+  scaricaCsvIncassi: vi.fn(), scaricaExcelIncassi: vi.fn(),
 }));
 vi.mock("@/lib/incassi", async (orig) => ({ ...(await orig<typeof import("@/lib/incassi")>()), ...api }));
 
@@ -40,6 +40,15 @@ describe("Incassi", () => {
     fireEvent.change(prezzo, { target: { value: "4" } });
     fireEvent.blur(prezzo);
     await waitFor(() => expect(api.correggiIncasso).toHaveBeenCalledWith(1, { prezzo: 4 }));
+  });
+
+  it("scarica l'Excel della scheda aperta", async () => {
+    api.elencoIncassi.mockResolvedValue([riga(1, "Charizard", 5)]);
+    api.scaricaExcelIncassi.mockResolvedValue(undefined);
+    render(<IncassiPage />);
+    await screen.findByText("Charizard");
+    fireEvent.click(screen.getByRole("button", { name: "⬇ Excel" }));
+    expect(api.scaricaExcelIncassi).toHaveBeenCalledWith("attesa");
   });
 
   it("il prezzo esposto va confermato: avviso e ✓", async () => {

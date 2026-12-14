@@ -39,14 +39,18 @@ export const segnaIncassate = (ids: number[], giorno: string | null, annulla = f
 export const segnaRegistrate = (ids: number[], giorno: string | null, annulla = false) =>
   adminApi.post<{ aggiornate: number }>(`${B}/registra`, { ids, giorno, annulla });
 
-export async function scaricaCsvIncassi(stato: StatoIncassi): Promise<void> {
-  const blob = await adminApi.getBlob(`${B}/csv?stato=${stato}`);
+async function scarica(formato: "csv" | "xlsx", stato: StatoIncassi): Promise<void> {
+  const blob = await adminApi.getBlob(`${B}/${formato}?stato=${stato}`);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `incassi-${stato}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `incassi-${stato}-${new Date().toISOString().slice(0, 10)}.${formato}`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+export const scaricaCsvIncassi = (stato: StatoIncassi) => scarica("csv", stato);
+/** Excel: date e importi veri, il totale in fondo. */
+export const scaricaExcelIncassi = (stato: StatoIncassi) => scarica("xlsx", stato);
 
 /** "2026-12-20" → "20/12/2026". */
 export const dataIt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");

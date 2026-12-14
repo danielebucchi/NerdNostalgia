@@ -108,3 +108,20 @@ def test_price_confirmed_as_it_is_and_cardtrader_already_confirmed(client, admin
     assert righe["Mew"]["prezzo_confermato"] is True
     r = client.patch(f"/api/incassi/{righe['Charizard']['id']}", json={"conferma_prezzo": True}, headers=admin_headers)
     assert (r.json()["prezzo"], r.json()["prezzo_confermato"]) == (5.0, True)
+
+
+def test_excel_download_has_real_dates_amounts_and_a_total(client, admin_headers, db_session):
+    import io
+    import zipfile
+    _carta(db_session, sold_date=date(2026, 12, 3), sold_platform="vinted", sale_price=5)
+    _carta(db_session, name="Mew & Co <1>", sold_date=date(2026, 12, 4), sold_platform="vinted", sale_price=2.5)
+    ids = [r["id"] for r in client.get("/api/incassi", headers=admin_headers).json()]
+    client.post("/api/incassi/incassa", json={"ids": ids, "giorno": "2026-12-20"}, headers=admin_headers)
+    r = client.get("/api/incassi/xlsx?stato=incassati", headers=admin_headers)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        foglio = z.read("xl/worksheets/sheet1.xml").decode()
+        assert '<sheet name="Da registrare"' in z.read("xl/workbook.xml").decode()
+    assert "<v>46376</v>" in foglio                   # 20/12/2026 come data di Excel
+    assert "Mew &amp; Co &lt;1&gt;" in foglio          # testo protetto nell'XML
+    assert "<v>7.5</v>" in foglio and "2 vendite" in foglio   # totale

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import {
-  correggiIncasso, dataIt, elencoIncassi, euro, scaricaCsvIncassi, segnaIncassate, segnaRegistrate,
+  correggiIncasso, dataIt, elencoIncassi, euro, scaricaCsvIncassi, scaricaExcelIncassi, segnaIncassate, segnaRegistrate,
   type Incasso, type PiattaformaIncasso, type StatoIncassi,
 } from "@/lib/incassi";
 
@@ -104,8 +104,11 @@ export default function IncassiPage() {
           <option value="">Tutte le piattaforme</option>
           {PIATTAFORME.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
+        <button type="button" className="btn btn-ghost text-xs"
+          onClick={() => scaricaExcelIncassi(scheda).catch((e) => setEsito(msg(e)))}>⬇ Excel</button>
         {scheda !== "attesa" && (
-          <button type="button" className="btn btn-ghost text-xs" onClick={() => scaricaCsvIncassi(scheda)}>⬇ CSV</button>
+          <button type="button" className="btn btn-ghost text-xs"
+            onClick={() => scaricaCsvIncassi(scheda).catch((e) => setEsito(msg(e)))}>⬇ CSV</button>
         )}
       </div>
 

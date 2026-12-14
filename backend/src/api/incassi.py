@@ -7,6 +7,7 @@ PATCH /api/incassi/{id}                             — prezzo, costo, piattafor
 POST  /api/incassi/incassa                          — incassate il giorno (o annulla)
 POST  /api/incassi/registra                         — registrate su Fiscozen (o annulla)
 GET   /api/incassi/csv?stato=incassati              — da ricopiare su Fiscozen
+GET   /api/incassi/xlsx?stato=incassati             — lo stesso in Excel, con i totali
 """
 import csv
 import io
@@ -22,6 +23,7 @@ from sqlalchemy.orm import Session
 from helpers.auth import require_admin
 from models.db import Incasso, User
 from utils import incassi as inc
+from utils import xlsx
 from utils.session import get_db
 
 router = APIRouter(prefix="/api/incassi", tags=["incassi"])
@@ -135,3 +137,34 @@ def esporta(stato: Stato = Query("incassati"), db: Session = Depends(get_db),
                     "" if r.prezzo_confermato else "si"])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="incassi-{stato}.csv"'})
+
+
+TITOLI_FOGLIO = {"attesa": "In attesa", "incassati": "Da registrare", "registrati": "Registrate"}
+
+
+@router.get("/xlsx")
+def esporta_excel(stato: Stato = Query("incassati"), db: Session = Depends(get_db),
+                  _admin: User = Depends(require_admin)):
+    """Lo stesso del CSV in Excel: date e importi veri (si sommano e si
+    ordinano), la riga del totale in fondo."""
+    inc.sincronizza(db)
+    righe = _righe(db, stato)
+    dati = [[r.incassato_il, r.titolo, r.piattaforma or "", r.quantita or 1,
+             float(r.prezzo) if r.prezzo is not None else None, float(r.costo or 0), r.data_vendita,
+             "si" if r.di_luca else "", "" if r.prezzo_confermato else "si", r.registrato_il]
+            for r in righe]
+    totale = ["Totale", f"{len(righe)} vendite", "", sum(r.quantita or 1 for r in righe),
+              round(sum(float(r.prezzo or 0) for r in righe), 2), round(sum(float(r.costo or 0) for r in righe), 2),
+              "", "", "", ""]
+    contenuto = xlsx.crea(
+        TITOLI_FOGLIO[stato],
+        ["Data incasso", "Descrizione", "Piattaforma", "Quantita", "Importo", "Costo acquisto",
+         "Data vendita", "Di Luca", "Prezzo da confermare", "Registrata il"],
+        dati,
+        stili=[xlsx.DATA, xlsx.NORMALE, xlsx.NORMALE, xlsx.NORMALE, xlsx.EURO, xlsx.EURO, xlsx.DATA,
+               xlsx.NORMALE, xlsx.NORMALE, xlsx.DATA],
+        larghezze=[13, 60, 12, 9, 11, 14, 13, 8, 18, 13],
+        totale=totale)
+    return Response(contenuto,
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="incassi-{stato}.xlsx"'})
