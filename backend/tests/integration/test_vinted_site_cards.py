@@ -174,3 +174,40 @@ def test_article_with_more_pieces_sold_on_vinted_keeps_the_rest(client, admin_he
     db_session.expire_all()
     art = db_session.get(Article, art.id)
     assert (art.status, art.quantity, art.vinted_item_id) == (ArticleStatus.PUBLISHED, 2, None)
+
+
+def test_marked_sold_by_hand_with_platform_and_price(client, admin_headers, db_session, mondo_finto, monkeypatch):
+    """"Marca come venduto" chiede dove e a quanto: la carta va nelle
+    Vendute con quella piattaforma e quel prezzo, e su CardTrader (dove e'
+    stata venduta) non si ritira niente."""
+    from utils import cardtrader_client as ct
+    ritirate = []
+    card, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    monkeypatch.setattr(ct, "delete_product", lambda pid: ritirate.append(pid))
+    r = client.post(f"/api/articles/{art_id}/sell", headers=admin_headers,
+                    json={"piattaforma": "cardtrader", "prezzo": 6.5})
+    assert r.status_code == 200, r.text
+    db_session.expire_all()
+    card = db_session.get(PersonalCard, card.id)
+    assert (card.status, card.sold_platform, float(card.sale_price)) == ("SOLD", "cardtrader", 6.5)
+    assert ritirate == []
+    art = db_session.get(Article, art_id)
+    assert art.status == ArticleStatus.SOLD and art.article_metadata["venduto_su"] == "cardtrader"
+
+
+def test_marked_sold_on_vinted_does_not_go_on_the_to_remove_list(client, admin_headers, db_session, mondo_finto):
+    _, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    client.patch(f"/api/articles/{art_id}/vinted", headers=admin_headers, json={
+        "vinted_status": "LISTED", "vinted_url": "https://www.vinted.it/items/5123456799-x"})
+    r = client.post(f"/api/articles/{art_id}/sell", headers=admin_headers, json={"piattaforma": "vinted"})
+    assert r.status_code == 200, r.text
+    db_session.expire_all()
+    art = db_session.get(Article, art_id)
+    assert art.vinted_status == VintedStatus.SOLD
+    assert "vinted_da_togliere" not in (art.article_metadata or {})
+
+
+def test_bad_platform_is_refused(client, admin_headers, db_session, mondo_finto):
+    _, art_id = _carta_sul_sito(client, admin_headers, db_session)
+    r = client.post(f"/api/articles/{art_id}/sell", headers=admin_headers, json={"piattaforma": "amazon"})
+    assert r.status_code == 422

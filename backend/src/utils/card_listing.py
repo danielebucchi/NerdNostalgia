@@ -900,7 +900,8 @@ def unpublish_site(db: Session, card: PersonalCard) -> None:
         db.commit()
 
 
-def on_article_sold(db: Session, article: Article, piattaforma: str = "sito") -> None:
+def on_article_sold(db: Session, article: Article, piattaforma: str = "sito",
+                    prezzo: Optional[float] = None) -> None:
     """Venduta sul sito: la carta della collezione diventa VENDUTA e si
     ritira da CardTrader ed eBay, per non venderla due volte. Best effort:
     la vendita sul sito non deve fallire per un marketplace che non
@@ -911,13 +912,16 @@ def on_article_sold(db: Session, article: Article, piattaforma: str = "sito") ->
     card.status = PersonalCardStatus.SOLD
     card.sold_date = _now().date()
     card.sold_platform = piattaforma
-    card.sale_price = article.vinted_price if piattaforma == "vinted" and article.vinted_price else article.price
+    if prezzo is not None:  # detto a mano ("Marca come venduto")
+        card.sale_price = prezzo
+    else:
+        card.sale_price = article.vinted_price if piattaforma == "vinted" and article.vinted_price else article.price
     db.commit()
     vendita_totale_luca(db, card)
     for nome, fn, attiva in (("CardTrader", unpublish_cardtrader, card.cardtrader_product_id),
                              ("eBay", unpublish_ebay, card.ebay_listing_id)):
-        if not attiva:
-            continue
+        if not attiva or nome.lower() == piattaforma:
+            continue  # venduta li': l'inserzione l'ha chiusa la vendita
         try:
             fn(db, card)
         except Exception as exc:  # noqa: BLE001

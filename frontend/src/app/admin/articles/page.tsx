@@ -9,6 +9,7 @@ import { BulkActionsPanel } from "@/components/admin/BulkActionsPanel";
 import { BulkPublishPanel } from "@/components/admin/BulkPublishPanel";
 import { Sortable } from "@/components/admin/Sortable";
 import { SwipeRow } from "@/components/admin/SwipeRow";
+import { VenditaDialog, type Piattaforma } from "@/components/admin/VenditaDialog";
 import { useUndo } from "@/components/admin/useUndo";
 import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { adminApi } from "@/lib/admin-api";
@@ -295,11 +296,19 @@ function ArticlesListContent() {
     });
   }
 
+  // "Venduto": prima si chiede dove e a quanto, poi si segna (con l'annulla).
+  const [daVendere, setDaVendere] = useState<Article | null>(null);
+
   function swipeSold(a: Article) {
     if (a.status === "SOLD") return;
+    setDaVendere(a);
+  }
+
+  function segnaVenduto(a: Article, piattaforma: Piattaforma, prezzo: number | null) {
+    setDaVendere(null);
     const prevStatus = a.status;
     performUndoable({
-      message: `"${a.title.slice(0, 24)}" → VENDUTO`,
+      message: `"${a.title.slice(0, 24)}" → VENDUTO su ${piattaforma}`,
       apply: () =>
         setItems((curr) =>
           curr.map((x) => (x.id === a.id ? { ...x, status: "SOLD" } : x)),
@@ -309,7 +318,7 @@ function ArticlesListContent() {
           curr.map((x) => (x.id === a.id ? { ...x, status: prevStatus } : x)),
         ),
       commit: async () => {
-        await adminApi.post(`/api/articles/${a.id}/sell`);
+        await adminApi.post(`/api/articles/${a.id}/sell`, { piattaforma, prezzo });
       },
       onCommitError: () => setError("Segna-venduto non riuscito (rete?) — ricarica la pagina."),
     });
@@ -317,6 +326,10 @@ function ArticlesListContent() {
 
   return (
     <AdminShell>
+      {daVendere && (
+        <VenditaDialog titolo={daVendere.title} prezzo={daVendere.price != null ? Number(daVendere.price) : null}
+          onConferma={(p, prezzo) => segnaVenduto(daVendere, p, prezzo)} onAnnulla={() => setDaVendere(null)} />
+      )}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="display text-3xl text-ink">Articoli</h1>

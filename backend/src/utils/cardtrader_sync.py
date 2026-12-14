@@ -458,7 +458,8 @@ def _venduto_anche_su_vinted(db, article: Article) -> None:
         db.commit()
 
 
-def auto_unpublish_on_sold(db, article: Article, piattaforma: str = "sito") -> None:
+def auto_unpublish_on_sold(db, article: Article, piattaforma: str = "sito",
+                           prezzo: Optional[float] = None) -> None:
     """Hook alla vendita: toglie la carta da CardTrader per non venderla
     due volte. Best-effort."""
     _venduto_anche_su_vinted(db, article)
@@ -485,7 +486,7 @@ def auto_unpublish_on_sold(db, article: Article, piattaforma: str = "sito") -> N
     # dalle sue inserzioni CardTrader/eBay.
     try:
         from utils.card_listing import on_article_sold
-        on_article_sold(db, article, piattaforma)
+        on_article_sold(db, article, piattaforma, prezzo)
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         LOGGER.warning("Carta della collezione non aggiornata per articolo %s: %s", article.id, exc)

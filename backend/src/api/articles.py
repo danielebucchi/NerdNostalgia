@@ -778,22 +778,40 @@ def publish_article(
     return _to_response(article)
 
 
+class SellRequest(BaseModel):
+    """Dove e a quanto, detto a mano: per le carte dello scanner finisce
+    nelle Vendute, per gli altri articoli nei metadati."""
+    piattaforma: Literal["sito", "vinted", "cardtrader", "ebay", "altro"] = "sito"
+    prezzo: Optional[Decimal] = Field(None, ge=0, le=100000)
+
+
 @router.post("/{article_id}/sell", response_model=ArticleResponse)
 def sell_article(
     article_id: int,
+    payload: Optional[SellRequest] = None,
     article_helper: ArticleHelper = Depends(get_article_helper),
     _admin: User = Depends(require_admin),
 ):
-    """Marca l'articolo come venduto."""
+    """Marca l'articolo come venduto, su una piattaforma (default il sito)."""
     article = article_helper.get("id", article_id)
     if not article:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Articolo con ID {article_id} non trovato",
         )
+    payload = payload or SellRequest()
+    prezzo = float(payload.prezzo) if payload.prezzo is not None else None
+    meta = dict(article.article_metadata or {})
+    meta["venduto_su"] = payload.piattaforma
+    if prezzo is not None:
+        meta["prezzo_vendita"] = prezzo
+    article.article_metadata = meta
+    if payload.piattaforma == "vinted" and article.vinted_status == VintedStatus.LISTED:
+        # Venduto proprio li': l'annuncio l'ha chiuso Vinted, niente da togliere.
+        article.vinted_status = VintedStatus.SOLD
     article_helper.set_status(article, ArticleStatus.SOLD)
-    # Venduto sul sito → togli da CardTrader per non venderlo due volte
-    cts.auto_unpublish_on_sold(article_helper.db, article)
+    # Via dagli altri canali per non venderlo due volte
+    cts.auto_unpublish_on_sold(article_helper.db, article, payload.piattaforma, prezzo)
     return _to_response(article)
 
 
