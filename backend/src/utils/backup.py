@@ -3,7 +3,10 @@ Backup giornaliero di SQLite + cartella uploads.
 
 Snapshot atomico del DB via API `.backup` di sqlite3 (consistente anche
 con scritture in corso), seguito da tar.gz di /tmp/nerdnostalgia/uploads.
-Prune: conserva gli ultimi BACKUP_RETENTION_DAYS giorni (default 30).
+Prune: conserva gli ultimi BACKUP_RETENTION_DAYS giorni (default 30) del
+DB, ma solo gli ultimi BACKUP_UPLOADS_RETENTION_DAYS (default 7) degli
+archivi delle foto: ognuno e' una copia completa (1,7 GB a dicembre 2026,
+e cresce con le scansioni), trenta riempivano il disco.
 
 Se BACKUP_S3_BUCKET e' settato, fa anche upload su S3/R2 via boto3
 (opzionale: se boto3 non e' installato, salta l'upload e logga).
@@ -28,6 +31,7 @@ DB_PATH = Path(os.getenv("SQLITE_DB_PATH", "/app/data/nerdnostalgia.db"))
 BACKUP_DIR = Path(os.getenv("BACKUP_DIR", "/app/data/backups"))
 UPLOADS_DIR = Path(os.getenv("APP_TMP_DIR", "/tmp/nerdnostalgia")) / "uploads"
 RETENTION_DAYS = int(os.getenv("BACKUP_RETENTION_DAYS", "30"))
+UPLOADS_RETENTION_DAYS = int(os.getenv("BACKUP_UPLOADS_RETENTION_DAYS", "7"))
 
 
 def _ensure_dir(path: Path) -> None:
@@ -83,8 +87,10 @@ def _maybe_upload_s3(local_path: Path) -> None:
 
 
 def _prune_old() -> None:
-    cutoff = datetime.now() - timedelta(days=RETENTION_DAYS)
+    adesso = datetime.now()
     for f in BACKUP_DIR.iterdir():
+        giorni = UPLOADS_RETENTION_DAYS if f.name.startswith("uploads-") else RETENTION_DAYS
+        cutoff = adesso - timedelta(days=giorni)
         try:
             if f.is_file() and datetime.fromtimestamp(f.stat().st_mtime) < cutoff:
                 f.unlink()
