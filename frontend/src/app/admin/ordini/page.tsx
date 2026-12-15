@@ -40,6 +40,7 @@ interface Order {
   hand_exchange?: boolean;
   status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELLED";
   tracking_carrier?: string | null;
+  packlink_reference?: string | null;
   tracking_code?: string | null;
   tracking_url?: string | null;
   completed_at?: string | null;

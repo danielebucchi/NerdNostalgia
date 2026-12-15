@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { PacklinkBox } from "@/components/admin/PacklinkBox";
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock("@/lib/admin-api", () => ({ adminApi: api }));
+
+import { dimenticaConfigPacklink, PacklinkBox } from "@/components/admin/PacklinkBox";
 
 const ordine = {
   buyer_name: "Carlo Anelli", buyer_email: "carlo@example.it", buyer_phone: null,
@@ -8,8 +11,11 @@ const ordine = {
   ship_country: "Italia", insured: true, subtotal: "61.90",
 };
 
+beforeEach(() => dimenticaConfigPacklink());
+
 describe("PacklinkBox", () => {
   it("copia un campo alla volta, e tutto insieme", async () => {
+    api.get.mockResolvedValue({ configured: false, link: "", pacchi: [] });
     const scritti: string[] = [];
     Object.assign(navigator, { clipboard: { writeText: vi.fn(async (t: string) => { scritti.push(t); }) } });
     render(<PacklinkBox o={ordine} />);
@@ -21,5 +27,15 @@ describe("PacklinkBox", () => {
     await waitFor(() => expect(scritti[1]).toBe("61.90"));
     fireEvent.click(screen.getByRole("button", { name: /Copia tutto/ }));
     await waitFor(() => expect(scritti[2]).toContain("Nome: Carlo Anelli\nIndirizzo: Via Roma 1\nCAP: 57123"));
+  });
+
+  it("con la chiave configurata crea la spedizione su Packlink", async () => {
+    api.get.mockResolvedValue({ configured: true, link: "https://pro.packlink.it/private/shipments",
+      pacchi: [{ id: "medio", nome: "Scatola media", peso: 1.5, misure: "32×24×14 cm" }] });
+    api.post.mockResolvedValue({ packlink_reference: "IT2026AB1234" });
+    render(<PacklinkBox o={{ ...ordine, id: 8, status: "PAID" }} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Manda a Packlink/ }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/orders/8/packlink", { pacco: "medio" }));
+    expect(await screen.findByText("IT2026AB1234")).toBeInTheDocument();
   });
 });

@@ -154,6 +154,8 @@ class OrderResponse(BaseModel):
     currency: str
     notes: Optional[str]
     tracking_carrier: Optional[str] = None
+    # La bozza su Packlink creata dal sito ("Manda a Packlink").
+    packlink_reference: Optional[str] = None
     tracking_code: Optional[str] = None
     tracking_url: Optional[str] = None
     completed_at: Optional[datetime] = None
@@ -683,3 +685,36 @@ def delete_order(
     db.delete(order)
     db.commit()
     return None
+
+
+# ── Packlink: la spedizione la crea il sito ──────────────────────
+
+@router.get("/packlink/config")
+def packlink_config(_admin: User = Depends(require_admin)):
+    """Se "Manda a Packlink" e' acceso, e i pacchi da scegliere."""
+    from utils import packlink
+    return {"configured": packlink.is_configured(), "link": packlink.LINK_SPEDIZIONI,
+            "pacchi": [{"id": k, "nome": v["nome"], "peso": v["weight"],
+                        "misure": f'{v["length"]}×{v["width"]}×{v["height"]} cm'} for k, v in packlink.PACCHI.items()]}
+
+
+class PacklinkRequest(BaseModel):
+    pacco: str = Field(..., min_length=1, max_length=20)
+
+
+@router.post("/{order_id}/packlink", response_model=OrderResponse)
+def manda_a_packlink(order_id: int, payload: PacklinkRequest, db: Session = Depends(get_db),
+                     _admin: User = Depends(require_admin)):
+    """Crea su Packlink la bozza della spedizione, gia' compilata: su
+    Packlink resta da scegliere il corriere, pagare e stampare."""
+    from utils import packlink
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    try:
+        packlink.crea_bozza(db, order, payload.pacco)
+    except packlink.PacklinkError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.refresh(order)
+    return order
+

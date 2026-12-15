@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { adminApi } from "@/lib/admin-api";
 
 const PACKLINK_NUOVA = "https://pro.packlink.it/private/shipments/new";
 
 export interface DatiSpedizione {
+  id?: number;
+  status?: string;
+  packlink_reference?: string | null;
   buyer_name: string;
   buyer_email: string;
   buyer_phone: string | null;
@@ -17,12 +21,45 @@ export interface DatiSpedizione {
   subtotal: string;
 }
 
-/* La spedizione su Packlink: Packlink non accetta i dati da un link, quindi
- * qui ogni campo si copia con un tocco, nell'ordine del modulo di Packlink.
- * (Quando ci sara' la chiave API, "Manda a Packlink" creera' la spedizione
- * gia' compilata.) */
-export function PacklinkBox({ o }: { o: DatiSpedizione }) {
+interface ConfigPacklink {
+  configured: boolean;
+  link: string;
+  pacchi: { id: string; nome: string; peso: number; misure: string }[];
+}
+let configCache: Promise<ConfigPacklink | null> | null = null;
+const leggiConfig = () =>
+  (configCache ??= adminApi.get<ConfigPacklink>("/api/orders/packlink/config").catch(() => null));
+/** Solo per i test: la configurazione si rilegge. */
+export const dimenticaConfigPacklink = () => { configCache = null; };
+
+/* La spedizione su Packlink. Con la chiave API configurata, "Manda a
+ * Packlink" crea la bozza gia' compilata (su Packlink si sceglie il
+ * corriere, si paga e si stampa; il tracciamento torna da solo). Senza, o
+ * per controllare, ogni campo si copia con un tocco nell'ordine del modulo
+ * di Packlink. */
+export function PacklinkBox({ o, onAggiornato }: { o: DatiSpedizione; onAggiornato?: (rif: string) => void }) {
   const [copiato, setCopiato] = useState<string | null>(null);
+  const [config, setConfig] = useState<ConfigPacklink | null>(null);
+  const [pacco, setPacco] = useState("medio");
+  const [rif, setRif] = useState(o.packlink_reference ?? null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { leggiConfig().then(setConfig); }, []);
+
+  async function manda() {
+    if (!o.id) return;
+    setBusy(true);
+    setErrore(null);
+    try {
+      const r = await adminApi.post<{ packlink_reference: string | null }>(`/api/orders/${o.id}/packlink`, { pacco });
+      setRif(r.packlink_reference);
+      if (r.packlink_reference) onAggiornato?.(r.packlink_reference);
+    } catch (e) {
+      setErrore(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function copia(chiave: string, testo: string) {
     try {
@@ -49,8 +86,32 @@ export function PacklinkBox({ o }: { o: DatiSpedizione }) {
 
   return (
     <div className="rounded-lg ring-1 ring-mint/50 bg-mint-soft/30 p-3 mb-3 text-sm">
+      {config?.configured && o.status === "PAID" && (
+        <div className="mb-2">
+          {rif ? (
+            <p className="text-ink">
+              ✓ Spedizione creata su Packlink (<code className="text-xs">{rif}</code>): scegli il corriere, paga e stampa.
+              Il tracciamento arriva qui da solo e il cliente riceve la mail.{" "}
+              <a href={config.link} target="_blank" rel="noreferrer" className="underline text-lilac-ink">Apri le spedizioni</a>
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <select className="input !w-auto py-1 text-xs" aria-label="Pacco" value={pacco}
+                onChange={(e) => setPacco(e.target.value)}>
+                {config.pacchi.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nome} · {p.peso} kg · {p.misure}</option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={manda}>
+                {busy ? "Creo…" : "🚀 Manda a Packlink"}
+              </button>
+            </div>
+          )}
+          {errore && <p className="text-xs text-pink-ink mt-1">⚠ {errore}</p>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2 mb-2">
-        <a href={PACKLINK_NUOVA} target="_blank" rel="noreferrer" className="btn btn-primary text-xs">
+        <a href={PACKLINK_NUOVA} target="_blank" rel="noreferrer" className={"btn text-xs " + (config?.configured ? "btn-ghost" : "btn-primary")}>
           📦 Apri Packlink
         </a>
         <button type="button" className="btn btn-ghost text-xs" onClick={() => copia("tutto", tutto)}>

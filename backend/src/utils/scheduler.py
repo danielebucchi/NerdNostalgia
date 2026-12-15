@@ -111,6 +111,18 @@ def _incassi_job():
         db.close()
 
 
+def _packlink_job():
+    """Ogni 20 minuti: le etichette pagate su Packlink → ordine spedito."""
+    from utils import packlink
+    db = SessionLocal()
+    try:
+        packlink.aggiorna_spedizioni(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Spedizioni Packlink non lette: %s", exc)
+    finally:
+        db.close()
+
+
 def _ebay_traffico_job():
     """Ogni notte: visite e impressioni delle inserzioni eBay (ultimi 30 giorni)."""
     from utils import ebay_traffico
@@ -428,6 +440,15 @@ def start_scheduler() -> None:
         _foto_vendute_job,
         CronTrigger(hour=3, minute=0),
         id="sold_photos_cleanup",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Ogni 20 minuti: tracciamento delle bozze Packlink (spento senza chiave).
+    _scheduler.add_job(
+        _packlink_job,
+        CronTrigger(minute="*/20"),
+        id="packlink_tracking",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

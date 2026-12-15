@@ -223,6 +223,7 @@ CREATE TABLE IF NOT EXISTS orders (
     inpost_point_name VARCHAR(255),
     -- corriere | busta | busta_tracciata (vedi 0053)
     shipping_method VARCHAR(20) NOT NULL DEFAULT 'corriere',
+    packlink_reference VARCHAR(40),
     -- Assicurazione spedizione scelta dal compratore (vedi 0020)
     insured BOOLEAN NOT NULL DEFAULT 0,
     insurance_fee NUMERIC(10,2) NOT NULL DEFAULT 0,

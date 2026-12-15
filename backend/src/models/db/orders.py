@@ -108,6 +108,9 @@ class Order(BaseModel):
     # corriere (casa o locker) | busta | busta_tracciata: le carte in busta
     # (helpers/shipping.metodi_disponibili).
     shipping_method = Column(String(20), nullable=False, default="corriere")
+    # La bozza creata su Packlink dal sito ("Manda a Packlink"): da qui si
+    # leggono corriere e tracciamento appena l'etichetta e' pagata.
+    packlink_reference = Column(String(40))
 
     # Assicurazione: scelta del compratore + quanto gli e' costata. La cifra
     # la salviamo perche' le tariffe cambiano e l'ordine deve restare
