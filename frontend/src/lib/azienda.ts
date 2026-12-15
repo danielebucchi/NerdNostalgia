@@ -16,8 +16,9 @@ export const AZIENDA = {
   /** Iscrizione al Registro delle Imprese / REA, se presente. */
   rea: "[REA — es. PI-123456, oppure togliere se non presente]",
   email: "nerdnostalgiaita@gmail.com",
-  /** Dove si trova il server Contabo (es. Germania, Norimberga). */
-  paeseServer: "[PAESE DEL DATACENTER CONTABO]",
+  /** Dove si trova il server Contabo: datacenter di Lauterbourg (verificato
+   * dal percorso di rete, dicembre 2026; la sede legale di Contabo e' a Monaco). */
+  paeseServer: "Francia (Lauterbourg), Unione Europea",
   /** Come si leggono i prezzi rispetto all'IVA, mostrato accanto a ogni
    * prezzo e totale ("Prezzo finale, …", "Totale da pagare, …"). Regime
    * forfettario: niente IVA in fattura. */
