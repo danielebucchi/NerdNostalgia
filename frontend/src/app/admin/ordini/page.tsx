@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { PacklinkBox } from "@/components/admin/PacklinkBox";
 import { SwipeRow } from "@/components/admin/SwipeRow";
 import { useUndo } from "@/components/admin/useUndo";
 import { adminApi } from "@/lib/admin-api";
@@ -430,6 +431,10 @@ export default function AdminOrdersPage() {
                         {o.ship_province && ` (${o.ship_province})`}<br />
                         {o.ship_country}
                       </address>
+
+                      {/* Col corriere l'etichetta si fa su Packlink: dati da copiare. */}
+                      {(o.shipping_method ?? "corriere") === "corriere" && !o.inpost_point_id
+                        && (o.status === "PAID" || o.status === "SHIPPED") && <PacklinkBox o={o} />}
 
                       {o.notes && (
                         <>
