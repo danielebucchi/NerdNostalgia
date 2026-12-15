@@ -19,8 +19,9 @@ export const AZIENDA = {
   /** Dove si trova il server Contabo (es. Germania, Norimberga). */
   paeseServer: "[PAESE DEL DATACENTER CONTABO]",
   /** Come si leggono i prezzi rispetto all'IVA, mostrato accanto a ogni
-   * prezzo e totale. Va scelto con il commercialista. */
-  notaIva: "[NOTA IVA — «IVA inclusa» oppure «operazione senza IVA, regime forfettario»]",
+   * prezzo e totale ("Prezzo finale, …", "Totale da pagare, …"). Regime
+   * forfettario: niente IVA in fattura. */
+  notaIva: "senza IVA (regime forfettario, art. 1, commi 54-89, L. 190/2014)",
   /** Studio che tiene la contabilita' (riceve i dati delle vendite). */
   commercialista: "[NOME DELLO STUDIO DEL COMMERCIALISTA, o togliere se non c'è]",
 } as const;
