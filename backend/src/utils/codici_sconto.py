@@ -3,8 +3,9 @@ Codici sconto: verifica al pagamento e generazione in blocco.
 
 Due vantaggi (models/db/codice_sconto.py):
   - percentuale: -N% sugli articoli (non sulla spedizione);
-  - spedizione_gratis: la busta non tracciata (Posta4) a 0 €; con il corriere
-    o la busta tracciata il codice non vale.
+  - spedizione_gratis: la spedizione diventa la busta non tracciata (Posta4),
+    gratis, qualunque sia il valore dell'ordine. Restano i limiti fisici
+    della busta: solo carte, al massimo BUSTA_MAX_CARTE.
 
 Gli utilizzi sono gli ordini non annullati con quel codice: un ordine
 annullato (o sostituito da un nuovo tentativo) restituisce il suo utilizzo.
@@ -59,8 +60,8 @@ def descrizione(c: CodiceSconto) -> str:
     return "spedizione gratuita in busta (Posta4)"
 
 
-def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decimal, metodo: str,
-             oggi: Optional[date] = None, escludi_ordine: Optional[int] = None) -> Esito:
+def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decimal, solo_carte: bool,
+             carte: int, oggi: Optional[date] = None, escludi_ordine: Optional[int] = None) -> Esito:
     """Il codice vale per questo ordine? CodiceNonValido col motivo, se no."""
     oggi = oggi or date.today()
     cod = normalizza(codice)
@@ -78,8 +79,10 @@ def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decima
     if c.uno_per_cliente and email and utilizzi(db, cod, email, escludi_ordine) > 0:
         raise CodiceNonValido("Hai già usato questo codice.")
     if c.tipo == SPEDIZIONE_GRATIS:
-        if metodo != BUSTA_POSTA4:
-            raise CodiceNonValido("Il codice vale solo con la spedizione in busta non tracciata (Posta4).")
+        from helpers.shipping import BUSTA_MAX_CARTE
+        if not solo_carte or carte > BUSTA_MAX_CARTE:
+            raise CodiceNonValido(f"La spedizione gratuita in busta vale per ordini di sole carte, fino a "
+                                  f"{BUSTA_MAX_CARTE} carte.")
         return Esito(cod, c.tipo, Decimal("0.00"), True, descrizione(c))
     sconto = (Decimal(subtotal) * Decimal(c.valore or 0) / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
     return Esito(cod, c.tipo, sconto, False, descrizione(c))

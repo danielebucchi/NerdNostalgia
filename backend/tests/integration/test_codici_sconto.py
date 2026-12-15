@@ -32,21 +32,28 @@ def test_ten_percent_off_the_items_not_the_shipping(client, admin_headers, admin
     assert (elenco[0]["utilizzi"], elenco[0]["totale_scontato"]) == (1, 4.0)
 
 
-def test_free_shipping_only_with_the_untracked_envelope(client, admin_headers, admin_user, db_session):
+def test_free_shipping_code_switches_to_the_untracked_envelope_at_any_value(client, admin_headers, admin_user,
+                                                                            db_session):
+    """Col codice la spedizione diventa la busta Posta4, gratis, anche oltre
+    i 20 € (dove senza codice la non tracciata non c'e'). Solo carte."""
     from models.db import Article, Category
     _codice(client, admin_headers, codice="POSTA4GRATIS", tipo="spedizione_gratis")
-    art = _articolo(client, admin_headers, admin_user, prezzo=5)
-    carte = Category(name="Carte", slug="carte")       # in busta vanno solo le carte
+    carte = Category(name="Carte", slug="carte")
     db_session.add(carte)
     db_session.commit()
+    art = _articolo(client, admin_headers, admin_user, prezzo=35)
     db_session.get(Article, art["id"]).category_id = carte.id
     db_session.commit()
-    r = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="POSTA4GRATIS"))
-    assert r.status_code == 400 and "Posta4" in r.json()["detail"]          # col corriere no
-    r = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="POSTA4GRATIS", shipping_method="busta",
-                                                    inpost_point_id=None))
+    r = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="POSTA4GRATIS"))   # chiesto il corriere
     assert r.status_code in (200, 201), r.text
-    assert float(r.json()["shipping_total"]) == 0 and float(r.json()["grand_total"]) == 5
+    body = r.json()
+    assert (body["shipping_method"], float(body["shipping_total"]), float(body["grand_total"])) == ("busta", 0.0, 35.0)
+    assert body["inpost_point_id"] is None and body["insured"] is False
+
+    gioco = _articolo(client, admin_headers, admin_user, prezzo=30, titolo="Super Mario 64")
+    r = client.post("/api/orders/codice-sconto", json={"codice": "POSTA4GRATIS",
+                                                         "items": [{"article_id": gioco["id"], "quantity": 1}]})
+    assert r.status_code == 400 and "sole carte" in r.json()["detail"]
 
 
 def test_rules_expired_minimum_single_use_and_unknown(client, admin_headers, admin_user):

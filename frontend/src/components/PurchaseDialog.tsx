@@ -132,22 +132,24 @@ export function PurchaseDialog({
   );
   // Ordini di sole carte (fino a 20 carte e 50 €): anche la busta. Il
   // corriere resta sempre; il totale che fa fede lo ricalcola il server.
+  // Codice sconto: -N% sugli articoli, o la spedizione gratuita, che impone
+  // la busta non tracciata (Posta4) qualunque sia il valore. Si riverifica a
+  // ogni cambio di carrello; il conto vero lo rifa' il server.
+  const [codiceScritto, setCodiceScritto] = useState("");
+  const [codice, setCodice] = useState<CodiceApplicato | null>(null);
+  const [erroreCodice, setErroreCodice] = useState<string | null>(null);
+  const [verificaInCorso, setVerificaInCorso] = useState(false);
   const metodi = metodiDisponibili(articles.every(eUnaCarta), articles.length, subtotal);
   const [metodoScelto, setMetodo] = useState<MetodoSpedizione>("corriere");
-  const metodo: MetodoSpedizione = metodi.includes(metodoScelto) ? metodoScelto : "corriere";
+  const conCodicePosta4 = !!codice?.spedizione_gratis;
+  const metodo: MetodoSpedizione = conCodicePosta4 ? "busta"
+    : metodi.includes(metodoScelto) ? metodoScelto : "corriere";
   // Il locker vale solo col corriere: in busta si spedisce a casa.
   const lockerMode = lockerConfig === null ? null : metodo === "corriere" ? lockerConfig : false;
   // Dai 50 € (fino alla spedizione gratuita) il corriere e' assicurato, ma
   // il compratore puo' togliere la spunta.
   const [assicura, setAssicura] = useState(true);
   const puoScegliere = !freeShippingAll && metodo === "corriere" && assicurazioneFacoltativa(subtotal);
-  // Codice sconto: -N% sugli articoli, o la busta Posta4 gratis. Si
-  // riverifica a ogni cambio di carrello o spedizione (il gratis vale solo
-  // in busta non tracciata); il conto vero lo rifa' il server.
-  const [codiceScritto, setCodiceScritto] = useState("");
-  const [codice, setCodice] = useState<CodiceApplicato | null>(null);
-  const [erroreCodice, setErroreCodice] = useState<string | null>(null);
-  const [verificaInCorso, setVerificaInCorso] = useState(false);
   async function applicaCodice(testo: string) {
     if (!testo.trim()) {
       setCodice(null);
@@ -171,8 +173,8 @@ export function PurchaseDialog({
   useEffect(() => {
     if (codice) void applicaCodice(codice.codice);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metodo, articles.length]);
-  const effectiveShipping = codice?.spedizione_gratis ? 0 : spedizionePer(metodo, subtotal, freeShippingAll, assicura);
+  }, [articles.length]);
+  const effectiveShipping = conCodicePosta4 ? 0 : spedizionePer(metodo, subtotal, freeShippingAll, assicura);
   const scontoCodice = codice?.sconto ?? 0;
   const insuranceCost = freeShippingAll || metodo !== "corriere" ? 0 : insuranceFeeFor(subtotal, assicura);
   const grandTotal = subtotal - scontoCodice + effectiveShipping;
@@ -566,7 +568,15 @@ export function PurchaseDialog({
           )}
 
           {/* ── Come spedire: solo per ordini di sole carte ── */}
-          {metodi.length > 1 && (
+          {conCodicePosta4 && (
+            <p className="rounded-xl px-3 py-2 text-sm ring-1 bg-mint-soft/40 ring-mint/50">
+              <strong>Busta non tracciata (Posta4) · gratis</strong>
+              <span className="block text-xs text-ink-soft">
+                Con il codice {codice?.codice} le carte viaggiano in busta rigida, a casa, senza tracciamento.
+              </span>
+            </p>
+          )}
+          {!conCodicePosta4 && metodi.length > 1 && (
             <fieldset className="space-y-1.5">
               <legend className="text-sm font-semibold text-ink mb-1">Spedizione</legend>
               {metodi.map((m) => (

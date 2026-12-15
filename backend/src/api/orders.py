@@ -346,11 +346,29 @@ def create_order(
     # azzera la riga intera: e' una promozione, non uno sconto sul singolo
     # ordine, quindi la decisione sta nelle settings e non nel payload.
     free_all = _free_shipping_all(db)
-    if in_busta:
+    carte = sum(it.quantity for it in payload.items)
+    solo_carte = all(_e_una_carta(art_by_id[it.article_id]) for it in payload.items)
+    # Codice sconto: -N% sugli articoli, o la spedizione in busta Posta4
+    # gratis (imposta la busta non tracciata, qualunque sia il valore). La
+    # spedizione si calcola sul valore pieno degli articoli.
+    sconto, codice, spedizione_gratis = Decimal("0.00"), None, False
+    if (payload.codice_sconto or "").strip():
+        from utils import codici_sconto as cs
+        try:
+            esito = cs.verifica(db, payload.codice_sconto, email=str(payload.buyer_email), subtotal=subtotal,
+                                solo_carte=solo_carte, carte=carte)
+        except cs.CodiceNonValido as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        codice, sconto, spedizione_gratis = esito.codice, esito.sconto, esito.spedizione_gratis
+    if spedizione_gratis:
+        payload.shipping_method = "busta"
+        payload.inpost_point_id = payload.inpost_point_name = None
+        in_busta = True
+    if spedizione_gratis:
+        insured, insurance, shipping_total = False, Decimal("0.00"), Decimal("0.00")
+    elif in_busta:
         # Solo carte, fino a 20 carte e 50 € (la non tracciata fino a 20 €):
         # lo ricontrolla il server, il browser puo' essere aggirato.
-        carte = sum(it.quantity for it in payload.items)
-        solo_carte = all(_e_una_carta(art_by_id[it.article_id]) for it in payload.items)
         if payload.shipping_method not in metodi_disponibili(solo_carte, carte, subtotal):
             raise HTTPException(
                 status_code=400,
@@ -365,19 +383,6 @@ def create_order(
         insured = resolve_insured(subtotal, payload.insured)
         insurance = Decimal("0.00") if free_all else insurance_fee(subtotal, insured)
         shipping_total = Decimal("0.00") if free_all else base_shipping(subtotal) + insurance
-    # Codice sconto: -N% sugli articoli, o la busta Posta4 gratis. La
-    # spedizione si calcola sul valore pieno degli articoli.
-    sconto, codice = Decimal("0.00"), None
-    if (payload.codice_sconto or "").strip():
-        from utils import codici_sconto as cs
-        try:
-            esito = cs.verifica(db, payload.codice_sconto, email=str(payload.buyer_email), subtotal=subtotal,
-                                metodo=payload.shipping_method)
-        except cs.CodiceNonValido as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        codice, sconto = esito.codice, esito.sconto
-        if esito.spedizione_gratis:
-            shipping_total = Decimal("0.00")
     grand_total = subtotal - sconto + shipping_total
 
     order = Order(
@@ -437,12 +442,13 @@ def verifica_codice(payload: VerificaCodice, request: Request, db: Session = Dep
     """Al pagamento, prima di creare l'ordine: il codice vale? E quanto toglie.
     Il conto vero lo rifa' create_order."""
     from utils import codici_sconto as cs
-    prezzi = {a.id: a.price or Decimal("0") for a in
-              db.query(Article).filter(Article.id.in_([it.article_id for it in payload.items]))}
-    subtotal = sum((prezzi.get(it.article_id, Decimal("0")) * it.quantity for it in payload.items), Decimal("0"))
+    articoli = {a.id: a for a in db.query(Article).filter(Article.id.in_([it.article_id for it in payload.items]))}
+    subtotal = sum(((articoli[it.article_id].price or Decimal("0")) * it.quantity
+                    for it in payload.items if it.article_id in articoli), Decimal("0"))
+    solo_carte = all(it.article_id in articoli and _e_una_carta(articoli[it.article_id]) for it in payload.items)
     try:
         esito = cs.verifica(db, payload.codice, email=str(payload.buyer_email or "") or None, subtotal=subtotal,
-                            metodo=payload.shipping_method)
+                            solo_carte=solo_carte, carte=sum(it.quantity for it in payload.items))
     except cs.CodiceNonValido as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"codice": esito.codice, "descrizione": esito.descrizione, "sconto": float(esito.sconto),
