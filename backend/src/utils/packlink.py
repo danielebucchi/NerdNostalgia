@@ -37,9 +37,10 @@ TIMEOUT = 20
 LINK_SPEDIZIONI = "https://pro.packlink.it/private/shipments"
 
 # I pacchi che si usano: peso in kg, misure in cm. Il primo e' quello
-# proposto. Per ora uno solo (scelto da Daniele, dicembre 2026).
+# proposto. Per ora uno solo (scelto da Daniele, dicembre 2026): come il
+# "pacco piccolo" di Vinted, fino a 0,5 kg (peso volumetrico 0,4 kg).
 PACCHI: Dict[str, Dict[str, Any]] = {
-    "standard": {"nome": "Pacco standard", "weight": 1.0, "length": 20, "width": 10, "height": 10},
+    "standard": {"nome": "Pacco standard", "weight": 0.5, "length": 20, "width": 10, "height": 10},
 }
 
 

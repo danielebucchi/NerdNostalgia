@@ -49,7 +49,7 @@ def test_send_to_packlink_creates_a_filled_draft(client, admin_headers, db_sessi
     corpo = chiamate[0][2]
     assert corpo["to"]["name"] == "Carlo" and corpo["to"]["surname"] == "Anelli"
     assert corpo["to"]["zip_code"] == "57123" and corpo["from"]["name"] == "Daniele"
-    assert corpo["packages"] == [{"weight": 1.0, "length": 20, "width": 10, "height": 10}]
+    assert corpo["packages"] == [{"weight": 0.5, "length": 20, "width": 10, "height": 10}]
     assert corpo["contentvalue"] == 61.9 and corpo["shipment_custom_reference"] == f"NN-{o.id}"
     # Una volta sola: la seconda volta restituisce la stessa bozza
     client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "standard"}, headers=admin_headers)
