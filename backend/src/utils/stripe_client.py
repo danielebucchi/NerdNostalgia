@@ -82,9 +82,17 @@ def create_checkout_session(order) -> Any:
 
     site = _site_url()
     try:
+        # Codice sconto: un coupon Stripe da usare una volta, dell'importo
+        # gia' calcolato sull'ordine.
+        sconti = []
+        if Decimal(getattr(order, "sconto", 0) or 0) > 0:
+            coupon = stripe.Coupon.create(amount_off=_cents(order.sconto), currency=(order.currency or "EUR").lower(),
+                                          duration="once", name=f"Codice {order.codice_sconto}"[:40])
+            sconti = [{"coupon": coupon.id}]
         session = stripe.checkout.Session.create(
             mode="payment",
             line_items=line_items,
+            discounts=sconti or None,
             customer_email=order.buyer_email or None,
             client_reference_id=str(order.id),
             metadata={"order_id": str(order.id)},

@@ -41,6 +41,8 @@ interface Order {
   status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELLED";
   tracking_carrier?: string | null;
   packlink_reference?: string | null;
+  codice_sconto?: string | null;
+  sconto?: string;
   tracking_code?: string | null;
   tracking_url?: string | null;
   completed_at?: string | null;
@@ -373,6 +375,12 @@ export default function AdminOrdersPage() {
                           <dt className="text-ink-soft">Subtotale</dt>
                           <dd>€ {Number(o.subtotal).toFixed(2)}</dd>
                         </div>
+                        {Number(o.sconto ?? 0) > 0 && (
+                          <div className="flex justify-between">
+                            <dt className="text-ink-soft">Sconto ({o.codice_sconto})</dt>
+                            <dd className="text-mint-ink">- € {Number(o.sconto).toFixed(2)}</dd>
+                          </div>
+                        )}
                         <div className="flex justify-between">
                           <dt className="text-ink-soft">
                             Spedizione

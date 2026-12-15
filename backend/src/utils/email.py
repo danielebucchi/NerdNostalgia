@@ -265,6 +265,15 @@ Apri nell'admin: /admin/inquiries/{inquiry.id}
     )
 
 
+def _sconto(order) -> float:
+    """Lo sconto del codice sull'ordine (0 se nessuno)."""
+    return float(getattr(order, "sconto", 0) or 0)
+
+
+def _codice_sconto(order) -> str:
+    return getattr(order, "codice_sconto", "") or ""
+
+
 def _site_url() -> str:
     """URL pubblico del sito, per costruire i link agli articoli."""
     return (os.getenv("SITE_PUBLIC_URL") or "https://nerdnostalgia.store").rstrip("/")
@@ -328,7 +337,7 @@ Articoli
 Totali
 ------
 Subtotale:  € {float(order.subtotal):.2f}
-Spedizione: € {float(order.shipping_total):.2f}{f" (di cui assicurazione € {float(order.insurance_fee):.2f})" if order.insured and order.insurance_fee else " — ASSICURATA" if order.insured else ""}
+{f"Sconto ({_codice_sconto(order)}): - € {_sconto(order):.2f}" + chr(10) if _sconto(order) > 0 else ""}Spedizione: € {float(order.shipping_total):.2f}{f" (di cui assicurazione € {float(order.insurance_fee):.2f})" if order.insured and order.insurance_fee else " — ASSICURATA" if order.insured else ""}
 TOTALE:     € {float(order.grand_total):.2f} {order.currency}
 
 {f"Note: {order.notes}" if order.notes else ""}
@@ -391,6 +400,7 @@ Pagamento incassato. Dettaglio ordine: /admin/ordini/{order.id}
 
   <table style="margin-top:12px;">
     <tr><td>Subtotale</td><td style="text-align:right; padding-left:24px;">€ {float(order.subtotal):.2f}</td></tr>
+    {f'<tr><td>Sconto ({_h(_codice_sconto(order))})</td><td style="text-align:right; padding-left:24px;">- € {_sconto(order):.2f}</td></tr>' if _sconto(order) > 0 else ""}
     <tr>
       <td>Spedizione{' <strong style="color:#7dd1b8;">🛡 assicurata</strong>' if order.insured else ''}</td>
       <td style="text-align:right; padding-left:24px;">€ {float(order.shipping_total):.2f}</td>
@@ -515,7 +525,7 @@ Riepilogo dell'ordine
 Importi
 -------
 Subtotale:  EUR {float(order.subtotal):.2f}
-Spedizione: EUR {float(order.shipping_total):.2f}{" (assicurata)" if assicurata else ""}
+{f"Sconto ({_codice_sconto(order)}): - EUR {_sconto(order):.2f}" + chr(10) if _sconto(order) > 0 else ""}Spedizione: EUR {float(order.shipping_total):.2f}{" (assicurata)" if assicurata else ""}
 TOTALE:     EUR {float(order.grand_total):.2f}
 
 Consegna
@@ -556,6 +566,7 @@ Nerd Nostalgia
 
   <table style="margin-top:12px;">
     <tr><td>Subtotale</td><td style="text-align:right; padding-left:24px;">€ {float(order.subtotal):.2f}</td></tr>
+    {f'<tr><td>Sconto ({_h(_codice_sconto(order))})</td><td style="text-align:right; padding-left:24px;">- € {_sconto(order):.2f}</td></tr>' if _sconto(order) > 0 else ""}
     <tr>
       <td>Spedizione{' <strong style="color:#7dd1b8;">assicurata</strong>' if assicurata else ''}</td>
       <td style="text-align:right; padding-left:24px;">€ {float(order.shipping_total):.2f}</td>

@@ -17,6 +17,7 @@ from api.address import router as address_router
 from api.addresses import router as addresses_router
 from api.alerts import router as alerts_router
 from api.incassi import router as incassi_router
+from api.codici_sconto import router as codici_sconto_router
 from api.andamento import router as andamento_router
 from api.articles import router as articles_router
 from api.media import router as media_router
@@ -109,6 +110,7 @@ app.include_router(vinted_router)
 app.include_router(settings_router)
 app.include_router(alerts_router)
 app.include_router(incassi_router)
+app.include_router(codici_sconto_router)
 app.include_router(address_router)
 app.include_router(addresses_router)
 app.include_router(cardtrader_router)

@@ -15,6 +15,7 @@ esattamente com'era (anche se era in bozza) senza doverci ricordare nulla.
 """
 import logging
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import List
 
 from sqlalchemy.orm import Session
@@ -86,7 +87,9 @@ def mark_sold(db: Session, order: Order) -> None:
             if carta is not None:
                 parziali.append((carta, article))
                 continue  # ne restano copie: resta in vendita
-            article.status = ArticleStatus.SOLD
+            # Con la data: Incassi, statistiche e pulizia delle foto la usano
+            # (prima restava vuota e le vendite del sito non si vedevano).
+            article.mark_as_sold()
     db.commit()
     LOGGER.info("Articoli dell'ordine %s marcati VENDUTI", order.id)
     # Carta della collezione da piu' copie comprata in parte: la quantita'
@@ -95,7 +98,7 @@ def mark_sold(db: Session, order: Order) -> None:
     for carta, article in parziali:
         copie = _copie_nell_ordine(order, article)
         try:
-            cl.vendita_parziale(db, carta, "sito", copie, float(article.price or 0))
+            cl.vendita_parziale(db, carta, "sito", copie, _prezzo_netto(order, article))
         except Exception as exc:  # noqa: BLE001 — il pagamento e' gia' incassato
             db.rollback()
             LOGGER.warning("Ordine %s: quantita' della carta %s non aggiornata: %s", order.id, carta.id, exc)
@@ -104,7 +107,25 @@ def mark_sold(db: Session, order: Order) -> None:
     from utils import cardtrader_sync as cts
     for article in _articles_of(db, order):
         if article.status == ArticleStatus.SOLD:
-            cts.auto_unpublish_on_sold(db, article)
+            netto = _prezzo_netto(order, article)
+            if Decimal(order.sconto or 0) > 0:
+                # Gli Incassi leggono il prezzo di vendita dell'articolo da qui.
+                meta = dict(article.article_metadata or {})
+                meta["prezzo_vendita"] = netto
+                article.article_metadata = meta
+                db.commit()
+            cts.auto_unpublish_on_sold(db, article, "sito", netto)
+
+
+def _prezzo_netto(order: Order, article: Article) -> float:
+    """Quanto si e' incassato per un pezzo dell'articolo: il prezzo pagato,
+    meno la sua parte dello sconto del codice (proporzionale al prezzo)."""
+    prezzo = next((Decimal(str(it.price_snapshot)) for it in order.items if it.article_id == article.id),
+                  Decimal(str(article.price or 0)))
+    sconto, subtotale = Decimal(str(order.sconto or 0)), Decimal(str(order.subtotal or 0))
+    if sconto > 0 and subtotale > 0:
+        prezzo = prezzo * (subtotale - sconto) / subtotale
+    return float(prezzo.quantize(Decimal("0.01")))
 
 
 def _copie_nell_ordine(order: Order, article: Article) -> int:

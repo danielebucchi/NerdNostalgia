@@ -14,6 +14,7 @@ const ALL_NAV_ITEMS = [
   { href: "/admin/scanner-carte", label: "Scanner carte", icon: "🔍" },
   { href: "/admin/ordini", label: "Ordini", icon: "📥", requiresPayments: true },
   { href: "/admin/incassi", label: "Incassi", icon: "🧾" },
+  { href: "/admin/codici-sconto", label: "Codici sconto", icon: "🎟" },
   { href: "/admin/inquiries", label: "Richieste", icon: "💬" },
   { href: "/admin/wanted", label: "Cerco/Compro", icon: "🔍" },
   { href: "/admin/tassonomia", label: "Tassonomia", icon: "🏷" },

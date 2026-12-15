@@ -111,6 +111,9 @@ class Order(BaseModel):
     # La bozza creata su Packlink dal sito ("Manda a Packlink"): da qui si
     # leggono corriere e tracciamento appena l'etichetta e' pagata.
     packlink_reference = Column(String(40))
+    # Codice sconto usato e quanto ha tolto dagli articoli (0 se nessuno).
+    codice_sconto = Column(String(40), index=True)
+    sconto = Column(Numeric(10, 2), nullable=False, default=0)
 
     # Assicurazione: scelta del compratore + quanto gli e' costata. La cifra
     # la salviamo perche' le tariffe cambiano e l'ordine deve restare

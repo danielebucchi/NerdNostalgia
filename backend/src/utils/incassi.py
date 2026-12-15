@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Dict, Iterable, List, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from models.db import (Article, ArticleStatus, Incasso, Order, OrderItem, OrderStatus, PersonalCard,
@@ -117,8 +118,12 @@ def sincronizza(db: Session) -> int:
     articoli_carte = {a for (a,) in db.query(PersonalCard.article_id).filter(PersonalCard.article_id.isnot(None))}
     dal_sito = _articoli_del_sito_venduti(db)
     inizio = datetime.combine(DAL, datetime.min.time())
+    # Venduti da dicembre: per data di vendita, o (per quelli comprati sul
+    # sito prima che la data si salvasse) per data del pagamento.
+    dal_sito_recenti = [a for a, giorno in dal_sito.items() if giorno >= DAL]
     for art in (db.query(Article)
-                .filter(Article.status == ArticleStatus.SOLD, Article.sold_at >= inizio).all()):
+                .filter(Article.status == ArticleStatus.SOLD,
+                        or_(Article.sold_at >= inizio, Article.id.in_(dal_sito_recenti))).all()):
         if art.id in articoli_carte or ("articolo", art.id) in viste:
             continue
         piattaforma = _piattaforma_articolo(art, dal_sito)

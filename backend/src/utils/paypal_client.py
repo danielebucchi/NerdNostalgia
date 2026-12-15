@@ -168,6 +168,10 @@ def create_order(order, return_base_url: str) -> Dict[str, Any]:
                         "currency_code": currency,
                         "value": _money(order.shipping_total),
                     },
+                    # Codice sconto: PayPal vuole che item_total + shipping
+                    # - discount faccia il totale.
+                    **({"discount": {"currency_code": currency, "value": _money(order.sconto)}}
+                       if Decimal(getattr(order, "sconto", 0) or 0) > 0 else {}),
                 },
             },
             "items": items,

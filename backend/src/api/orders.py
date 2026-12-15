@@ -124,6 +124,8 @@ class OrderCreate(BaseModel):
     # tiene da parte): un nuovo tentativo lo sostituisce, se no le sue
     # prenotazioni bloccavano il compratore stesso fino alla scadenza.
     sostituisce: Optional["OrdineDaSostituire"] = None
+    # Codice sconto scritto al pagamento (lo ricontrolla il server).
+    codice_sconto: Optional[str] = Field(None, max_length=40)
 
 
 class OrderItemResponse(BaseModel):
@@ -156,6 +158,8 @@ class OrderResponse(BaseModel):
     tracking_carrier: Optional[str] = None
     # La bozza su Packlink creata dal sito ("Manda a Packlink").
     packlink_reference: Optional[str] = None
+    codice_sconto: Optional[str] = None
+    sconto: Decimal = Decimal("0")
     tracking_code: Optional[str] = None
     tracking_url: Optional[str] = None
     completed_at: Optional[datetime] = None
@@ -361,7 +365,20 @@ def create_order(
         insured = resolve_insured(subtotal, payload.insured)
         insurance = Decimal("0.00") if free_all else insurance_fee(subtotal, insured)
         shipping_total = Decimal("0.00") if free_all else base_shipping(subtotal) + insurance
-    grand_total = subtotal + shipping_total
+    # Codice sconto: -N% sugli articoli, o la busta Posta4 gratis. La
+    # spedizione si calcola sul valore pieno degli articoli.
+    sconto, codice = Decimal("0.00"), None
+    if (payload.codice_sconto or "").strip():
+        from utils import codici_sconto as cs
+        try:
+            esito = cs.verifica(db, payload.codice_sconto, email=str(payload.buyer_email), subtotal=subtotal,
+                                metodo=payload.shipping_method)
+        except cs.CodiceNonValido as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        codice, sconto = esito.codice, esito.sconto
+        if esito.spedizione_gratis:
+            shipping_total = Decimal("0.00")
+    grand_total = subtotal - sconto + shipping_total
 
     order = Order(
         buyer_name=payload.buyer_name.strip(),
@@ -382,6 +399,8 @@ def create_order(
         insurance_fee=insurance,
         inpost_point_name=(payload.inpost_point_name or "").strip() or None,
         shipping_method=payload.shipping_method,
+        codice_sconto=codice,
+        sconto=sconto,
         public_token=secrets.token_urlsafe(24),
         status=OrderStatus.PENDING,
         items=items_to_insert,
@@ -403,6 +422,31 @@ def create_order(
     # restano comunque visibili in /admin/ordini.
 
     return order
+
+
+class VerificaCodice(BaseModel):
+    codice: str = Field(..., min_length=1, max_length=40)
+    buyer_email: Optional[EmailStr] = None
+    items: List[OrderItemIn] = Field(..., min_length=1, max_length=MAX_ARTICOLI)
+    shipping_method: Literal["corriere", "busta", "busta_tracciata"] = "corriere"
+
+
+@router.post("/codice-sconto")
+@limiter.limit("20/minute;100/hour")
+def verifica_codice(payload: VerificaCodice, request: Request, db: Session = Depends(get_db)):
+    """Al pagamento, prima di creare l'ordine: il codice vale? E quanto toglie.
+    Il conto vero lo rifa' create_order."""
+    from utils import codici_sconto as cs
+    prezzi = {a.id: a.price or Decimal("0") for a in
+              db.query(Article).filter(Article.id.in_([it.article_id for it in payload.items]))}
+    subtotal = sum((prezzi.get(it.article_id, Decimal("0")) * it.quantity for it in payload.items), Decimal("0"))
+    try:
+        esito = cs.verifica(db, payload.codice, email=str(payload.buyer_email or "") or None, subtotal=subtotal,
+                            metodo=payload.shipping_method)
+    except cs.CodiceNonValido as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"codice": esito.codice, "descrizione": esito.descrizione, "sconto": float(esito.sconto),
+            "spedizione_gratis": esito.spedizione_gratis}
 
 
 # ─────────────────── Area cliente: i miei ordini ───────────────────

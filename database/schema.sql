@@ -224,6 +224,8 @@ CREATE TABLE IF NOT EXISTS orders (
     -- corriere | busta | busta_tracciata (vedi 0053)
     shipping_method VARCHAR(20) NOT NULL DEFAULT 'corriere',
     packlink_reference VARCHAR(40),
+    codice_sconto VARCHAR(40),
+    sconto NUMERIC(10,2) NOT NULL DEFAULT 0,
     -- Assicurazione spedizione scelta dal compratore (vedi 0020)
     insured BOOLEAN NOT NULL DEFAULT 0,
     insurance_fee NUMERIC(10,2) NOT NULL DEFAULT 0,
@@ -840,3 +842,20 @@ CREATE TABLE IF NOT EXISTS incassi (
 );
 CREATE INDEX IF NOT EXISTS idx_incassi_incassato ON incassi(incassato_il);
 CREATE INDEX IF NOT EXISTS idx_incassi_registrato ON incassi(registrato_il);
+
+-- Codici sconto (vedi migrations/0058_codici_sconto.sql)
+CREATE TABLE IF NOT EXISTS codici_sconto (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    codice VARCHAR(40) NOT NULL UNIQUE,
+    tipo VARCHAR(20) NOT NULL,
+    valore NUMERIC(10,2),
+    valido_dal DATE,
+    valido_al DATE,
+    max_utilizzi INTEGER,
+    uno_per_cliente BOOLEAN NOT NULL DEFAULT 0,
+    minimo NUMERIC(10,2),
+    attivo BOOLEAN NOT NULL DEFAULT 1,
+    lotto VARCHAR(40),
+    nota VARCHAR(255),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

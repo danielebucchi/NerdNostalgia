@@ -184,6 +184,38 @@ export function messaggioErrore(detail: unknown): string {
   return [...new Set(righe)].join(" ");
 }
 
+export interface CodiceApplicato {
+  codice: string;
+  descrizione: string;
+  sconto: number;
+  spedizione_gratis: boolean;
+}
+
+/** Il codice sconto vale per questo carrello? Lancia col motivo, se no. */
+export async function verificaCodiceSconto(dati: {
+  codice: string;
+  buyer_email?: string;
+  items: { article_id: number; quantity: number }[];
+  shipping_method: string;
+}): Promise<CodiceApplicato> {
+  const res = await fetch(`${API_BASE}/api/orders/codice-sconto`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...dati, buyer_email: dati.buyer_email || undefined }),
+  });
+  if (!res.ok) {
+    let detail = "Codice non valido.";
+    try {
+      const body = await res.json();
+      if (body?.detail) detail = messaggioErrore(body.detail);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
 export async function submitInquiry(payload: InquiryCreate): Promise<Inquiry> {
   const res = await fetch(`${API_BASE}/api/inquiries/`, {
     method: "POST",
@@ -280,6 +312,8 @@ export interface OrderCreateInput {
   /** Dichiarazione di maggiore eta': senza, il server rifiuta l'ordine. */
   adult_confirmed: boolean;
   website?: string; // honeypot
+  /** Codice sconto scritto al pagamento (lo ricontrolla il server). */
+  codice_sconto?: string;
   /** L'ordine ancora da pagare dello stesso carrello: il nuovo tentativo lo sostituisce. */
   sostituisce?: { id: number; token: string };
 }

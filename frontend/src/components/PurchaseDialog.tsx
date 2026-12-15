@@ -18,6 +18,8 @@ import {
 import { PaypalButtons } from "@/components/PaypalButtons";
 import {
   createOrder,
+  type CodiceApplicato,
+  verificaCodiceSconto,
   createStripeCheckout,
   getInpostConfig,
   type AddressSuggestion,
@@ -139,9 +141,41 @@ export function PurchaseDialog({
   // il compratore puo' togliere la spunta.
   const [assicura, setAssicura] = useState(true);
   const puoScegliere = !freeShippingAll && metodo === "corriere" && assicurazioneFacoltativa(subtotal);
-  const effectiveShipping = spedizionePer(metodo, subtotal, freeShippingAll, assicura);
+  // Codice sconto: -N% sugli articoli, o la busta Posta4 gratis. Si
+  // riverifica a ogni cambio di carrello o spedizione (il gratis vale solo
+  // in busta non tracciata); il conto vero lo rifa' il server.
+  const [codiceScritto, setCodiceScritto] = useState("");
+  const [codice, setCodice] = useState<CodiceApplicato | null>(null);
+  const [erroreCodice, setErroreCodice] = useState<string | null>(null);
+  const [verificaInCorso, setVerificaInCorso] = useState(false);
+  async function applicaCodice(testo: string) {
+    if (!testo.trim()) {
+      setCodice(null);
+      setErroreCodice(null);
+      return;
+    }
+    setVerificaInCorso(true);
+    try {
+      setCodice(await verificaCodiceSconto({
+        codice: testo, buyer_email: state.buyer_email.trim(), shipping_method: metodo,
+        items: articles.map((a) => ({ article_id: a.id, quantity: 1 })),
+      }));
+      setErroreCodice(null);
+    } catch (e) {
+      setCodice(null);
+      setErroreCodice(e instanceof Error ? e.message : String(e));
+    } finally {
+      setVerificaInCorso(false);
+    }
+  }
+  useEffect(() => {
+    if (codice) void applicaCodice(codice.codice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metodo, articles.length]);
+  const effectiveShipping = codice?.spedizione_gratis ? 0 : spedizionePer(metodo, subtotal, freeShippingAll, assicura);
+  const scontoCodice = codice?.sconto ?? 0;
   const insuranceCost = freeShippingAll || metodo !== "corriere" ? 0 : insuranceFeeFor(subtotal, assicura);
-  const grandTotal = subtotal + effectiveShipping;
+  const grandTotal = subtotal - scontoCodice + effectiveShipping;
   const currency = articles[0]?.currency || "EUR";
   // Con un indirizzo della rubrica selezionato i campi non servono: e' gia'
   // tutto scritto nella scheda scelta qui sopra.
@@ -337,6 +371,7 @@ export function PurchaseDialog({
       website: state.website,
       items: articles.map((a) => ({ article_id: a.id, quantity: 1 })),
       sostituisce: inSospeso ? { id: inSospeso.id, token: inSospeso.token } : undefined,
+      codice_sconto: codice?.codice,
     });
     setPendingOrder(order.id, order.public_token);
     void salvaIndirizzoSeServe();
@@ -475,6 +510,25 @@ export function PurchaseDialog({
                 Spedizione assicurata, di cui € {insuranceCost.toFixed(2)} di assicurazione.
               </p>
             )}
+            {codice && scontoCodice > 0 && (
+              <div className="flex justify-between text-mint-ink">
+                <span>Sconto ({codice.codice})</span>
+                <span className="tabular-nums">- € {scontoCodice.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="pt-1">
+              <div className="flex gap-2">
+                <input className="input !py-1 text-sm uppercase" placeholder="Hai un codice sconto?"
+                  aria-label="Codice sconto" value={codiceScritto} onChange={(e) => setCodiceScritto(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applicaCodice(codiceScritto); } }} />
+                <button type="button" className="btn btn-ghost text-xs" disabled={verificaInCorso || !codiceScritto.trim()}
+                  onClick={() => applicaCodice(codiceScritto)}>
+                  {verificaInCorso ? "…" : "Applica"}
+                </button>
+              </div>
+              {codice && <p className="text-xs text-mint-ink mt-1">✓ {codice.codice}: {codice.descrizione}</p>}
+              {erroreCodice && <p className="text-xs text-pink-ink mt-1">⚠ {erroreCodice}</p>}
+            </div>
             <div className="flex justify-between font-bold text-base text-pink-ink pt-1 border-t border-ink/10">
               <span>Totale</span>
               <span className="tabular-nums">
