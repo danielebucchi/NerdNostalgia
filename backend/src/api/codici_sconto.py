@@ -2,7 +2,7 @@
 API codici sconto (admin).
 
 GET    /api/codici-sconto           — i codici, con utilizzi e totale scontato
-POST   /api/codici-sconto           — un codice (`codice`) o un blocco (`quanti`)
+POST   /api/codici-sconto           — un codice (`codice`, 6 caratteri) o un blocco (`quanti`)
 PATCH  /api/codici-sconto/{id}      — attivo, scadenza, limiti, nota
 DELETE /api/codici-sconto/{id}      — solo se mai usato (se no si disattiva)
 """
@@ -29,26 +29,22 @@ Tipo = Literal["percentuale", "spedizione_gratis"]
 class Regole(BaseModel):
     valido_dal: Optional[date] = None
     valido_al: Optional[date] = None
-    max_utilizzi: Optional[int] = Field(None, ge=1, le=100000)
-    uno_per_cliente: bool = False
     minimo: Optional[Decimal] = Field(None, ge=0, le=100000)
     nota: Optional[str] = Field(None, max_length=255)
 
 
 class NuoviCodici(Regole):
+    """Tutti monouso, 6 caratteri alfanumerici: `quanti` generati, oppure
+    uno scritto a mano (`codice`) nello stesso formato."""
     tipo: Tipo
     valore: Optional[Decimal] = Field(None, gt=0, le=100)   # la percentuale
-    # Un codice scelto (NATALE10) oppure `quanti` codici generati, monouso
-    # se non si dice altrimenti.
-    codice: Optional[str] = Field(None, min_length=3, max_length=40)
+    codice: Optional[str] = Field(None, min_length=6, max_length=6)
     quanti: Optional[int] = Field(None, ge=1, le=500)
-    prefisso: str = Field("", max_length=12)
 
 
 class Modifica(BaseModel):
     attivo: Optional[bool] = None
     valido_al: Optional[date] = None
-    max_utilizzi: Optional[int] = Field(None, ge=1, le=100000)
     nota: Optional[str] = Field(None, max_length=255)
 
 
@@ -93,17 +89,16 @@ def crea(payload: NuoviCodici, db: Session = Depends(get_db), _admin: User = Dep
     if bool(payload.codice) == bool(payload.quanti):
         raise HTTPException(400, "Scrivi un codice oppure quanti codici generare")
     campi = dict(tipo=payload.tipo, valore=payload.valore if payload.tipo == PERCENTUALE else None,
-                 valido_dal=payload.valido_dal, valido_al=payload.valido_al, uno_per_cliente=payload.uno_per_cliente,
-                 minimo=payload.minimo, nota=payload.nota)
+                 valido_dal=payload.valido_dal, valido_al=payload.valido_al, minimo=payload.minimo, nota=payload.nota)
     if payload.quanti:
-        # Generati in blocco: da dare uno per persona, quindi monouso.
-        nuovi = cs.genera(db, quanti=payload.quanti, prefisso=payload.prefisso,
-                          max_utilizzi=payload.max_utilizzi or 1, **campi)
+        nuovi = cs.genera(db, quanti=payload.quanti, **campi)
     else:
         codice = cs.normalizza(payload.codice)
+        if not cs.FORMATO.match(codice):
+            raise HTTPException(400, "Il codice deve essere di 6 caratteri, solo lettere e numeri")
         if db.query(CodiceSconto).filter(CodiceSconto.codice == codice).first():
             raise HTTPException(409, f"Il codice {codice} esiste gia'")
-        nuovi = [CodiceSconto(codice=codice, max_utilizzi=payload.max_utilizzi, **campi)]
+        nuovi = [CodiceSconto(codice=codice, max_utilizzi=1, **campi)]
         db.add_all(nuovi)
         db.commit()
     return [_risposta(db, c) for c in nuovi]

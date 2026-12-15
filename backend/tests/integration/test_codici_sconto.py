@@ -19,14 +19,14 @@ def _codice(client, admin_headers, **kw):
 
 
 def test_ten_percent_off_the_items_not_the_shipping(client, admin_headers, admin_user):
-    _codice(client, admin_headers, codice="natale10", tipo="percentuale", valore=10)
+    _codice(client, admin_headers, codice="natal1", tipo="percentuale", valore=10)
     art = _articolo(client, admin_headers, admin_user, prezzo=40)
     anteprima = client.post("/api/orders/codice-sconto", json={
-        "codice": " Natale10 ", "items": [{"article_id": art["id"], "quantity": 1}]})
-    assert anteprima.json() == {"codice": "NATALE10", "descrizione": "-10% sugli articoli", "sconto": 4.0,
+        "codice": " Natal1 ", "items": [{"article_id": art["id"], "quantity": 1}]})
+    assert anteprima.json() == {"codice": "NATAL1", "descrizione": "-10% sugli articoli", "sconto": 4.0,
                                 "spedizione_gratis": False}
-    body = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="natale10")).json()
-    assert (body["codice_sconto"], float(body["sconto"])) == ("NATALE10", 4.0)
+    body = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="natal1")).json()
+    assert (body["codice_sconto"], float(body["sconto"])) == ("NATAL1", 4.0)
     assert float(body["grand_total"]) == 40 - 4 + float(body["shipping_total"])
     elenco = client.get("/api/codici-sconto", headers=admin_headers).json()
     assert (elenco[0]["utilizzi"], elenco[0]["totale_scontato"]) == (1, 4.0)
@@ -37,45 +37,53 @@ def test_free_shipping_code_switches_to_the_untracked_envelope_at_any_value(clie
     """Col codice la spedizione diventa la busta Posta4, gratis, anche oltre
     i 20 € (dove senza codice la non tracciata non c'e'). Solo carte."""
     from models.db import Article, Category
-    _codice(client, admin_headers, codice="POSTA4GRATIS", tipo="spedizione_gratis")
+    _codice(client, admin_headers, codice="POST4G", tipo="spedizione_gratis")
     carte = Category(name="Carte", slug="carte")
     db_session.add(carte)
     db_session.commit()
     art = _articolo(client, admin_headers, admin_user, prezzo=35)
     db_session.get(Article, art["id"]).category_id = carte.id
     db_session.commit()
-    r = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="POSTA4GRATIS"))   # chiesto il corriere
+    r = client.post("/api/orders/", json=_payload(art["id"], codice_sconto="POST4G"))   # chiesto il corriere
     assert r.status_code in (200, 201), r.text
     body = r.json()
     assert (body["shipping_method"], float(body["shipping_total"]), float(body["grand_total"])) == ("busta", 0.0, 35.0)
     assert body["inpost_point_id"] is None and body["insured"] is False
 
+    _codice(client, admin_headers, codice="POST4H", tipo="spedizione_gratis")   # POST4G ormai e' usato
     gioco = _articolo(client, admin_headers, admin_user, prezzo=30, titolo="Super Mario 64")
-    r = client.post("/api/orders/codice-sconto", json={"codice": "POSTA4GRATIS",
+    r = client.post("/api/orders/codice-sconto", json={"codice": "POST4H",
                                                          "items": [{"article_id": gioco["id"], "quantity": 1}]})
     assert r.status_code == 400 and "sole carte" in r.json()["detail"]
 
 
 def test_rules_expired_minimum_single_use_and_unknown(client, admin_headers, admin_user):
     ieri = (date.today() - timedelta(days=1)).isoformat()
-    _codice(client, admin_headers, codice="SCADUTO", tipo="percentuale", valore=10, valido_al=ieri)
-    _codice(client, admin_headers, codice="MINIMO30", tipo="percentuale", valore=10, minimo=30)
+    _codice(client, admin_headers, codice="SCAD01", tipo="percentuale", valore=10, valido_al=ieri)
+    _codice(client, admin_headers, codice="MIN030", tipo="percentuale", valore=10, minimo=30)
     art = _articolo(client, admin_headers, admin_user, prezzo=20)
     items = [{"article_id": art["id"], "quantity": 1}]
 
     def prova(codice):
         r = client.post("/api/orders/codice-sconto", json={"codice": codice, "items": items})
         return r.status_code, r.json().get("detail")
-    assert prova("SCADUTO") == (400, "Il codice è scaduto.")
-    assert prova("MINIMO30") == (400, "Il codice vale per ordini da 30,00 €.")
+    assert prova("SCAD01") == (400, "Il codice è scaduto.")
+    assert prova("MIN030") == (400, "Il codice vale per ordini da 30,00 €.")
     assert prova("NONESISTE") == (400, "Codice non valido.")
 
 
-def test_batch_codes_are_single_use_and_cancelled_orders_give_the_use_back(client, admin_headers, admin_user):
-    blocco = _codice(client, admin_headers, quanti=5, prefisso="carlo", tipo="percentuale", valore=10)
+def test_codes_are_six_characters_and_single_use(client, admin_headers, admin_user):
+    """Ogni codice e' di 6 caratteri alfanumerici e si usa una volta sola;
+    un ordine annullato (o sostituito) lo restituisce."""
+    blocco = _codice(client, admin_headers, quanti=5, tipo="percentuale", valore=10)
     codici = [c["codice"] for c in blocco]
-    assert len(set(codici)) == 5 and all(c.startswith("CARLO-") and len(c) == 12 for c in codici)
-    assert all(c["max_utilizzi"] == 1 for c in blocco)
+    assert len(set(codici)) == 5 and all(len(c) == 6 and c.isalnum() and c.isupper() for c in codici)
+    r = client.post("/api/codici-sconto", headers=admin_headers, json={"codice": "NATALE10", "tipo": "percentuale",
+                                                                        "valore": 10})
+    assert r.status_code == 422                                   # non 6 caratteri
+    r = client.post("/api/codici-sconto", headers=admin_headers, json={"codice": "ab-12c", "tipo": "percentuale",
+                                                                        "valore": 10})
+    assert r.status_code == 400                                   # solo lettere e numeri
     a, b = _articolo(client, admin_headers, admin_user), _articolo(client, admin_headers, admin_user)
     primo = client.post("/api/orders/", json=_payload(a["id"], codice_sconto=codici[0])).json()
     r = client.post("/api/orders/", json=_payload(b["id"], codice_sconto=codici[0]))
@@ -84,6 +92,9 @@ def test_batch_codes_are_single_use_and_cancelled_orders_give_the_use_back(clien
     r = client.post("/api/orders/", json=_payload(a["id"], codice_sconto=codici[0],
                                                     sostituisce={"id": primo["id"], "token": primo["public_token"]}))
     assert r.status_code in (200, 201), r.text
+    # Anche scritto a mano, uguale per formato, vale una volta
+    _codice(client, admin_headers, codice="amico7", tipo="percentuale", valore=10)
+    assert client.post("/api/orders/", json=_payload(b["id"], codice_sconto="AMICO7")).status_code in (200, 201)
 
 
 def test_paypal_gets_the_discount_in_the_breakdown(db_session):
@@ -106,10 +117,10 @@ def test_paypal_gets_the_discount_in_the_breakdown(db_session):
 def test_paid_order_records_the_discounted_price_for_the_incassi(client, admin_headers, admin_user, db_session):
     from models.db import Article
     from utils import incassi
-    _codice(client, admin_headers, codice="DIECI", tipo="percentuale", valore=10)
+    _codice(client, admin_headers, codice="DIECI1", tipo="percentuale", valore=10)
     a = _articolo(client, admin_headers, admin_user, prezzo=30, titolo="Super Mario 64")
     b = _articolo(client, admin_headers, admin_user, prezzo=10, titolo="Zelda")
-    o = client.post("/api/orders/", json=_payload(a["id"], codice_sconto="DIECI", items=[
+    o = client.post("/api/orders/", json=_payload(a["id"], codice_sconto="DIECI1", items=[
         {"article_id": a["id"], "quantity": 1}, {"article_id": b["id"], "quantity": 1}])).json()
     r = client.patch(f"/api/orders/{o['id']}", json={"status": "PAID"}, headers=admin_headers)
     assert r.status_code == 200, r.text

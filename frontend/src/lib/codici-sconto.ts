@@ -27,11 +27,8 @@ export interface NuoviCodici {
   valore?: number;
   codice?: string;
   quanti?: number;
-  prefisso?: string;
   valido_dal?: string;
   valido_al?: string;
-  max_utilizzi?: number;
-  uno_per_cliente?: boolean;
   minimo?: number;
   nota?: string;
 }

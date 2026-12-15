@@ -7,9 +7,11 @@ Due vantaggi (models/db/codice_sconto.py):
     gratis, qualunque sia il valore dell'ordine. Restano i limiti fisici
     della busta: solo carte, al massimo BUSTA_MAX_CARTE.
 
-Gli utilizzi sono gli ordini non annullati con quel codice: un ordine
-annullato (o sostituito da un nuovo tentativo) restituisce il suo utilizzo.
+Ogni codice si usa una volta sola (6 caratteri alfanumerici, es. K7P3QX):
+l'utilizzo e' un ordine non annullato con quel codice, quindi un ordine
+annullato (o sostituito da un nuovo tentativo) lo restituisce.
 """
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import date
@@ -25,6 +27,8 @@ from models.db.codice_sconto import PERCENTUALE, SPEDIZIONE_GRATIS, CodiceSconto
 BUSTA_POSTA4 = "busta"
 # Niente lettere che si confondono (0/O, 1/I/L) nei codici da dettare.
 ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+LUNGHEZZA = 6
+FORMATO = re.compile(r"^[A-Z0-9]{6}$")
 
 
 class CodiceNonValido(ValueError):
@@ -74,10 +78,9 @@ def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decima
         raise CodiceNonValido("Il codice è scaduto.")
     if c.minimo and Decimal(subtotal) < Decimal(c.minimo):
         raise CodiceNonValido(f"Il codice vale per ordini da {Decimal(c.minimo):.2f} €.".replace(".", ",", 1))
-    if c.max_utilizzi is not None and utilizzi(db, cod, escludi_ordine=escludi_ordine) >= c.max_utilizzi:
+    # Monouso: un ordine non annullato con questo codice e non vale piu'.
+    if utilizzi(db, cod, escludi_ordine=escludi_ordine) >= (c.max_utilizzi or 1):
         raise CodiceNonValido("Il codice è già stato usato.")
-    if c.uno_per_cliente and email and utilizzi(db, cod, email, escludi_ordine) > 0:
-        raise CodiceNonValido("Hai già usato questo codice.")
     if c.tipo == SPEDIZIONE_GRATIS:
         from helpers.shipping import BUSTA_MAX_CARTE
         if not solo_carte or carte > BUSTA_MAX_CARTE:
@@ -88,20 +91,18 @@ def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decima
     return Esito(cod, c.tipo, sconto, False, descrizione(c))
 
 
-def genera(db: Session, *, quanti: int, prefisso: str, lunghezza: int = 6, **campi) -> List[CodiceSconto]:
-    """`quanti` codici nuovi e diversi (PREFISSO-XXXXXX), tutti con le
+def genera(db: Session, *, quanti: int, **campi) -> List[CodiceSconto]:
+    """`quanti` codici nuovi e diversi di 6 caratteri, monouso, tutti con le
     stesse regole, segnati con lo stesso lotto."""
-    prefisso = normalizza(prefisso).strip("-")
-    lotto = f"{prefisso or 'LOTTO'}-{date.today():%Y%m%d}-{secrets.token_hex(2).upper()}"
+    lotto = f"{date.today():%Y%m%d}-{secrets.token_hex(2).upper()}"
     esistenti = {c for (c,) in db.query(CodiceSconto.codice)}
     nuovi: List[CodiceSconto] = []
     while len(nuovi) < quanti:
-        corpo = "".join(secrets.choice(ALFABETO) for _ in range(lunghezza))
-        codice = f"{prefisso}-{corpo}" if prefisso else corpo
+        codice = "".join(secrets.choice(ALFABETO) for _ in range(LUNGHEZZA))
         if codice in esistenti:
             continue
         esistenti.add(codice)
-        nuovi.append(CodiceSconto(codice=codice, lotto=lotto, **campi))
+        nuovi.append(CodiceSconto(codice=codice, lotto=lotto, max_utilizzi=1, **campi))
     db.add_all(nuovi)
     db.commit()
     return nuovi
