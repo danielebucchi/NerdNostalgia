@@ -29,7 +29,7 @@ errore 422 ogni POST.
 """
 import logging
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import List, Literal, Optional
 
@@ -767,4 +767,37 @@ def manda_a_packlink(order_id: int, payload: PacklinkRequest, db: Session = Depe
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     db.refresh(order)
     return order
+
+
+# ── Un codice sconto in regalo al cliente di un ordine ───────────
+
+class CodiceRegaloRequest(BaseModel):
+    tipo: Literal["percentuale", "spedizione_gratis"]
+    valore: Optional[Decimal] = Field(None, gt=0, le=100)
+    valido_al: Optional[date] = None
+    messaggio: Optional[str] = Field(None, max_length=1000)
+
+
+@router.post("/{order_id}/codice-regalo")
+def codice_regalo(order_id: int, payload: CodiceRegaloRequest, db: Session = Depends(get_db),
+                  _admin: User = Depends(require_admin)):
+    """Crea un codice monouso per il cliente dell'ordine e glielo manda per
+    email. Ritorna il codice e se l'email e' partita."""
+    from utils import codici_sconto as cs
+    from utils.email import send_codice_regalo
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    if payload.tipo == "percentuale" and not payload.valore:
+        raise HTTPException(status_code=400, detail="Indica la percentuale di sconto")
+    codice = cs.genera(db, quanti=1, tipo=payload.tipo,
+                       valore=payload.valore if payload.tipo == "percentuale" else None,
+                       valido_al=payload.valido_al, nota=f"regalo a {order.buyer_name} (ordine #{order.id})")[0]
+    inviata = send_codice_regalo(order, codice.codice, cs.descrizione(codice),
+                                 payload.valido_al.strftime("%d/%m/%Y") if payload.valido_al else None,
+                                 payload.messaggio)
+    LOGGER.info("Codice regalo %s per l'ordine %s, email %s", codice.codice, order.id,
+                "inviata" if inviata else "NON inviata")
+    return {"codice": codice.codice, "descrizione": cs.descrizione(codice), "email_inviata": inviata,
+            "a": order.buyer_email}
 

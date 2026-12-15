@@ -822,6 +822,66 @@ Nerd Nostalgia
     )
 
 
+def send_codice_regalo(order, codice: str, vantaggio: str, scade: Optional[str] = None,
+                       messaggio: Optional[str] = None) -> bool:
+    """Al cliente di un ordine: un codice sconto in regalo, monouso. Il
+    `messaggio` (facoltativo) e' quello scritto nell'admin."""
+    saluto = _saluto(order.buyer_name)
+    site = _site_url()
+    scadenza = f" Il codice è valido fino al {scade}." if scade else ""
+    nota = (messaggio or "").strip()
+
+    text_body = f"""{saluto}
+
+grazie per il Suo acquisto da Nerd Nostalgia (ordine #{order.id}).
+{nota + chr(10) + chr(10) if nota else ""}Per il prossimo ordine Le regaliamo un codice sconto:
+
+    {codice}
+
+Vale: {vantaggio}.{scadenza}
+Lo inserisca al pagamento, nel campo «Hai un codice sconto?». Si può
+usare una sola volta.
+
+{site}
+
+Se preferisce non ricevere comunicazioni come questa, basta rispondere a
+questa email.
+
+Cordiali saluti
+Nerd Nostalgia
+"""
+
+    html_body = f"""<html><body style="font-family: sans-serif; max-width: 640px; margin: auto; color:#3d2a5c;">
+  <h2 style="color: #e879a8;">Un regalo per il prossimo ordine</h2>
+  <p>{_h(saluto)}</p>
+  <p>grazie per il Suo acquisto da Nerd Nostalgia (ordine #{order.id}).</p>
+  {f'<p>{_h(nota)}</p>' if nota else ''}
+  <p>Per il prossimo ordine Le regaliamo un codice sconto:</p>
+  <p style="margin:18px 0; text-align:center;">
+    <span style="display:inline-block; font-family: monospace; font-size: 1.6em; letter-spacing: 0.2em; background:#fbf7f4; border:2px dashed #e879a8; border-radius:12px; padding:12px 22px; font-weight:bold;">{_h(codice)}</span>
+  </p>
+  <p>Vale: <strong>{_h(vantaggio)}</strong>.{_h(scadenza)}<br>
+     Lo inserisca al pagamento, nel campo «Hai un codice sconto?». Si può usare una sola volta.</p>
+  <p style="margin:18px 0;">
+    <a href="{site}" style="display:inline-block; background:#e879a8; color:white; padding:12px 22px; border-radius:999px; text-decoration:none; font-weight:bold;">
+      Vai al negozio →
+    </a>
+  </p>
+  <p style="color:#888; font-size:0.85em;">
+    Se preferisce non ricevere comunicazioni come questa, basta rispondere a questa email.<br>
+    Nerd Nostalgia · <a href="{site}">{site}</a>
+  </p>
+</body></html>"""
+
+    return send_email(
+        to=order.buyer_email,
+        subject="Un codice sconto per Lei da Nerd Nostalgia",
+        text_body=text_body,
+        html_body=html_body,
+        reply_to=_config()["to_admin"],
+    )
+
+
 def send_review_invite(order) -> bool:
     """Invita a recensire, quando l'ordine viene chiuso.
 

@@ -135,3 +135,23 @@ def test_paid_order_records_the_discounted_price_for_the_incassi(client, admin_h
         incassi.DAL = date(2026, 12, 1)
     from models.db import Incasso
     assert sorted(float(r.prezzo) for r in db_session.query(Incasso)) == [9.0, 27.0]
+
+
+def test_gift_code_to_the_customer_of_an_order(client, admin_headers, admin_user, monkeypatch):
+    """"Regala un codice" sull'ordine: codice monouso nuovo, email al cliente."""
+    from utils import email
+    mandate = []
+    monkeypatch.setattr(email, "send_email", lambda **kw: mandate.append(kw) or True)
+    art = _articolo(client, admin_headers, admin_user)
+    o = client.post("/api/orders/", json=_payload(art["id"])).json()
+    r = client.post(f"/api/orders/{o['id']}/codice-regalo", headers=admin_headers,
+                    json={"tipo": "percentuale", "valore": 10, "valido_al": "2027-01-31",
+                          "messaggio": "Grazie per le carte del Team Rocket!"})
+    assert r.status_code == 200, r.text
+    codice = r.json()["codice"]
+    assert len(codice) == 6 and r.json()["email_inviata"] is True and r.json()["a"] == "mario@test.it"
+    corpo = mandate[0]["text_body"]
+    assert codice in corpo and "-10% sugli articoli" in corpo and "31/01/2027" in corpo and "Team Rocket" in corpo
+    assert mandate[0]["to"] == "mario@test.it"
+    elenco = client.get("/api/codici-sconto", headers=admin_headers).json()
+    assert elenco[0]["codice"] == codice and "Mario Rossi" in elenco[0]["nota"]
