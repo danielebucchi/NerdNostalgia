@@ -6,15 +6,16 @@
  * online: non sono dati veri. `segnaposto()` dice quali mancano ancora.
  */
 export const AZIENDA = {
-  /** Ditta individuale: nome e cognome del titolare, eventuale denominazione. */
-  ragioneSociale: "[RAGIONE SOCIALE — es. Nome Cognome, ditta individuale]",
-  titolare: "[NOME E COGNOME DEL TITOLARE]",
-  sede: "[INDIRIZZO DELLA SEDE — via, numero, CAP, città, provincia]",
-  piva: "[PARTITA IVA]",
-  codiceFiscale: "[CODICE FISCALE DEL TITOLARE]",
-  pec: "[PEC]",
+  /** Dalla visura camerale (CCIAA Toscana Nord-Ovest, impresa individuale
+   * iscritta il 21/07/2026, ATECO 47.69.20). */
+  ragioneSociale: "Nerd Nostalgia di Falchi Caterina",
+  titolare: "Caterina Falchi",
+  sede: "Via Alberto Profeti 271, 56021 Cascina (PI)",
+  piva: "02587630506",
+  codiceFiscale: "FLCCRN94P70G702M",
+  pec: "caterina.falchi@pec.fiscozen.it",
   /** Iscrizione al Registro delle Imprese / REA, se presente. */
-  rea: "[REA — es. PI-123456, oppure togliere se non presente]",
+  rea: "PI-275654",
   email: "nerdnostalgiaita@gmail.com",
   /** Dove si trova il server Contabo: datacenter di Lauterbourg (verificato
    * dal percorso di rete, dicembre 2026; la sede legale di Contabo e' a Monaco). */
@@ -24,7 +25,7 @@ export const AZIENDA = {
    * forfettario: niente IVA in fattura. */
   notaIva: "senza IVA (regime forfettario, art. 1, commi 54-89, L. 190/2014)",
   /** Studio che tiene la contabilita' (riceve i dati delle vendite). */
-  commercialista: "[NOME DELLO STUDIO DEL COMMERCIALISTA, o togliere se non c'è]",
+  commercialista: "Fiscozen",
 } as const;
 
 export const ePlaceholder = (v: string) => v.startsWith("[");
