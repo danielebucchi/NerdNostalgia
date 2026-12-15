@@ -31,11 +31,11 @@ describe("PacklinkBox", () => {
 
   it("con la chiave configurata crea la spedizione su Packlink", async () => {
     api.get.mockResolvedValue({ configured: true, link: "https://pro.packlink.it/private/shipments",
-      pacchi: [{ id: "medio", nome: "Scatola media", peso: 1.5, misure: "32×24×14 cm" }] });
+      pacchi: [{ id: "standard", nome: "Pacco standard", peso: 1, misure: "20×10×10 cm" }] });
     api.post.mockResolvedValue({ packlink_reference: "IT2026AB1234" });
     render(<PacklinkBox o={{ ...ordine, id: 8, status: "PAID" }} />);
     fireEvent.click(await screen.findByRole("button", { name: /Manda a Packlink/ }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/orders/8/packlink", { pacco: "medio" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/orders/8/packlink", { pacco: "standard" }));
     expect(await screen.findByText("IT2026AB1234")).toBeInTheDocument();
   });
 });

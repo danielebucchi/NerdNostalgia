@@ -41,18 +41,18 @@ def test_send_to_packlink_creates_a_filled_draft(client, admin_headers, db_sessi
     risposte[("POST", "/shipments")] = {"shipment_reference": "IT2026AB1234"}
     o = _ordine(db_session)
     cfg = client.get("/api/orders/packlink/config", headers=admin_headers).json()
-    assert cfg["configured"] is True and "medio" in [p["id"] for p in cfg["pacchi"]]
+    assert cfg["configured"] is True and [p["id"] for p in cfg["pacchi"]] == ["standard"]
 
-    r = client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "medio"}, headers=admin_headers)
+    r = client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "standard"}, headers=admin_headers)
     assert r.status_code == 200, r.text
     assert r.json()["packlink_reference"] == "IT2026AB1234"
     corpo = chiamate[0][2]
     assert corpo["to"]["name"] == "Carlo" and corpo["to"]["surname"] == "Anelli"
     assert corpo["to"]["zip_code"] == "57123" and corpo["from"]["name"] == "Daniele"
-    assert corpo["packages"] == [{"weight": 1.5, "length": 32, "width": 24, "height": 14}]
+    assert corpo["packages"] == [{"weight": 1.0, "length": 20, "width": 10, "height": 10}]
     assert corpo["contentvalue"] == 61.9 and corpo["shipment_custom_reference"] == f"NN-{o.id}"
     # Una volta sola: la seconda volta restituisce la stessa bozza
-    client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "medio"}, headers=admin_headers)
+    client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "standard"}, headers=admin_headers)
     assert len(chiamate) == 1
 
 
@@ -71,5 +71,5 @@ def test_without_key_it_is_off_and_unpaid_orders_are_refused(client, admin_heade
     monkeypatch.delenv("PACKLINK_API_KEY", raising=False)
     assert client.get("/api/orders/packlink/config", headers=admin_headers).json()["configured"] is False
     o = _ordine(db_session)
-    r = client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "medio"}, headers=admin_headers)
+    r = client.post(f"/api/orders/{o.id}/packlink", json={"pacco": "standard"}, headers=admin_headers)
     assert r.status_code == 400 and "PACKLINK_API_KEY" in r.json()["detail"]

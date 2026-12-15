@@ -36,13 +36,10 @@ TIMEOUT = 20
 # Dove si apre la spedizione su Packlink PRO per pagarla.
 LINK_SPEDIZIONI = "https://pro.packlink.it/private/shipments"
 
-# I pacchi che si usano di solito: peso in kg, misure in cm. Valori di
-# partenza, da sistemare con quelli veri.
+# I pacchi che si usano: peso in kg, misure in cm. Il primo e' quello
+# proposto. Per ora uno solo (scelto da Daniele, dicembre 2026).
 PACCHI: Dict[str, Dict[str, Any]] = {
-    "busta": {"nome": "Busta imbottita (poche carte)", "weight": 0.2, "length": 25, "width": 18, "height": 3},
-    "piccolo": {"nome": "Scatola piccola", "weight": 0.5, "length": 22, "width": 16, "height": 8},
-    "medio": {"nome": "Scatola media", "weight": 1.5, "length": 32, "width": 24, "height": 14},
-    "grande": {"nome": "Scatola grande (console, giochi)", "weight": 4.0, "length": 45, "width": 35, "height": 25},
+    "standard": {"nome": "Pacco standard", "weight": 1.0, "length": 20, "width": 10, "height": 10},
 }
 
 

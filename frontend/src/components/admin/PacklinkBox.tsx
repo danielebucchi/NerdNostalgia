@@ -40,11 +40,16 @@ export const dimenticaConfigPacklink = () => { configCache = null; };
 export function PacklinkBox({ o, onAggiornato }: { o: DatiSpedizione; onAggiornato?: (rif: string) => void }) {
   const [copiato, setCopiato] = useState<string | null>(null);
   const [config, setConfig] = useState<ConfigPacklink | null>(null);
-  const [pacco, setPacco] = useState("medio");
+  const [pacco, setPacco] = useState("");
   const [rif, setRif] = useState(o.packlink_reference ?? null);
   const [errore, setErrore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { leggiConfig().then(setConfig); }, []);
+  useEffect(() => {
+    leggiConfig().then((c) => {
+      setConfig(c);
+      if (c?.pacchi.length) setPacco((p) => p || c.pacchi[0].id);   // il primo e' quello proposto
+    });
+  }, []);
 
   async function manda() {
     if (!o.id) return;
