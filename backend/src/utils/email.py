@@ -822,18 +822,24 @@ Nerd Nostalgia
     )
 
 
+def link_ordine_cliente(order) -> str:
+    """La pagina dell'ordine per il compratore (senza accesso: id + token)."""
+    return f"{_site_url()}/ordine/{order.id}?t={getattr(order, 'public_token', '') or ''}"
+
+
 def send_codice_regalo(order, codice: str, vantaggio: str, scade: Optional[str] = None,
                        messaggio: Optional[str] = None) -> bool:
     """Al cliente di un ordine: un codice sconto in regalo, monouso. Il
     `messaggio` (facoltativo) e' quello scritto nell'admin."""
     saluto = _saluto(order.buyer_name)
     site = _site_url()
+    link_ordine = link_ordine_cliente(order)
     scadenza = f" Il codice è valido fino al {scade}." if scade else ""
     nota = (messaggio or "").strip()
 
     text_body = f"""{saluto}
 
-grazie per il Suo acquisto da Nerd Nostalgia (ordine #{order.id}).
+grazie per il Suo acquisto da Nerd Nostalgia. Il Suo ordine: {link_ordine}
 {nota + chr(10) + chr(10) if nota else ""}Per il prossimo ordine Le regaliamo un codice sconto:
 
     {codice}
@@ -854,7 +860,7 @@ Nerd Nostalgia
     html_body = f"""<html><body style="font-family: sans-serif; max-width: 640px; margin: auto; color:#3d2a5c;">
   <h2 style="color: #e879a8;">Un regalo per il prossimo ordine</h2>
   <p>{_h(saluto)}</p>
-  <p>grazie per il Suo acquisto da Nerd Nostalgia (ordine #{order.id}).</p>
+  <p>grazie per il <a href="{_h(link_ordine)}" style="color:#e879a8;">Suo acquisto</a> da Nerd Nostalgia.</p>
   {f'<p>{_h(nota)}</p>' if nota else ''}
   <p>Per il prossimo ordine Le regaliamo un codice sconto:</p>
   <p style="margin:18px 0; text-align:center;">

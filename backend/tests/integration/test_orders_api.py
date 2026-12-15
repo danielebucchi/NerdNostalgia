@@ -672,3 +672,13 @@ def test_a_new_attempt_replaces_the_buyers_own_unpaid_order(client, published_ar
     assert r.json()["id"] != primo["id"]
     vecchio = client.get(f"/api/orders/{primo['id']}/status?token={primo['public_token']}").json()
     assert vecchio["cancelled"] is True
+
+
+def test_buyer_sees_the_order_page_only_with_the_token(client, published_article):
+    o = client.post("/api/orders/", json=_payload(published_article["id"])).json()
+    r = client.get(f"/api/orders/{o['id']}/dettaglio?token={o['public_token']}")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["status"] == "PENDING" and d["items"][0]["title"] == "Game Boy Pocket" and d["ship_city"] == "Livorno"
+    assert "buyer_email" not in d and "ship_street" not in d
+    assert client.get(f"/api/orders/{o['id']}/dettaglio?token={'x' * 32}").status_code == 404

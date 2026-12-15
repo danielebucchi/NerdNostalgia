@@ -153,5 +153,6 @@ def test_gift_code_to_the_customer_of_an_order(client, admin_headers, admin_user
     corpo = mandate[0]["text_body"]
     assert codice in corpo and "-10% sugli articoli" in corpo and "31/01/2027" in corpo and "Team Rocket" in corpo
     assert mandate[0]["to"] == "mario@test.it"
+    assert f"/ordine/{o['id']}?t={o['public_token']}" in corpo          # il link alla pagina dell'ordine
     elenco = client.get("/api/codici-sconto", headers=admin_headers).json()
     assert elenco[0]["codice"] == codice and "Mario Rossi" in elenco[0]["nota"]

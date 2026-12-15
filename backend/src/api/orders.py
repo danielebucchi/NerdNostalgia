@@ -508,6 +508,41 @@ def public_order_status(
     }
 
 
+@router.get("/{order_id}/dettaglio")
+@limiter.limit("30/minute;300/hour")
+def public_order_detail(
+    order_id: int,
+    request: Request,
+    token: str = Query(..., min_length=8, max_length=64),
+    db: Session = Depends(get_db),
+):
+    """L'ordine come lo vede il compratore, dal link nelle email (id +
+    token): stato, articoli, totali, tracciamento. Niente dati personali
+    oltre alla citta' di consegna."""
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order or not order.public_token or not secrets.compare_digest(str(order.public_token), token):
+        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    return {
+        "id": order.id,
+        "status": order.status.value,
+        "created_at": order.created_at,
+        "paid_at": order.paid_at,
+        "shipped_at": order.shipped_at,
+        "items": [{"title": it.title_snapshot, "price": float(it.price_snapshot or 0), "quantity": it.quantity,
+                   "article_id": it.article_id} for it in order.items],
+        "subtotal": float(order.subtotal or 0),
+        "codice_sconto": order.codice_sconto,
+        "sconto": float(order.sconto or 0),
+        "shipping_total": float(order.shipping_total or 0),
+        "shipping_method": order.shipping_method,
+        "grand_total": float(order.grand_total or 0),
+        "tracking_carrier": order.tracking_carrier,
+        "tracking_code": order.tracking_code,
+        "tracking_url": order.tracking_url,
+        "ship_city": order.ship_city,
+    }
+
+
 class WithdrawalIn(BaseModel):
     order_id: int = Field(..., ge=1)
     email: EmailStr
