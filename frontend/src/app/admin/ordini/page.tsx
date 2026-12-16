@@ -43,6 +43,11 @@ interface Order {
   tracking_carrier?: string | null;
   packlink_reference?: string | null;
   codice_sconto?: string | null;
+  /** Gift card comprata: niente pacco, il buono va per email. */
+  gift_card?: {
+    valore: number; destinatario_nome?: string | null; destinatario_email?: string | null;
+    messaggio?: string | null; invio_il?: string | null; codice?: string | null; inviata_il?: string | null;
+  } | null;
   sconto?: string;
   tracking_code?: string | null;
   tracking_url?: string | null;
@@ -424,6 +429,22 @@ export default function AdminOrdersPage() {
                           : o.shipping_method === "busta_tracciata" ? "✉️ In busta tracciata"
                           : "Spedizione"}
                       </h3>
+                      {o.gift_card && (
+                        <p className="text-sm bg-mint-soft/40 rounded-lg p-3 mb-3">
+                          🎁 <strong>Gift card da € {Number(o.gift_card.valore).toFixed(2)}</strong> per{" "}
+                          {o.gift_card.destinatario_email
+                            ? `${o.gift_card.destinatario_nome || ""} <${o.gift_card.destinatario_email}>`
+                            : "chi l'ha comprata"}
+                          {o.gift_card.codice && <> · buono <code className="font-mono">{o.gift_card.codice}</code></>}
+                          {" · "}
+                          {o.gift_card.inviata_il
+                            ? `inviata il ${o.gift_card.inviata_il.split("-").reverse().join("/")}`
+                            : o.gift_card.invio_il
+                              ? `da inviare il ${o.gift_card.invio_il.split("-").reverse().join("/")}`
+                              : "non ancora inviata"}
+                          {o.gift_card.messaggio && <><br /><em>«{o.gift_card.messaggio}»</em></>}
+                        </p>
+                      )}
                       <address className="text-sm not-italic bg-pink-soft/20 rounded-lg p-3 mb-3">
                         {o.buyer_name}<br />
                         {o.inpost_point_id && (

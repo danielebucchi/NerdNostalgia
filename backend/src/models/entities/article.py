@@ -183,6 +183,10 @@ class ArticleResponse(BaseModel):
     price_guide_path: Optional[str] = None
     # Il blueprint CardTrader della carta ("Avvisami quando arriva"). Solo nel singolo articolo.
     blueprint_carta: Optional[int] = None
+    # La "Scheda carta" della pagina pubblica: {gioco, nome, numero,
+    # espansione, espansione_en, rarita, lingua, condizione}, solo i campi
+    # che si conoscono. None se l'articolo non e' una carta. Solo nel singolo articolo.
+    card_details: Optional[Dict[str, Any]] = None
     # Per un pezzo venduto: le altre copie in vendita della stessa carta
     # ({id, title, price, image, condition, language}). Solo nel singolo articolo.
     other_copies: List[Dict[str, Any]] = []

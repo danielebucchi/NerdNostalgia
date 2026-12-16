@@ -60,7 +60,7 @@ def test_public_pages_and_search(client, db_session, admin_user, fonti):
     assert [c["name"] for c in dettaglio["cards"]] == ["Blastoise", "Charizard"]
     carta = client.get("/api/price-guide/cards/set-base/4-charizard").json()
     assert carta["min_price"] == 551.28 and carta["available"]["id"] == a.id
-    assert carta["prices"]["normale"]["it"]["PO"] == {"price": 134.63, "buy_offer": 80.7, "buy_bulk": None,
+    assert carta["prices"]["normale"]["it"]["PO"] == {"price": 134.63, "buy_offer": 80.7, "buy_credit": 92.8, "buy_bulk": None,
                                                       "buy_none": False}
     assert carta["prices"]["normale"]["en"]["MP"]["price"] == 368.67
     assert carta["prices"]["1ed"]["it"]["PL"]["buy_offer"] == 540.0

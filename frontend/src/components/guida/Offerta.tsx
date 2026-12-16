@@ -8,7 +8,17 @@ export const RISERVA =
 export function Offerta({ cella, grande = false }: { cella: GuideCell; grande?: boolean }) {
   const titolo = grande ? "display text-2xl text-ink" : "font-bold text-pink-ink";
   if (cella.buy_offer != null) {
-    return <p className={titolo}>💰 Ti diamo fino a {euro(cella.buy_offer)}</p>;
+    return (
+      <div>
+        <p className={titolo}>💰 Ti diamo fino a {euro(cella.buy_offer)}</p>
+        {cella.buy_credit != null && (
+          <p className="text-xs text-ink-soft mt-1">
+            oppure <strong className="text-mint-ink">{euro(cella.buy_credit)} in buono</strong> da spendere sul sito
+            {grande ? ", anche in più ordini" : ""}
+          </p>
+        )}
+      </div>
+    );
   }
   if (cella.buy_bulk) {
     return (

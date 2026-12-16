@@ -3,11 +3,14 @@ Spese di spedizione del sito: base + quota dell'assicurazione dai 50 €.
 
 SPEDIZIONE BASE (sul subtotale articoli):
   fino a  25,00 €    →   6,21 €
-  25,01 – 249,99 €   →   6,21 € + 4%, con la parte % fra 1,00 € e un tetto
-  da     250,00 €    →  gratis
+  25,01 – 119,99 €   →   6,21 € + 4%, con la parte % fra 1,00 € e un tetto
+  da     120,00 €    →  gratis (era 250 € fino a dicembre 2026)
 
 ASSICURAZIONE: dai 50 € la spedizione e' assicurata e costa 5,90 € in piu'
-(il compratore puo' togliere la spunta, vedi resolve_insured).
+(il compratore puo' togliere la spunta, vedi resolve_insured). Resta a
+pagamento anche fra 120 e 249,99 €, con la spedizione gratis: regalare
+etichetta E premio da 120 € in su costerebbe quasi il 10% dell'ordine.
+Dai 250 € e' inclusa e obbligatoria.
 Non e' una scelta del compratore: e' parte del prezzo della spedizione. Una
 casella "assicura il pacco" venduta a parte presenterebbe come servizio extra
 un diritto che il consumatore ha gia' per legge (il rischio del trasporto e'
@@ -39,7 +42,9 @@ comunque questo: il browser mostra, non decide.
 from decimal import ROUND_HALF_UP, Decimal
 
 # Soglia di spedizione gratuita (pubblicizzata sul sito)
-FREE_SHIPPING_FROM = Decimal("250.00")
+FREE_SHIPPING_FROM = Decimal("120.00")
+# Da qui l'assicurazione e' compresa (gratis e non si toglie)
+INSURANCE_INCLUDED_FROM = Decimal("250.00")
 # Da qui in su la spedizione e' assicurata (sempre, non e' una scelta)
 INSURED_FROM = Decimal("50.00")
 # Premio assicurativo: cifra fissa, non percentuale (vedi docstring)
@@ -75,10 +80,10 @@ def base_shipping(subtotal) -> Decimal:
 
 def insurance_fee(subtotal, insured: bool) -> Decimal:
     """Quanto costa l'assicurazione su questo ordine. Zero se non la vuole, e
-    zero sopra la soglia di spedizione gratuita (li' e' inclusa)."""
+    zero dai 250 € (li' e' inclusa)."""
     if not insured:
         return Decimal("0.00")
-    if Decimal(subtotal or 0) >= FREE_SHIPPING_FROM:
+    if Decimal(subtotal or 0) >= INSURANCE_INCLUDED_FROM:
         return Decimal("0.00")
     return INSURANCE_FEE
 
@@ -95,7 +100,7 @@ def resolve_insured(subtotal, insured=None) -> bool:
     valore = Decimal(subtotal or 0)
     if valore < INSURED_FROM:
         return False
-    if valore >= FREE_SHIPPING_FROM:
+    if valore >= INSURANCE_INCLUDED_FROM:
         return True
     return insured is not False
 

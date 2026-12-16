@@ -16,6 +16,19 @@ describe("titoloScheda", () => {
     ).toBe("Multi Energy · EX RossoFuoco 103/112");
   });
 
+  it("nei titoli nuovi toglie lingua, condizione e segni in coda", () => {
+    expect(
+      titoloScheda({
+        title: "Pokémon · Charizard – 004/102 – Set Base – Italiano – Excellent – 1ª ed. – Reverse",
+        category: pokemon, card_language: "it",
+      }),
+    ).toBe("Charizard – 004/102 – Set Base");
+    // Nome e numero restano anche senza espansione
+    expect(
+      titoloScheda({ title: "Pokémon · Mew – 151 – Inglese", category: pokemon, card_language: "en" }),
+    ).toBe("Mew – 151");
+  });
+
   it("lascia stare i titoli scritti a mano", () => {
     const t = "Umbreon prime 86/90 HGSS undaunted (holo) ita pokemon";
     expect(titoloScheda({ title: t, category: pokemon, card_language: null })).toBe(t);

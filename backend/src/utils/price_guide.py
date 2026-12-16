@@ -285,6 +285,7 @@ def regola_offerta(db: Session) -> dict:
     return {"fissa": _numero_setting(db, "buy_offer_fixed", 0.50),
             "soglia": _numero_setting(db, "buy_offer_threshold", 4.0),
             "percentuale": _numero_setting(db, "buy_offer_percent", 60.0),
+            "bonus_buono": _numero_setting(db, "buy_credit_bonus", 15.0),
             "kg": {"vintage": _numero_setting(db, "buy_bulk_vintage", 7.0),
                    "medio": _numero_setting(db, "buy_bulk_medio", 5.0),
                    "modern": _numero_setting(db, "buy_bulk_modern", 3.0)}}
@@ -333,6 +334,16 @@ def offerta(centesimi: Optional[int], regola: dict, data_uscita: Optional[str] =
     if valore <= regola["soglia"]:
         return {"tipo": "singola", "euro": round(regola["fissa"], 2)}
     return {"tipo": "singola", "euro": int(valore * regola["percentuale"] / 100 * 10) / 10}
+
+
+def in_buono(euro: Optional[float], regola: dict) -> Optional[float]:
+    """La stessa offerta pagata in buono da spendere sul sito: la
+    percentuale in piu' di Impostazioni, per difetto ai 10 centesimi. None
+    se il bonus e' spento."""
+    bonus = regola.get("bonus_buono") or 0
+    if euro is None or bonus <= 0:
+        return None
+    return int(round(euro * (1 + bonus / 100) * 10, 6)) / 10
 
 
 def da_rifare(db: Session) -> bool:

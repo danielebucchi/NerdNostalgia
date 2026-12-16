@@ -2,7 +2,7 @@ import { adminApi } from "@/lib/admin-api";
 
 /* Codici sconto (backend api/codici_sconto.py). */
 
-export type TipoCodice = "percentuale" | "spedizione_gratis";
+export type TipoCodice = "percentuale" | "spedizione_gratis" | "credito";
 
 export interface CodiceSconto {
   id: number;
@@ -20,6 +20,10 @@ export interface CodiceSconto {
   nota: string | null;
   utilizzi: number;
   totale_scontato: number;
+  /** Solo i buoni (credito): quanto resta da spendere. */
+  residuo: number | null;
+  /** Solo alla creazione con `email`. */
+  email_inviata?: boolean | null;
 }
 
 export interface NuoviCodici {
@@ -31,6 +35,10 @@ export interface NuoviCodici {
   valido_al?: string;
   minimo?: number;
   nota?: string;
+  /** Un buono solo: lo manda per email (chi ci ha venduto le carte). */
+  email?: string;
+  nome?: string;
+  messaggio?: string;
 }
 
 const B = "/api/codici-sconto";

@@ -107,6 +107,27 @@ SETTINGS_SPEC: Dict[str, dict] = {
         "help": "Oltre la soglia offriamo questa percentuale del valore di mercato "
                 "(l'offerta piu' bassa su CardTrader). Si mostra come \"fino a X €\".",
     },
+    "buy_credit_bonus": {
+        "default": "15",
+        "public": False,
+        "label": "Valuta carte — in più se pagate in buono (%)",
+        "help": "Chi ci vende le carte puo' farsi pagare in buono da spendere sul sito: riceve questa "
+                "percentuale in piu' dell'offerta in denaro (60 € in contanti → 69 € in buono con 15). "
+                "0 per non mostrarlo.",
+    },
+    "fedelta_ogni": {
+        "default": "3",
+        "public": False,
+        "label": "Fedeltà — un codice sconto ogni N ordini",
+        "help": "Al 3°, 6°, 9°... ordine pagato dalla stessa email parte in automatico un codice "
+                "monouso. 0 per spegnere.",
+    },
+    "fedelta_sconto": {
+        "default": "10",
+        "public": False,
+        "label": "Fedeltà — sconto del codice (%)",
+        "help": "La percentuale del codice fedeltà, valido 90 giorni.",
+    },
     "free_shipping_all": {
         "default": "",
         "public": True,

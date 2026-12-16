@@ -8,9 +8,9 @@ import { LogoImage } from "@/components/LogoImage";
 import { MobileNav } from "@/components/MobileNav";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { SearchBox } from "@/components/SearchBox";
+import { FREE_SHIPPING_FROM } from "@/lib/shipping";
 
-// Soglia allineata a FREE_SHIPPING_FROM in lib/cart.ts
-const SPEDIZIONE_A_SOGLIA = "🚚 Spedizione GRATUITA per ordini da 250 €";
+const SPEDIZIONE_A_SOGLIA = `🚚 Spedizione GRATUITA per ordini da ${FREE_SHIPPING_FROM} €`;
 const SPEDIZIONE_SEMPRE_GRATIS = "🚚 Spedizione GRATUITA su tutto il catalogo";
 
 function topbarMessages(freeShippingAll: boolean): string[] {
@@ -171,6 +171,12 @@ export async function Footer() {
           </Link>
           <Link href="/valuta-carte" className="hover:text-lilac-ink hover:underline">
             Valuta le tue carte
+          </Link>
+          <Link href="/gift-card" className="hover:text-lilac-ink hover:underline">
+            Gift card
+          </Link>
+          <Link href="/condizioni-carte" className="hover:text-lilac-ink hover:underline">
+            Condizioni delle carte
           </Link>
           <Link href="/condizioni-di-vendita" className="hover:text-lilac-ink hover:underline">
             Condizioni di vendita

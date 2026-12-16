@@ -12,6 +12,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    JSON,
     Integer,
     Numeric,
     String,
@@ -114,6 +115,9 @@ class Order(BaseModel):
     # Codice sconto usato e quanto ha tolto dagli articoli (0 se nessuno).
     codice_sconto = Column(String(40), index=True)
     sconto = Column(Numeric(10, 2), nullable=False, default=0)
+    # Gift card comprata (utils/gift_card.py): l'ordine non ha articoli ne'
+    # spedizione; qui destinatario, messaggio, data d'invio e codice emesso.
+    gift_card = Column(JSON(none_as_null=True))
 
     # Assicurazione: scelta del compratore + quanto gli e' costata. La cifra
     # la salviamo perche' le tariffe cambiano e l'ordine deve restare

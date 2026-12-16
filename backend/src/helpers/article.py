@@ -152,10 +152,19 @@ class ArticleHelper(BaseHelper):
             query = query.filter(Article.price <= max_price)
         if search:
             pattern = f"%{search}%"
-            query = query.filter(
-                Article.title.ilike(pattern)
-                | Article.description.ilike(pattern)
-            )
+            condizione = (Article.title.ilike(pattern) | Article.description.ilike(pattern)
+                          | Article.card_number.ilike(pattern))
+            # Un numero di carta ("005/025", "223"): anche scritto senza gli
+            # zeri davanti, come in utils/catalog.py.
+            from utils.catalog import numero_cercato, numero_corrisponde
+            cercato = numero_cercato(search)
+            if cercato is not None:
+                ids = [i for i, numero in self.db.query(Article.id, Article.card_number)
+                       .filter(Article.card_number.isnot(None)).all()
+                       if numero_corrisponde(numero, cercato)]
+                if ids:
+                    condizione = condizione | Article.id.in_(ids)
+            query = query.filter(condizione)
 
         if unlinked:
             query = query.filter(~or_(*_collegato_a(unlinked)))

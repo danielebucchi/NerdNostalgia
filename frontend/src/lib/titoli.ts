@@ -11,10 +11,19 @@ export function nomeLingua(codice: string): string {
   return LINGUE[codice.toLowerCase()] ?? codice.toUpperCase();
 }
 
+/** Le code dei titoli delle carte che diventano la riga dei dettagli
+ *  (vedi site_title in backend/src/utils/card_listing.py). */
+const CODA_CARTA = new Set(
+  [...Object.values(LINGUE), "Mint", "Near Mint", "Excellent", "Slightly Played",
+    "Moderately Played", "Played", "Poor", "1ª ed.", "Reverse"].map((x) => x.toLowerCase()),
+);
+
 /**
  * Titolo da scheda: senza il gioco davanti ("Pokémon · ") quando è già il
- * nome della categoria, e, per le carte, senza la parentesi finale
- * "(EN, PO, Reverse)", che diventa la riga dei dettagli.
+ * nome della categoria, e, per le carte, senza lingua, condizione, 1ª
+ * edizione e Reverse, che diventano la riga dei dettagli: in coda
+ * ("Charizard – 004/102 – Set Base – Italiano – Near Mint") o, nei titoli
+ * di prima, nella parentesi finale "(EN, PO, Reverse)".
  *
  * Il titolo intero resta nella pagina e nei motori di ricerca: qui serve
  * che nelle due righe della scheda ci stia il nome della carta.
@@ -25,7 +34,12 @@ export function titoloScheda(a: Pick<Article, "title" | "category" | "card_langu
   if (gioco && t.toLowerCase().startsWith(`${gioco.toLowerCase()} · `)) {
     t = t.slice(gioco.length + 3);
   }
-  if (a.card_language) t = t.replace(/\s*\([^()]*\)?\s*$/, "");
+  if (a.card_language) {
+    t = t.replace(/\s*\([^()]*\)?\s*$/, "");
+    const pezzi = t.split(" – ");
+    while (pezzi.length > 1 && CODA_CARTA.has(pezzi[pezzi.length - 1].trim().toLowerCase())) pezzi.pop();
+    t = pezzi.join(" – ");
+  }
   return t.trim() || a.title;
 }
 

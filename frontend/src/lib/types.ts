@@ -107,6 +107,9 @@ export interface Article {
   price_guide_path?: string | null;
   /** Blueprint CardTrader della carta (per "Avvisami quando arriva"). */
   blueprint_carta?: number | null;
+  /** La "Scheda carta" (solo nel singolo articolo, null se non è una carta):
+   *  solo i campi che si conoscono. */
+  card_details?: CardDetails | null;
   /** Pezzo venduto: le altre copie in vendita della stessa carta. */
   other_copies?: { id: number; title: string; price: number; image: string | null; condition: string | null; language: string | null }[];
   /** Carte dello scanner: titolo e descrizione nel formato di Vinted
@@ -130,6 +133,20 @@ export interface Article {
   updated_at: string;
   published_at: string | null;
   sold_at: string | null;
+}
+
+export interface CardDetails {
+  gioco?: string;
+  nome?: string;
+  numero?: string;
+  /** In italiano quando lo si conosce; l'inglese in espansione_en se diverso. */
+  espansione?: string;
+  espansione_en?: string;
+  rarita?: string;
+  /** Codice: "it", "en"... */
+  lingua?: string;
+  /** Il valore di CardTrader ("Slightly Played"): si mostra con condizioneVetrina. */
+  condizione?: string;
 }
 
 export interface ArticleListResponse {

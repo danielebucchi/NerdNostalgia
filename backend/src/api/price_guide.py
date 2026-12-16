@@ -49,12 +49,12 @@ def _carta(c: PriceGuideCard, disponibile: Optional[dict] = None, regola: Option
 
 
 def _offerta(c: PriceGuideCard, centesimi: Optional[int], regola: Optional[dict]) -> dict:
-    """buy_offer: euro per la carta singola; buy_bulk: {epoca, euro_kg} se va a peso;
+    """buy_offer: euro per la carta singola (buy_credit: in buono); buy_bulk: {epoca, euro_kg} se va a peso;
     buy_none: True se non la compriamo (energie a peso)."""
     if not regola:
-        return {"buy_offer": None, "buy_bulk": None, "buy_none": False}
+        return {"buy_offer": None, "buy_credit": None, "buy_bulk": None, "buy_none": False}
     o = pg.offerta(centesimi, regola, c.set.release_date, c.name_en)
-    return {"buy_offer": o.get("euro"),
+    return {"buy_offer": o.get("euro"), "buy_credit": pg.in_buono(o.get("euro"), regola),
             "buy_bulk": {"era": o["epoca"], "eur_per_kg": o["euro_kg"]} if o.get("tipo") == "peso" else None,
             "buy_none": o.get("tipo") == "no"}
 

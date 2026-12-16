@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { InquiryDialog } from "@/components/InquiryDialog";
+import { FREE_SHIPPING_FROM } from "@/lib/shipping";
 
 export default function ContattiPage() {
   const [open, setOpen] = useState(false);
@@ -37,7 +38,7 @@ export default function ContattiPage() {
           <h3 className="display text-lg text-ink">Spedizione</h3>
           <p className="text-ink-soft text-sm mt-2 leading-relaxed">
             Spediamo in tutta Italia con corriere tracciato, a casa o in un punto di ritiro InPost. Il costo
-            dipende dal totale dell&apos;ordine, lo vede nel carrello prima di pagare, e dai 250 € è gratis.
+            dipende dal totale dell&apos;ordine, lo vede nel carrello prima di pagare, e dai {FREE_SHIPPING_FROM} € è gratis.
             Dettagli nelle <Link href="/condizioni-di-vendita" className="underline">condizioni di vendita</Link>.
           </p>
         </div>

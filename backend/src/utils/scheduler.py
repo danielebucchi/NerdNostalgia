@@ -329,6 +329,18 @@ def _foto_vendute_job():
         db.close()
 
 
+def _gift_card_job():
+    """Ogni mattina: le gift card da mandare oggi."""
+    from utils import gift_card
+    db = SessionLocal()
+    try:
+        gift_card.invia_programmate(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Gift card programmate non inviate: %s", exc)
+    finally:
+        db.close()
+
+
 def _pulizia_dati_job():
     from utils import pulizia
     db = SessionLocal()
@@ -440,6 +452,15 @@ def start_scheduler() -> None:
         _foto_vendute_job,
         CronTrigger(hour=3, minute=0),
         id="sold_photos_cleanup",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Alle 8:00: le gift card col giorno d'invio arrivato.
+    _scheduler.add_job(
+        _gift_card_job,
+        CronTrigger(hour=8, minute=0),
+        id="gift_card_programmate",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

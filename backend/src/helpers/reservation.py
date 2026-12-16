@@ -72,6 +72,8 @@ def release_order(db: Session, order: Order) -> None:
             article.reserved_at = None
     db.commit()
     LOGGER.info("Prenotazioni dell'ordine %s sciolte", order.id)
+    from utils import gift_card
+    gift_card.annulla(db, order)
 
 
 def mark_sold(db: Session, order: Order) -> None:
@@ -115,6 +117,20 @@ def mark_sold(db: Session, order: Order) -> None:
                 article.article_metadata = meta
                 db.commit()
             cts.auto_unpublish_on_sold(db, article, "sito", netto)
+    _dopo_incasso(db, order)
+
+
+def _dopo_incasso(db: Session, order: Order) -> None:
+    """Gift card pagata: il buono (utils/gift_card.py). Ogni N ordini: il
+    codice fedelta' (utils/fedelta.py). Il pagamento e' gia' incassato: un
+    errore qui si scrive nel log e basta."""
+    from utils import fedelta, gift_card
+    for passo in (gift_card.emetti, fedelta.dopo_pagamento):
+        try:
+            passo(db, order)
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            LOGGER.warning("Ordine %s: %s non riuscito: %s", order.id, passo.__module__, exc)
 
 
 def _prezzo_netto(order: Order, article: Article) -> float:

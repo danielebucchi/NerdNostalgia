@@ -34,6 +34,8 @@ export interface GuideAvailable extends GuideCopy {
 export interface GuideCell {
   price: number | null;
   buy_offer: number | null;
+  /** La stessa offerta pagata in buono da spendere sul sito (un po' di piu'). */
+  buy_credit?: number | null;
   buy_bulk: { era: string; eur_per_kg: number } | null;
   buy_none: boolean;
 }
@@ -77,6 +79,7 @@ export interface GuideCard {
   available: GuideAvailable | null;
   /** Quanto diamo al massimo per una copia in ottime condizioni (Impostazioni). */
   buy_offer: number | null;
+  buy_credit?: number | null;
   /** Sotto 0,50 €: non singola ma a peso, al prezzo della sua epoca. */
   buy_bulk: { era: string; eur_per_kg: number } | null;
   /** Energie sotto 0,50 €: non le compriamo. */
@@ -87,7 +90,10 @@ export interface GuideCard {
 
 /** L'offerta in una riga, per testi e oggetto della richiesta. */
 export function testoOfferta(c: GuideCell): string | null {
-  if (c.buy_offer != null) return `Ti diamo fino a ${euro(c.buy_offer)}`;
+  if (c.buy_offer != null) {
+    return `Ti diamo fino a ${euro(c.buy_offer)}`
+      + (c.buy_credit != null ? ` (o ${euro(c.buy_credit)} in buono)` : "");
+  }
   if (c.buy_bulk) return `La compriamo a peso: ${euro(c.buy_bulk.eur_per_kg)} al kg (carte ${c.buy_bulk.era})`;
   if (c.buy_none) return "Le energie a peso non le compriamo";
   return null;

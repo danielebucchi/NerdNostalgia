@@ -160,6 +160,8 @@ class OrderResponse(BaseModel):
     packlink_reference: Optional[str] = None
     codice_sconto: Optional[str] = None
     sconto: Decimal = Decimal("0")
+    # Gift card comprata: valore, destinatario, messaggio, codice emesso.
+    gift_card: Optional[dict] = None
     tracking_code: Optional[str] = None
     tracking_url: Optional[str] = None
     completed_at: Optional[datetime] = None
@@ -384,6 +386,11 @@ def create_order(
         insurance = Decimal("0.00") if free_all else insurance_fee(subtotal, insured)
         shipping_total = Decimal("0.00") if free_all else base_shipping(subtotal) + insurance
     grand_total = subtotal - sconto + shipping_total
+    if grand_total <= 0:
+        # Un buono che copre tutto, a spedizione gratis: PayPal non incassa
+        # 0 €, resta un centesimo (e il centesimo resta sul buono).
+        sconto -= Decimal("0.01") - grand_total
+        grand_total = Decimal("0.01")
 
     order = Order(
         buyer_name=payload.buyer_name.strip(),
@@ -801,6 +808,47 @@ def manda_a_packlink(order_id: int, payload: PacklinkRequest, db: Session = Depe
     except packlink.PacklinkError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     db.refresh(order)
+    return order
+
+
+# ── Gift card ─────────────────────────────────────────────────────
+
+class GiftCardCreate(BaseModel):
+    valore: Decimal = Field(..., ge=10, le=500, decimal_places=2)
+    buyer_name: str = Field(..., min_length=2, max_length=255)
+    buyer_email: EmailStr
+    # Vuoti: la gift card e' per chi la compra, e arriva a lui.
+    destinatario_nome: Optional[str] = Field(None, max_length=120)
+    destinatario_email: Optional[EmailStr] = None
+    messaggio: Optional[str] = Field(None, max_length=500)
+    invio_il: Optional[date] = None
+    adult_confirmed: bool = False
+    website: Optional[str] = None  # honeypot
+
+
+@router.post("/gift-card", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("6/minute;30/hour")
+def crea_gift_card(payload: GiftCardCreate, request: Request, db: Session = Depends(get_db)):
+    """L'ordine di una gift card, da pagare come gli altri (PayPal): pagato,
+    il buono parte per email (utils/gift_card.py)."""
+    from utils import gift_card
+    if payload.website:
+        raise HTTPException(status_code=status.HTTP_204_NO_CONTENT, detail="ok")
+    if not payload.adult_confirmed:
+        raise HTTPException(status_code=400,
+                            detail="Per acquistare occorre essere maggiorenni: confermi la dichiarazione.")
+    oggi = date.today()
+    if payload.invio_il and not (oggi <= payload.invio_il <= oggi.replace(year=oggi.year + 1, day=min(oggi.day, 28))):
+        raise HTTPException(status_code=400, detail="Il giorno d'invio va da oggi a un anno da oggi.")
+    order = gift_card.crea_ordine(
+        db, valore=payload.valore, buyer_name=payload.buyer_name, buyer_email=str(payload.buyer_email),
+        destinatario_nome=payload.destinatario_nome,
+        destinatario_email=str(payload.destinatario_email) if payload.destinatario_email else None,
+        messaggio=payload.messaggio, invio_il=payload.invio_il)
+    from utils import consensi
+    consensi.registra(db, email=order.buyer_email, finalita=consensi.ETA, concesso=True, fonte="gift-card",
+                      testo=consensi.TESTO_ETA_ACQUISTO)
+    db.commit()
     return order
 
 

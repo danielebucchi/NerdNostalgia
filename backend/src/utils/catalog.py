@@ -9,13 +9,16 @@ Ora il browser chiede una pagina alla volta e i conteggi dei filtri
 Le regole sono quelle che stavano in CatalogSection.tsx, per non cambiare
 cosa vede chi cerca:
   - la ricerca e' "contiene", senza maiuscole, su titolo, descrizione,
-    marca, modello e nomi di categoria;
+    marca, modello, nomi di categoria e numero della carta; un numero di
+    carta ("005/025", "223/197", "223") trova la carta anche scritto con o
+    senza gli zeri davanti (vedi numero_cercato);
   - il conteggio di un'opzione applica tutti gli ALTRI filtri piu' quella
     opzione (il classico facet count: "Pokemon (3)").
 
 Per filtrare servono poche colonne, lette per tutti gli articoli pubblicati;
 gli articoli completi si caricano solo per la pagina richiesta.
 """
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
@@ -63,6 +66,37 @@ class _Riga:
     lingua: Optional[str] = None
     prima_edizione: bool = False
     reverse: bool = False
+    numero: Optional[str] = None        # card_number, per la ricerca per numero
+
+
+# Un numero di carta come lo scrive chi cerca: "005/025", "223/197", "223",
+# "#4", "TG05/TG30", "SV049". Lettere davanti (al massimo 4) e una dopo.
+_NUMERO = re.compile(r"^#?\s*([a-z]{0,4}\d{1,4}[a-z]?)\s*(?:/\s*([a-z]{0,4}\d{1,4}))?$", re.IGNORECASE)
+
+
+def _parte(p: str) -> str:
+    """"005" → "5", "TG05" → "tg5": gli zeri davanti non contano."""
+    return re.sub(r"(?<![0-9])0+(?=[0-9])", "", p.strip().lower())
+
+
+def numero_cercato(search: str) -> Optional[Tuple[str, Optional[str]]]:
+    """La ricerca e' un numero di carta? (numero, totale) normalizzati,
+    il totale None se non c'e' ("223" → ("223", None))."""
+    m = _NUMERO.match((search or "").strip())
+    if not m:
+        return None
+    return _parte(m.group(1)), (_parte(m.group(2)) if m.group(2) else None)
+
+
+def numero_corrisponde(card_number: Optional[str], cercato: Tuple[str, Optional[str]]) -> bool:
+    """"5/25" corrisponde a "005/025" e a "005"; "223/197" a "223"."""
+    if not card_number:
+        return False
+    pezzi = card_number.split("/", 1)
+    numero, totale = _parte(pezzi[0]), (_parte(pezzi[1]) if len(pezzi) > 1 else None)
+    if numero != cercato[0]:
+        return False
+    return cercato[1] is None or totale is None or totale == cercato[1]
 
 
 def _righe(db: Session) -> List[_Riga]:
@@ -70,16 +104,16 @@ def _righe(db: Session) -> List[_Riga]:
     q = (db.query(Article.id, Article.title, Article.description, Article.brand, Article.model,
                   Article.condition, Article.price, Article.category_id, Article.card_collection,
                   Article.card_condition, Article.card_language, Article.card_first_edition,
-                  Article.card_reverse)
+                  Article.card_reverse, Article.card_number)
          .filter(Article.status == ArticleStatus.PUBLISHED, Article.reserved_order_id.is_(None))
          .order_by(asc(Article.display_order), desc(Article.created_at)))
     righe = []
     for (id_, title, descr, brand, model, cond, price, cat_id, espansione, cond_carta, lingua,
-         prima, rev) in q.all():
+         prima, rev, numero) in q.all():
         c = cat.get(cat_id)
         padre = cat.get(c.parent_id) if c is not None and c.parent_id else None
         top, sub = (padre, c) if padre is not None else (c, None)
-        testo = " ".join(x for x in (title, descr, brand, model,
+        testo = " ".join(x for x in (title, descr, brand, model, numero,
                                      c.name if c else None, padre.name if padre else None) if x).lower()
         righe.append(_Riga(
             id=id_, price=Decimal(str(price or 0)), condition=getattr(cond, "value", cond),
@@ -88,13 +122,21 @@ def _righe(db: Session) -> List[_Riga]:
             testo=testo, title=title or "",
             espansione=(espansione or "").strip() or None, condizione_carta=cond_carta or None,
             lingua=(lingua or "").strip().lower() or None, prima_edizione=bool(prima), reverse=bool(rev),
+            numero=numero,
         ))
     return righe
 
 
+def _cerca_testo(r: _Riga, search: str) -> bool:
+    if search.lower() in r.testo:
+        return True
+    cercato = numero_cercato(search)
+    return cercato is not None and numero_corrisponde(r.numero, cercato)
+
+
 def _passa(r: _Riga, f: Filtri, escludi: Optional[str] = None) -> bool:
     """Tutti i filtri, tranne la dimensione `escludi` (per i conteggi)."""
-    if escludi != "search" and f.search.strip() and f.search.strip().lower() not in r.testo:
+    if escludi != "search" and f.search.strip() and not _cerca_testo(r, f.search.strip()):
         return False
     if escludi != "category" and f.category and r.top != f.category:
         return False

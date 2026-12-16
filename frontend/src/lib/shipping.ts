@@ -5,19 +5,20 @@
 /* ───────────────────── Spese di spedizione ─────────────────────
  * SPEDIZIONE (sul subtotale articoli):
  *   fino a  25,00 €    →   6,21 €
- *   25,01 – 249,99 €   →   6,21 € + 4% (quota % fra 1,00 € e 6,21 €)
- *   da     250,00 €    →  gratis
- * Dai 50 € la spedizione e' assicurata e costa 5,90 € in piu'. Non e' una
- * scelta del compratore ne' una protezione extra: e' parte del prezzo della
- * spedizione (verso i consumatori il rischio del trasporto e' comunque del
- * venditore, art. 63 Codice del Consumo). Dai 250 € e' tutto gratis.
+ *   25,01 – 119,99 €   →   6,21 € + 4% (quota % fra 1,00 € e 6,21 €)
+ *   da     120,00 €    →  gratis
+ * Dai 50 € la spedizione e' assicurata e costa 5,90 € in piu' (la spunta si
+ * puo' togliere), anche fra 120 e 249,99 € con la spedizione gratis. Dai
+ * 250 € l'assicurazione e' compresa. Verso i consumatori il rischio del
+ * trasporto e' comunque del venditore (art. 63 Codice del Consumo).
  *
  * Copia fedele di backend/src/helpers/shipping.py: cambiando una costante
  * vanno cambiate in entrambi i posti. Qui serve solo a mostrare il totale
  * mentre si sceglie — la cifra che fa fede la calcola il server.
  */
 
-export const FREE_SHIPPING_FROM = 250;
+export const FREE_SHIPPING_FROM = 120;
+export const INSURANCE_INCLUDED_FROM = 250;
 export const INSURED_FROM = 50;
 export const INSURANCE_FEE = 5.9;
 export const BASE_SHIPPING = 6.21;
@@ -48,14 +49,13 @@ export function isInsured(subtotal: number): boolean {
 }
 
 /** L'assicurazione si puo' togliere? Solo fra 50 e 249,99 €: sotto non
- *  c'e', sopra e' inclusa nella spedizione gratuita. */
+ *  c'e', sopra e' inclusa. */
 export function assicurazioneFacoltativa(subtotal: number): boolean {
-  return isInsured(subtotal) && subtotal < FREE_SHIPPING_FROM;
+  return isInsured(subtotal) && subtotal < INSURANCE_INCLUDED_FROM;
 }
 
-/** Quota dell'assicurazione compresa nella spedizione: 5,90 € fra 50 e
- *  249,99 € (se il compratore la tiene), zero sotto (non assicurata) e sopra
- *  (spedizione gratuita). */
+/** Quota dell'assicurazione: 5,90 € fra 50 e 249,99 € (se il compratore la
+ *  tiene), zero sotto (non assicurata) e sopra (compresa). */
 export function insuranceFeeFor(subtotal: number, assicura = true): number {
   if (!assicura || !assicurazioneFacoltativa(subtotal)) return 0;
   return INSURANCE_FEE;

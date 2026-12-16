@@ -1,15 +1,19 @@
 """
 Codici sconto: verifica al pagamento e generazione in blocco.
 
-Due vantaggi (models/db/codice_sconto.py):
+Tre vantaggi (models/db/codice_sconto.py):
   - percentuale: -N% sugli articoli (non sulla spedizione);
+  - credito: un buono di N euro sugli articoli, che si spende anche in piu'
+    ordini finche' non finisce (gift card, carte comprate pagate in buono);
   - spedizione_gratis: la spedizione diventa la busta non tracciata (Posta4),
     gratis, qualunque sia il valore dell'ordine. Restano i limiti fisici
     della busta: solo carte, al massimo BUSTA_MAX_CARTE.
 
 Ogni codice si usa una volta sola (6 caratteri alfanumerici, es. K7P3QX):
 l'utilizzo e' un ordine non annullato con quel codice, quindi un ordine
-annullato (o sostituito da un nuovo tentativo) lo restituisce.
+annullato (o sostituito da un nuovo tentativo) lo restituisce. Il credito
+invece si usa finche' ne resta: il residuo e' il valore meno gli sconti degli
+ordini non annullati.
 """
 import re
 import secrets
@@ -22,7 +26,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from models.db import Order, OrderStatus
-from models.db.codice_sconto import PERCENTUALE, SPEDIZIONE_GRATIS, CodiceSconto
+from models.db.codice_sconto import CREDITO, PERCENTUALE, SPEDIZIONE_GRATIS, CodiceSconto
 
 BUSTA_POSTA4 = "busta"
 # Niente lettere che si confondono (0/O, 1/I/L) nei codici da dettare.
@@ -58,9 +62,26 @@ def utilizzi(db: Session, codice: str, email: Optional[str] = None, escludi_ordi
     return int(q.scalar() or 0)
 
 
+def euro(valore) -> str:
+    return f"{Decimal(valore or 0):.2f} €".replace(".", ",")
+
+
+def residuo(db: Session, c: CodiceSconto, escludi_ordine: Optional[int] = None) -> Decimal:
+    """Quanto resta di un buono: il valore meno gli sconti degli ordini non
+    annullati (anche quelli in attesa di pagamento, cosi' due ordini aperti
+    non spendono due volte lo stesso credito)."""
+    q = db.query(func.coalesce(func.sum(Order.sconto), 0)).filter(
+        Order.codice_sconto == c.codice, Order.status != OrderStatus.CANCELLED)
+    if escludi_ordine:
+        q = q.filter(Order.id != escludi_ordine)
+    return max(Decimal(c.valore or 0) - Decimal(str(q.scalar() or 0)), Decimal("0.00"))
+
+
 def descrizione(c: CodiceSconto) -> str:
     if c.tipo == PERCENTUALE:
         return f"-{Decimal(c.valore or 0).normalize():f}% sugli articoli"
+    if c.tipo == CREDITO:
+        return f"buono da {euro(c.valore)}"
     return "spedizione gratuita in busta (Posta4)"
 
 
@@ -78,6 +99,14 @@ def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decima
         raise CodiceNonValido("Il codice è scaduto.")
     if c.minimo and Decimal(subtotal) < Decimal(c.minimo):
         raise CodiceNonValido(f"Il codice vale per ordini da {Decimal(c.minimo):.2f} €.".replace(".", ",", 1))
+    if c.tipo == CREDITO:
+        resta = residuo(db, c, escludi_ordine)
+        if resta <= 0:
+            raise CodiceNonValido("Il buono è già stato speso tutto.")
+        sconto = min(resta, Decimal(subtotal)).quantize(Decimal("0.01"))
+        dopo = resta - sconto
+        return Esito(cod, c.tipo, sconto, False,
+                     f"buono: {euro(sconto)}" + (f" (ne restano {euro(dopo)})" if dopo > 0 else ""))
     # Monouso: un ordine non annullato con questo codice e non vale piu'.
     if utilizzi(db, cod, escludi_ordine=escludi_ordine) >= (c.max_utilizzi or 1):
         raise CodiceNonValido("Il codice è già stato usato.")
@@ -92,8 +121,9 @@ def verifica(db: Session, codice: str, *, email: Optional[str], subtotal: Decima
 
 
 def genera(db: Session, *, quanti: int, **campi) -> List[CodiceSconto]:
-    """`quanti` codici nuovi e diversi di 6 caratteri, monouso, tutti con le
-    stesse regole, segnati con lo stesso lotto."""
+    """`quanti` codici nuovi e diversi di 6 caratteri, monouso (il credito
+    fino a esaurimento), tutti con le stesse regole, segnati con lo stesso
+    lotto."""
     lotto = f"{date.today():%Y%m%d}-{secrets.token_hex(2).upper()}"
     esistenti = {c for (c,) in db.query(CodiceSconto.codice)}
     nuovi: List[CodiceSconto] = []
@@ -102,7 +132,8 @@ def genera(db: Session, *, quanti: int, **campi) -> List[CodiceSconto]:
         if codice in esistenti:
             continue
         esistenti.add(codice)
-        nuovi.append(CodiceSconto(codice=codice, lotto=lotto, max_utilizzi=1, **campi))
+        nuovi.append(CodiceSconto(codice=codice, lotto=lotto,
+                                  max_utilizzi=None if campi.get("tipo") == CREDITO else 1, **campi))
     db.add_all(nuovi)
     db.commit()
     return nuovi

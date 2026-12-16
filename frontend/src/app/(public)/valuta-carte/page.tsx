@@ -46,6 +46,10 @@ export default function ValutaCartePage() {
           Scrivi il nome della carta, anche con il set o il numero (es. &quot;Charizard set base&quot;,
           &quot;Pikachu 58&quot;). Se ce l&apos;hai, possiamo comprarla noi.
         </p>
+        <p className="text-sm text-ink-soft max-w-xl mx-auto mt-2">
+          💸 Ti paghiamo in denaro, oppure con un <strong className="text-mint-ink">buono da spendere sul sito</strong>:
+          in buono ti diamo di più, e lo usi anche in più ordini.
+        </p>
         <input
           type="search"
           value={q}

@@ -8,6 +8,7 @@ import {
   BASE_SHIPPING,
   FREE_SHIPPING_FROM,
   INSURANCE_FEE,
+  INSURANCE_INCLUDED_FROM,
   INSURED_FROM,
   PERCENT_BAND_FROM,
   PERCENT_MAX,
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/condizioni-di-vendita" },
 };
 
-const LAST_UPDATE = "30 novembre 2026";
+const LAST_UPDATE = "16 dicembre 2026";
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const a = "text-ink font-semibold underline underline-offset-2";
 
@@ -141,10 +142,13 @@ export default function CondizioniPage() {
                 {eur(PERCENT_MAX)});
               </li>
               <li>
-                da {eur(INSURED_FROM)} a {eur(FREE_SHIPPING_FROM - 0.01)} la spedizione è assicurata e costa{" "}
-                {eur(INSURANCE_FEE)} in più (al pagamento può togliere l&apos;assicurazione);
+                da {eur(FREE_SHIPPING_FROM)}: gratuita;
               </li>
-              <li>da {eur(FREE_SHIPPING_FROM)}: gratuita.</li>
+              <li>
+                da {eur(INSURED_FROM)} a {eur(INSURANCE_INCLUDED_FROM - 0.01)} la spedizione è assicurata e costa{" "}
+                {eur(INSURANCE_FEE)} in più, anche quando è gratuita (al pagamento può togliere l&apos;assicurazione);
+              </li>
+              <li>da {eur(INSURANCE_INCLUDED_FROM)}: gratuita e assicurata.</li>
             </ul>
           </li>
           <li>
@@ -168,6 +172,12 @@ export default function CondizioniPage() {
           Si paga con <strong>PayPal</strong> o con <strong>carta di pagamento tramite Stripe</strong>, sulle
           pagine sicure di questi fornitori: i dati della carta non passano dal nostro sito. L&apos;addebito avviene
           al momento dell&apos;ordine.
+        </p>
+        <p>
+          <strong>Gift card e buoni.</strong> Una gift card (da 10 a 500 €) o un buono si usano inserendo il codice al
+          pagamento: valgono sugli articoli, non sulla spedizione, e si spendono anche in più ordini fino a
+          esaurimento, entro la scadenza indicata (per la gift card un anno dal pagamento). Non si convertono in
+          denaro. La gift card arriva per email, all&apos;indirizzo indicato da chi la compra, nel giorno scelto.
         </p>
       </Section>
 
@@ -222,6 +232,10 @@ export default function CondizioniPage() {
           aver visto le carte, e può essere diversa da quella indicativa, per esempio se le condizioni sono
           peggiori di quelle dichiarate. Non c&apos;è alcun impegno finché entrambi non accettiamo l&apos;offerta
           definitiva.
+        </p>
+        <p>
+          Possiamo pagarLe le carte in denaro oppure, se preferisce, con un buono da spendere sul sito, di importo
+          più alto (la cifra in buono è indicata accanto a quella in denaro). Il buono vale come descritto al punto 6.
         </p>
       </Section>
 

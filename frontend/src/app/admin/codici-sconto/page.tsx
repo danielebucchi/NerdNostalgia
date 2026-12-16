@@ -10,9 +10,11 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const dataIt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const euro = (v: number) => `${v.toFixed(2).replace(".", ",")} €`;
 
-/* Codici da inserire al pagamento: -10% sugli articoli o la busta Posta4
- * gratis. Tutti monouso, di 6 caratteri alfanumerici: generati in blocco o
- * scritti a mano nello stesso formato. */
+/* Codici da inserire al pagamento: -10% sugli articoli, la busta Posta4
+ * gratis, o un buono in euro (gift card, carte comprate pagate in buono).
+ * Di 6 caratteri alfanumerici, generati in blocco o scritti a mano; monouso,
+ * tranne il buono che si spende finche' non finisce. Un buono si puo'
+ * mandare subito per email. */
 export default function CodiciScontoPage() {
   const [codici, setCodici] = useState<CodiceSconto[] | null>(null);
   const [esito, setEsito] = useState<string | null>(null);
@@ -27,6 +29,10 @@ export default function CodiciScontoPage() {
   const [scadenza, setScadenza] = useState("");
   const [minimo, setMinimo] = useState("");
   const [nota, setNota] = useState("");
+  const [email, setEmail] = useState("");
+  const [nome, setNome] = useState("");
+  const [messaggio, setMessaggio] = useState("");
+  const perEmail = tipo === "credito" && modo === "blocco" && quanti.trim() === "1";
 
   const carica = useCallback(async () => {
     try {
@@ -45,12 +51,18 @@ export default function CodiciScontoPage() {
     try {
       const num = (s: string) => (s.trim() ? Number(s.replace(",", ".")) : undefined);
       const creati = await creaCodici({
-        tipo, valore: tipo === "percentuale" ? num(valore) : undefined,
+        tipo, valore: tipo !== "spedizione_gratis" ? num(valore) : undefined,
         ...(modo === "uno" ? { codice: codice.trim().toUpperCase() } : { quanti: num(quanti) }),
         valido_al: scadenza || undefined, minimo: num(minimo), nota: nota.trim() || undefined,
+        ...(perEmail && email.trim()
+          ? { email: email.trim(), nome: nome.trim() || undefined, messaggio: messaggio.trim() || undefined }
+          : {}),
       });
       setNuovi(creati.map((c) => c.codice));
-      setEsito(`${creati.length} codic${creati.length === 1 ? "e creato" : "i creati"}`);
+      const inviata = creati[0]?.email_inviata;
+      setEsito(`${creati.length} codic${creati.length === 1 ? "e creato" : "i creati"}`
+        + (inviata === true ? ` e mandato a ${email.trim()}` : inviata === false ? " — email NON partita" : ""));
+      if (inviata) { setEmail(""); setNome(""); setMessaggio(""); }
       setCodice("");
       await carica();
     } catch (e) {
@@ -84,8 +96,9 @@ export default function CodiciScontoPage() {
     <AdminShell>
       <h1 className="display text-3xl text-ink">🎟 Codici sconto</h1>
       <p className="text-ink-soft text-sm mt-1 mb-4">
-        Il cliente li scrive al pagamento. -10% sugli articoli (non sulla spedizione), o la spedizione in busta non
-        tracciata (Posta4) gratis. Ogni codice si usa una volta sola.
+        Il cliente li scrive al pagamento. -10% sugli articoli (non sulla spedizione), la spedizione in busta non
+        tracciata (Posta4) gratis, o un buono in euro. Ogni codice si usa una volta sola; il buono si spende anche in
+        più ordini, finché non finisce (per esempio per pagare in buono le carte che ci vendono).
       </p>
 
       <section className="card p-4 mb-6 space-y-3 text-sm">
@@ -95,11 +108,12 @@ export default function CodiciScontoPage() {
             <select className="input !w-auto" value={tipo} onChange={(e) => setTipo(e.target.value as TipoCodice)}>
               <option value="percentuale">Sconto % sugli articoli</option>
               <option value="spedizione_gratis">Spedizione gratis in busta (Posta4)</option>
+              <option value="credito">Buono in euro</option>
             </select>
           </label>
-          {tipo === "percentuale" && (
+          {tipo !== "spedizione_gratis" && (
             <label className="block">
-              <span className={etichetta}>Sconto %</span>
+              <span className={etichetta}>{tipo === "credito" ? "Valore €" : "Sconto %"}</span>
               <input className="input !w-20" inputMode="decimal" value={valore} onChange={(e) => setValore(e.target.value)} />
             </label>
           )}
@@ -125,6 +139,24 @@ export default function CodiciScontoPage() {
             </>
           )}
         </div>
+        {perEmail && (
+          <div className="flex flex-wrap gap-4">
+            <label className="block flex-1 min-w-[12rem]">
+              <span className={etichetta}>Manda a (email, facoltativo)</span>
+              <input className="input" type="email" value={email} placeholder="chi ci ha venduto le carte"
+                onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className={etichetta}>Nome</span>
+              <input className="input !w-48" value={nome} onChange={(e) => setNome(e.target.value)} />
+            </label>
+            <label className="block flex-1 min-w-[12rem]">
+              <span className={etichetta}>Messaggio</span>
+              <input className="input" value={messaggio} placeholder="Grazie per le carte!"
+                onChange={(e) => setMessaggio(e.target.value)} />
+            </label>
+          </div>
+        )}
         <div className="flex flex-wrap gap-4 items-end">
           <label className="block">
             <span className={etichetta}>Scade il</span>
@@ -166,9 +198,15 @@ export default function CodiciScontoPage() {
               <button type="button" className="font-mono font-bold text-ink" title="Copia"
                 onClick={() => navigator.clipboard.writeText(c.codice)}>{c.codice}</button>
               <span className="text-ink-soft">{c.descrizione}</span>
-              <span className={c.utilizzi ? "text-ink font-semibold" : "text-mint-ink"}>
-                {c.utilizzi ? `usato${c.totale_scontato > 0 ? ` · scontati ${euro(c.totale_scontato)}` : ""}` : "libero"}
-              </span>
+              {c.residuo != null ? (
+                <span className={c.residuo > 0 ? "text-mint-ink font-semibold" : "text-ink-soft"}>
+                  {c.residuo > 0 ? `restano ${euro(c.residuo)}` : "speso tutto"}
+                </span>
+              ) : (
+                <span className={c.utilizzi ? "text-ink font-semibold" : "text-mint-ink"}>
+                  {c.utilizzi ? `usato${c.totale_scontato > 0 ? ` · scontati ${euro(c.totale_scontato)}` : ""}` : "libero"}
+                </span>
+              )}
               {c.valido_al && <span className="text-ink-soft">scade {dataIt(c.valido_al)}</span>}
               {c.minimo && <span className="text-ink-soft">da {euro(c.minimo)}</span>}
               {c.nota && <span className="text-ink-soft italic">{c.nota}</span>}

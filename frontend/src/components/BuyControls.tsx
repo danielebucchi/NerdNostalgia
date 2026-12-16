@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { PurchaseDialog } from "@/components/PurchaseDialog";
-import { BUSTA_PREZZO, eUnaCarta, FREE_SHIPPING_FROM, metodiDisponibili, shippingFor, useCart } from "@/lib/cart";
+import { useRouter } from "next/navigation";
+import { baseShippingFor, BUSTA_PREZZO, eUnaCarta, FREE_SHIPPING_FROM, metodiDisponibili, shippingFor, useCart } from "@/lib/cart";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { SITE_URL } from "@/lib/seo";
@@ -15,20 +14,28 @@ interface Props {
  * Controlli di acquisto inline accanto al prezzo articolo:
  *  (Vinted / eBay non qui: sono link piccoli in "Lo trovi anche su".)
  *  - bottone WhatsApp (se contact_whatsapp e' configurato nelle settings)
- *  - bottone "Acquista" → apre PurchaseDialog (raccoglie i dati, crea
- *    l'ordine PENDING, paga con PayPal o carta)
+ *  - bottone "Acquista ora" → mette il pezzo nel carrello (se non c'e'
+ *    gia') e porta al carrello, dove si paga: un solo percorso di
+ *    pagamento, con spedizione in busta e codici sconto
  *  - bottone "Aggiungi al carrello" → toggle articolo nel carrello
  */
 export function BuyControls({ article }: Props) {
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const { has, toggle } = useCart();
+  const router = useRouter();
+  const { has, add, toggle } = useCart();
   const { paymentsEnabled, contactWhatsapp, freeShippingAll } = useSettings();
   // Spedizione a scaglioni sul prezzo: comprando questo pezzo da solo e'
-  // questa, ma nel carrello cambia col totale (e dai 250 € sparisce).
+  // questa, ma nel carrello cambia col totale (e dai FREE_SHIPPING_FROM sparisce).
   const price = Number(article.price || 0);
   const ship = shippingFor(price, freeShippingAll);
   const grandTotal = price + ship;
   const inCart = has(article.id);
+  // Il carrello tiene un pezzo per articolo: niente da comprare se e' finito.
+  const acquistabile = paymentsEnabled && article.status === "PUBLISHED" && article.quantity > 0;
+
+  function acquistaOra() {
+    add(article.id);
+    router.push("/carrello");
+  }
 
   // Indirizzo costruito, non window.location: uguale su server e browser
   // (altrimenti l'idratazione non combacia).
@@ -52,14 +59,14 @@ export function BuyControls({ article }: Props) {
           </a>
         )}
 
-        {paymentsEnabled && article.status === "PUBLISHED" && (
+        {acquistabile && (
           <button
             type="button"
-            onClick={() => setDialogOpen(true)}
-            aria-label={`Acquista questo articolo a ${grandTotal.toFixed(2)} euro`}
+            onClick={acquistaOra}
+            aria-label="Acquista ora: aggiungi al carrello e vai al pagamento"
             className="btn btn-primary text-sm font-bold px-4 py-2.5 inline-flex items-center gap-2"
           >
-            <span>Acquista € {grandTotal.toFixed(2)}</span>
+            <span>Acquista ora</span>
             <span aria-hidden="true">→</span>
           </button>
         )}
@@ -101,18 +108,12 @@ export function BuyControls({ article }: Props) {
             ? "🚚 Spedizione gratuita su tutto il catalogo"
             : metodiDisponibili(eUnaCarta(article), 1, price).length > 1
               ? `✉️ Carte in busta da € ${BUSTA_PREZZO.toFixed(2)} (si sceglie al pagamento)`
-              : ship > 0
-                ? `🚚 Spedizione gratuita per ordini da € ${FREE_SHIPPING_FROM.toFixed(2)}`
-                : ""}
+              : ship > 0 && baseShippingFor(price) === 0
+                ? `🚚 Spedizione gratuita: resta solo l'assicurazione, facoltativa`
+                : ship > 0
+                  ? `🚚 Spedizione gratuita per ordini da € ${FREE_SHIPPING_FROM.toFixed(2)}`
+                  : ""}
         </p>
-      )}
-      {paymentsEnabled && (
-        <PurchaseDialog
-          open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
-          articles={[article]}
-          shippingTotal={ship}
-        />
       )}
     </>
   );

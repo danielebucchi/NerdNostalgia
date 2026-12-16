@@ -22,6 +22,7 @@ import html as _html
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from decimal import Decimal
 from typing import Optional
 
 from utils import email_guard
@@ -488,6 +489,8 @@ def send_order_confirmation(order) -> bool:
     `reply_to` sulla nostra casella, cosi' rispondendo scrive direttamente
     a noi.
     """
+    if getattr(order, "gift_card", None):
+        return _send_gift_card_confirmation(order)
     cfg = _config()
 
     items_lines: list[str] = []
@@ -882,6 +885,108 @@ Nerd Nostalgia
     return send_email(
         to=order.buyer_email,
         subject="Un codice sconto per Lei da Nerd Nostalgia",
+        text_body=text_body,
+        html_body=html_body,
+        reply_to=_config()["to_admin"],
+    )
+
+
+def _send_gift_card_confirmation(order) -> bool:
+    """Conferma a chi ha comprato una gift card: niente pacco, il buono va
+    per email (a lui o al destinatario, subito o nel giorno scelto)."""
+    from utils.azienda import firma
+    dati = order.gift_card or {}
+    saluto = _saluto(order.buyer_name)
+    importo = f"{Decimal(str(dati.get('valore') or 0)):.2f} €".replace(".", ",")
+    a_chi = (f"a {dati.get('destinatario_nome') or dati['destinatario_email']} ({dati['destinatario_email']})"
+             if dati.get("destinatario_email") else "a Lei, a questo indirizzo")
+    quando = "oggi"
+    if dati.get("invio_il") and not dati.get("inviata_il"):
+        from datetime import date as _date
+        quando = f"il {_date.fromisoformat(dati['invio_il']):%d/%m/%Y}"
+    riga = f"La gift card da {importo} arriva per email {a_chi}, {quando}, con il codice da usare al pagamento."
+
+    text_body = f"""{saluto}
+
+La ringraziamo per il Suo acquisto: abbiamo ricevuto il pagamento
+dell'ordine #{order.id}.
+
+{riga}
+Il buono vale un anno e si può spendere anche in più ordini.
+
+Per qualsiasi necessità può rispondere direttamente a questo messaggio.
+
+{firma()}
+
+Cordiali saluti
+Nerd Nostalgia
+{_site_url()}
+"""
+    html_body = f"""<html><body style="font-family: sans-serif; max-width: 640px; margin: auto; color:#3d2a5c;">
+  <h2 style="color: #e879a8;">Gift card: ordine #{order.id} pagato</h2>
+  <p>{_h(saluto)}</p>
+  <p>La ringraziamo per il Suo acquisto: abbiamo ricevuto il pagamento.</p>
+  <p>{_h(riga)}<br>Il buono vale un anno e si può spendere anche in più ordini.</p>
+  <p>Per qualsiasi necessita' puo' <strong>rispondere direttamente a questo messaggio</strong>.</p>
+  <p style="color:#888; font-size:0.85em;">Nerd Nostalgia · <a href="{_site_url()}">{_site_url()}</a></p>
+</body></html>"""
+    return send_email(to=order.buyer_email, subject=f"Gift card Nerd Nostalgia — ordine #{order.id}",
+                      text_body=text_body, html_body=html_body, reply_to=_config()["to_admin"])
+
+
+def send_buono(to: str, nome: Optional[str], codice: str, valore, scade: Optional[str] = None,
+               messaggio: Optional[str] = None, da: Optional[str] = None) -> bool:
+    """Un buono (credito in euro): una gift card regalata da `da`, o il
+    pagamento in buono delle carte che ci hanno venduto. Si spende anche in
+    piu' ordini, finche' non finisce."""
+    saluto = _saluto(nome) if nome else "Gentile cliente,"
+    site = _site_url()
+    importo = f"{Decimal(valore):.2f} €".replace(".", ",")
+    scadenza = f" È valido fino al {scade}." if scade else ""
+    nota = (messaggio or "").strip()
+    titolo = f"{da} Le ha regalato una gift card" if da else "Il Suo buono Nerd Nostalgia"
+    intro = (f"{da} Le ha regalato una gift card Nerd Nostalgia da {importo}." if da
+             else f"ecco il Suo buono Nerd Nostalgia da {importo}.")
+
+    text_body = f"""{saluto}
+
+{intro}
+{chr(10) + "«" + nota + "»" + chr(10) if nota else ""}
+Il codice è:
+
+    {codice}
+
+Lo inserisca al pagamento, nel campo «Hai un codice sconto?»: vale sugli
+articoli e si può usare in più ordini, finché non finisce.{scadenza}
+
+{site}
+
+Cordiali saluti
+Nerd Nostalgia
+"""
+
+    html_body = f"""<html><body style="font-family: sans-serif; max-width: 640px; margin: auto; color:#3d2a5c;">
+  <h2 style="color: #e879a8;">{_h(titolo)}</h2>
+  <p>{_h(saluto)}</p>
+  <p>{_h(intro)}</p>
+  {f'<p style="font-style:italic; border-left:3px solid #e879a8; padding-left:12px;">{_h(nota)}</p>' if nota else ''}
+  <p style="margin:18px 0; text-align:center;">
+    <span style="display:inline-block; font-family: monospace; font-size: 1.6em; letter-spacing: 0.2em; background:#fbf7f4; border:2px dashed #e879a8; border-radius:12px; padding:12px 22px; font-weight:bold;">{_h(codice)}</span><br>
+    <strong style="display:inline-block; margin-top:8px; font-size:1.2em;">{_h(importo)}</strong>
+  </p>
+  <p>Lo inserisca al pagamento, nel campo «Hai un codice sconto?»: vale sugli articoli e si può usare
+     in più ordini, finché non finisce.{_h(scadenza)}</p>
+  <p style="margin:18px 0;">
+    <a href="{site}" style="display:inline-block; background:#e879a8; color:white; padding:12px 22px; border-radius:999px; text-decoration:none; font-weight:bold;">
+      Vai al negozio →
+    </a>
+  </p>
+  <p style="color:#888; font-size:0.85em;">Nerd Nostalgia · <a href="{site}">{site}</a></p>
+</body></html>"""
+
+    return send_email(
+        to=to,
+        subject=titolo if da else f"Il Suo buono da {importo} — Nerd Nostalgia",
         text_body=text_body,
         html_body=html_body,
         reply_to=_config()["to_admin"],

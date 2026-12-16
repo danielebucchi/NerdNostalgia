@@ -4,6 +4,7 @@ import { CatalogSection } from "@/components/CatalogSection";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import { LogoImage } from "@/components/LogoImage";
 import { UltimiArrivi } from "@/components/UltimiArrivi";
+import { FREE_SHIPPING_FROM } from "@/lib/shipping";
 import type { Article } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -71,7 +72,7 @@ export default async function HomePage() {
               <span aria-hidden="true" className="text-base">🚚</span>
               <span>
                 Spedizione tracciata, <span className="text-mint-ink">gratuita</span>{" "}
-                {freeShippingAll ? "su tutto" : "da 250 €"}
+                {freeShippingAll ? "su tutto" : `da ${FREE_SHIPPING_FROM} €`}
               </span>
             </p>
           </div>

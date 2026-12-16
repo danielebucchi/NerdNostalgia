@@ -238,7 +238,7 @@ def test_shipping_is_computed_on_the_whole_order(
             },
         ).json()
 
-    a, b = make("Primo", 60), make("Secondo", 60)
+    a, b = make("Primo", 50), make("Secondo", 50)
     body = client.post("/api/orders/", json={
         "buyer_name": "Mario Rossi", "buyer_email": "mario@test.it",
         "inpost_point_id": "IT12345",
@@ -251,10 +251,10 @@ def test_shipping_is_computed_on_the_whole_order(
         "adult_confirmed": True,
     }).json()
 
-    # 120 € → base 6,21 + 4% (4,80) = 11,01, piu' assicurazione 5,90 (attiva
-    # di default sopra i 50 €) = 16,91
-    assert float(body["subtotal"]) == 120.0
-    assert float(body["shipping_total"]) == 16.91
+    # 100 € → base 6,21 + 4% (4,00) = 10,21, piu' assicurazione 5,90 (attiva
+    # di default sopra i 50 €) = 16,11; ogni pezzo da solo, 50 €, ne costerebbe 8,21 + 5,90
+    assert float(body["subtotal"]) == 100.0
+    assert float(body["shipping_total"]) == 16.11
     assert body["insured"] is True
 
 

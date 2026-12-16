@@ -1,8 +1,10 @@
 """
 Modello CodiceSconto: un codice da inserire al pagamento.
 
-Due vantaggi: `percentuale` (valore = 10 → -10% sugli articoli) e
-`spedizione_gratis` (la busta non tracciata, Posta4, a 0 €). Regole
+Tre vantaggi: `percentuale` (valore = 10 → -10% sugli articoli),
+`spedizione_gratis` (la busta non tracciata, Posta4, a 0 €) e `credito` (un
+buono di `valore` euro: gift card o pagamento di carte comprate da noi, che
+si spende anche in piu' ordini finche' non finisce). Regole
 facoltative: validita', ordine minimo, utilizzi massimi, uno per cliente.
 Gli utilizzi non si contano qui: sono gli ordini non annullati con il codice.
 """
@@ -14,6 +16,7 @@ from .base import Base
 
 PERCENTUALE = "percentuale"
 SPEDIZIONE_GRATIS = "spedizione_gratis"
+CREDITO = "credito"
 
 
 def _utc_now() -> datetime:

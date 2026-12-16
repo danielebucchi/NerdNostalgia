@@ -23,23 +23,22 @@ from helpers.shipping import (
     ("35.00", "7.61"),      # 4% = 1,40
     ("50.00", "8.21"),      # 4% = 2,00
     ("100.00", "10.21"),    # 4% = 4,00
-    ("150.00", "12.21"),    # 4% = 6,00: sotto il tetto di 6,21
-    ("249.99", "12.42"),    # oltre il tetto: resta al massimo
-    ("250.00", "0.00"),     # gratis
+    ("119.99", "11.01"),    # 4% = 4,80
+    ("120.00", "0.00"),     # gratis
     ("900.00", "0.00"),
 ])
 def test_base_shipping_bands(subtotal, expected):
     assert base_shipping(Decimal(subtotal)) == Decimal(expected)
 
 
-def test_percentage_is_capped():
+def test_percentage_is_capped(monkeypatch):
     """Il tetto sulla quota % esiste perche' l'etichetta costa uguale per un
-    pacco da 30 € e per uno da 240 €: senza, chiederemmo 16 € di spedizione
-    su un ordine da 249 €. Il tetto morde dove il 4% supera 6,21 €, cioe'
-    da ~155 € in su."""
-    assert base_shipping(Decimal("200")) == base_shipping(Decimal("249.99"))
-    # Sotto quella soglia comanda ancora la percentuale
-    assert base_shipping(Decimal("150")) < base_shipping(Decimal("200"))
+    pacco da 30 € e per uno da 240 €. Con la soglia a 120 € non morde piu'
+    (il 4% supera 6,21 € da ~155 €), ma resta se la soglia risale."""
+    import helpers.shipping as sh
+    monkeypatch.setattr(sh, "FREE_SHIPPING_FROM", Decimal("250.00"))
+    assert sh.base_shipping(Decimal("200")) == sh.base_shipping(Decimal("249.99")) == Decimal("12.42")
+    assert sh.base_shipping(Decimal("150")) < sh.base_shipping(Decimal("200"))
 
 
 def test_insurance_is_a_flat_fee():
@@ -66,6 +65,14 @@ def test_insured_from_fifty_unless_the_buyer_opts_out():
     assert calc_shipping(Decimal("100"), insured=False) == Decimal("10.21")
 
 
+def test_from_120_shipping_is_free_but_insurance_stays_optional():
+    """Fra 120 e 249,99 € l'etichetta e' nostra, il premio no: si paga se
+    il compratore tiene la spunta."""
+    assert calc_shipping(Decimal("150"), insured=None) == Decimal("5.90")
+    assert calc_shipping(Decimal("150"), insured=False) == Decimal("0.00")
+    assert resolve_insured(Decimal("249.99"), False) is False
+
+
 def test_above_free_threshold_insurance_is_included_and_not_removable():
     """Un pacco da 250 € non viaggia scoperto, e il premio non si paga."""
     assert resolve_insured(Decimal("300"), False) is True
@@ -79,14 +86,14 @@ def test_carrello_vuoto_non_esplode():
 
 
 def test_free_shipping_threshold_is_exposed():
-    assert FREE_SHIPPING_FROM == Decimal("250.00")
+    assert FREE_SHIPPING_FROM == Decimal("120.00")
 
 
 @pytest.mark.parametrize("subtotal,missing", [
-    ("0", "250.00"),
-    ("50", "200.00"),
-    ("249.99", "0.01"),
-    ("250", "0.00"),
+    ("0", "120.00"),
+    ("50", "70.00"),
+    ("119.99", "0.01"),
+    ("120", "0.00"),
 ])
 def test_missing_for_free_shipping(subtotal, missing):
     assert missing_for_free_shipping(Decimal(subtotal)) == Decimal(missing)

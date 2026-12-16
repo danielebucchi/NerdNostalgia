@@ -161,6 +161,16 @@ export async function getArticle(id: number | string): Promise<Article | null> {
   return res.json();
 }
 
+/** "Prodotti correlati" della pagina articolo (solo in vendita): per le
+ *  carte stesso nome e stessa espansione, poi la stessa categoria. */
+export async function getRelatedArticles(id: number | string, limit = 8): Promise<Article[]> {
+  const res = await fetch(`${API_BASE}/api/articles/${id}/correlati?limit=${limit}`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`Errore caricamento correlati: ${res.status}`);
+  }
+  return res.json();
+}
+
 /* L'errore del server come lo legge un cliente. Gli errori di validazione
  * arrivano come elenco tecnico ([{type, loc, msg, ...}]): mostrato cosi'
  * diceva "too_long ... List should have at most 20 items" con tutto il

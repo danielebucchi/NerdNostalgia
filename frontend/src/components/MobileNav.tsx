@@ -130,6 +130,7 @@ function Pannello({ preferiti, onAvvisami }: { preferiti: number; onAvvisami: ()
       <div className="my-1.5 border-t border-ink/10" />
       <Voce href="/prezzi-carte-pokemon">📈 Prezzi carte Pokémon</Voce>
       <Voce href="/valuta-carte">🃏 Valuta le tue carte</Voce>
+      <Voce href="/gift-card">🎁 Gift card</Voce>
       <Voce href="/contatti">✉️ Contatti</Voce>
       {user && (
         <>

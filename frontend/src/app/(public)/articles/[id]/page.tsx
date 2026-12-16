@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatPrice, getArticle, getPublicSettings, listArticles } from "@/lib/api";
+import { formatPrice, getArticle, getPublicSettings, getRelatedArticles, listArticles } from "@/lib/api";
 import type { Article } from "@/lib/types";
 import { AdminArticleEditor } from "@/components/AdminArticleEditor";
 import { ArticleActions } from "@/components/ArticleActions";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ArticleGallery } from "@/components/ArticleGallery";
+import { SchedaCarta } from "@/components/SchedaCarta";
 import { BuyControls } from "@/components/BuyControls";
 import { ShareButtons } from "@/components/ShareButtons";
 import { StickyCtaBar } from "@/components/StickyCtaBar";
@@ -92,17 +93,13 @@ export default async function ArticleDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Correlati: stessa famiglia di categoria (parent se esiste, cosi' pesca
-  // anche dalle sottocategorie sorelle), escluso l'articolo corrente. Se il
-  // paniere e' magro si riempie con gli ultimi arrivi. Best-effort: la
-  // pagina non deve fallire per un errore qui.
+  // Correlati (GET /api/articles/{id}/correlati): per le carte lo stesso
+  // nome e la stessa espansione, poi la stessa famiglia di categoria,
+  // escluso l'articolo corrente. Se il paniere e' magro si riempie con gli
+  // ultimi arrivi. Best-effort: la pagina non deve fallire per un errore qui.
   let related: Article[] = [];
   try {
-    const familyId = article.parent_category?.id ?? article.category?.id;
-    if (familyId) {
-      const r = await listArticles({ category_id: familyId, limit: 8 });
-      related = r.items.filter((a) => a.id !== article.id);
-    }
+    related = await getRelatedArticles(article.id, 8);
     if (related.length < 4) {
       const latest = await listArticles({ limit: 8 });
       for (const a of latest.items) {
@@ -111,7 +108,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
         }
       }
     }
-    related = related.slice(0, 4);
+    related = related.slice(0, 8);
   } catch {
     related = [];
   }
@@ -277,6 +274,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
 
         {/* Details + marketplaces + actions */}
         <div className="order-3 md:order-none md:col-start-2 md:row-start-4">
+          <SchedaCarta article={article} />
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             {article.brand && <Row label="Marca" value={article.brand} />}
             {article.model && <Row label="Modello" value={article.model} />}
@@ -309,9 +307,9 @@ export default async function ArticleDetailPage({ params }: PageProps) {
 
       {/* Correlati: tiene l'utente nel catalogo */}
       {related.length > 0 && (
-        <section className="mt-12 sm:mt-16" aria-label="Articoli correlati">
+        <section className="mt-12 sm:mt-16" aria-label="Prodotti correlati">
           <h2 className="display text-2xl sm:text-3xl text-ink mb-5">
-            Potrebbero piacerti
+            Prodotti correlati
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
             {related.map((a) => (

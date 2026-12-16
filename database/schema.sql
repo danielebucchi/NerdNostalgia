@@ -226,6 +226,8 @@ CREATE TABLE IF NOT EXISTS orders (
     packlink_reference VARCHAR(40),
     codice_sconto VARCHAR(40),
     sconto NUMERIC(10,2) NOT NULL DEFAULT 0,
+    -- Gift card comprata: destinatario, messaggio, codice emesso (vedi 0059)
+    gift_card JSON,
     -- Assicurazione spedizione scelta dal compratore (vedi 0020)
     insured BOOLEAN NOT NULL DEFAULT 0,
     insurance_fee NUMERIC(10,2) NOT NULL DEFAULT 0,

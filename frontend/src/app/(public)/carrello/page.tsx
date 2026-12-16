@@ -11,6 +11,7 @@ import {
   FREE_SHIPPING_FROM,
   INSURANCE_FEE,
   insuranceFeeFor,
+  INSURANCE_INCLUDED_FROM,
   INSURED_FROM,
   BUSTA_PREZZO,
   eUnaCarta,
@@ -232,7 +233,7 @@ function CartContent() {
                   <dt className="text-ink-soft">
                     Spedizione{" "}
                     <span
-                      title={`Fino a ${PERCENT_BAND_FROM} €: ${BASE_SHIPPING.toFixed(2)} €. Da ${PERCENT_BAND_FROM},01 a ${FREE_SHIPPING_FROM - 0.01} €: ${BASE_SHIPPING.toFixed(2)} € + ${PERCENT_RATE * 100}% (massimo ${(BASE_SHIPPING + PERCENT_MAX).toFixed(2)} €). Dai ${INSURED_FROM} € la spedizione è assicurata: +${INSURANCE_FEE.toFixed(2)} €. Da ${FREE_SHIPPING_FROM} €: gratis.`}
+                      title={`Fino a ${PERCENT_BAND_FROM} €: ${BASE_SHIPPING.toFixed(2)} €. Da ${PERCENT_BAND_FROM},01 a ${FREE_SHIPPING_FROM - 0.01} €: ${BASE_SHIPPING.toFixed(2)} € + ${PERCENT_RATE * 100}% (massimo ${(BASE_SHIPPING + PERCENT_MAX).toFixed(2)} €). Da ${FREE_SHIPPING_FROM} €: gratis. Dai ${INSURED_FROM} € la spedizione è assicurata: +${INSURANCE_FEE.toFixed(2)} € (si può togliere), compresa dai ${INSURANCE_INCLUDED_FROM} €.`}
                       className="text-[10px] underline decoration-dotted cursor-help"
                     >
                       come si calcola?

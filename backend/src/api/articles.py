@@ -185,6 +185,68 @@ def _pagina_guida(db, article: Article, carta) -> Optional[str]:
     return f"/prezzi-carte-pokemon/{g.set.slug}/{g.slug}" if g is not None else None
 
 
+def _e_una_carta(article: Article, carta) -> bool:
+    """Categoria Carte o una sua sottocategoria (come eUnaCarta nel
+    frontend), o un articolo con i dati di una carta."""
+    cat = article.category
+    if cat is not None and (cat.slug == "carte" or (cat.parent is not None and cat.parent.slug == "carte")):
+        return True
+    return carta is not None or bool(article.card_number or article.card_collection)
+
+
+# Le parole delle rarita' nella "versione" dei blueprint CardTrader
+# ("Holo Rare | 4/102", "Ultimate Rare", "Special Illustration Rare | 223/197").
+_RARITA = ("rare", "common", "uncommon", "promo", "holo", "secret", "illustration", "ace spec",
+           "radiant", "amazing", "shiny", "leader", "double", "ultra", "hyper")
+
+
+def _rarita(versione: Optional[str]) -> Optional[str]:
+    """La rarita' dalla versione del blueprint: il pezzo (non numerico) che
+    ne nomina una. None se non c'e'."""
+    for parte in reversed((versione or "").split("|")):
+        parte = parte.strip()
+        if parte and any(r in parte.lower() for r in _RARITA):
+            return parte[:60]
+    return None
+
+
+def _scheda_carta(db, article: Article, carta) -> Optional[dict]:
+    """I dati della "Scheda carta" della pagina pubblica, solo quelli che si
+    conoscono: dalla carta della collezione (scanner) se c'e', se no dai
+    campi carta dell'articolo. L'espansione in italiano quando la guida
+    prezzi o la carta la conoscono, con l'inglese accanto."""
+    if not _e_una_carta(article, carta):
+        return None
+    from models.db import CardBlueprint, PriceGuideSet
+    from utils import card_listing as cl
+    scheda: dict = {}
+    if carta is not None and carta.game_id in cl.GIOCHI_VETRINA:
+        scheda["gioco"] = cl.GIOCHI_VETRINA[carta.game_id]
+    elif (article.category is not None and article.category.parent is not None
+          and article.category.parent.slug == "carte"):
+        # Sottocategoria di Carte: e' il gioco ("Pokémon", "Yu-Gi-Oh!")
+        scheda["gioco"] = article.category.name
+    if carta is not None:
+        scheda["nome"] = cl.nome_vetrina(carta)
+    scheda["numero"] = article.card_number or (carta.printed_code or carta.card_number if carta else None)
+    inglese = article.card_collection or (carta.collection if carta is not None else None)
+    italiano = carta.collection_it if carta is not None else None
+    if inglese and not italiano:
+        riga = (db.query(PriceGuideSet.name_it)
+                .filter(PriceGuideSet.name_en == inglese, PriceGuideSet.name_it.isnot(None)).first())
+        italiano = riga[0] if riga else None
+    scheda["espansione"] = italiano or inglese
+    if italiano and inglese and italiano.strip().lower() != inglese.strip().lower():
+        scheda["espansione_en"] = inglese
+    bp_id = _blueprint(article, carta)
+    if bp_id:
+        bp = db.get(CardBlueprint, bp_id)
+        scheda["rarita"] = _rarita(bp.version) if bp is not None else None
+    scheda["lingua"] = article.card_language or (carta.language if carta is not None else None)
+    scheda["condizione"] = article.card_condition or (carta.condition if carta is not None else None)
+    return {k: v for k, v in scheda.items() if v}
+
+
 def _segna_titolo_a_mano(db, article: Article, titolo_prima: Optional[str]) -> None:
     """Titolo di un articolo-carta cambiato a mano: resta quello, anche
     quando la carta si ripubblica (quantita', prezzo, correzioni). Rimesso
@@ -624,6 +686,7 @@ def get_article(
         risposta.titolo_automatico = site_title(carta)
     risposta.price_guide_path = _pagina_guida(article_helper.db, article, carta)
     risposta.blueprint_carta = _blueprint(article, carta)
+    risposta.card_details = _scheda_carta(article_helper.db, article, carta)
     if article.status != ArticleStatus.PUBLISHED:
         risposta.other_copies = _altre_copie(article_helper.db, article, carta)
     if carta is not None:
@@ -643,6 +706,60 @@ def get_article(
         from utils.card_listing import VINTED_SCALINI, regola_carte
         risposta.vinted_price_suggested = regola_carte(float(article.price), VINTED_SCALINI)
     return risposta
+
+
+@router.get("/{article_id}/correlati", response_model=List[ArticleResponse])
+def related_articles(
+    article_id: int,
+    limit: int = Query(8, ge=1, le=12),
+    article_helper: ArticleHelper = Depends(get_article_helper),
+):
+    """"Prodotti correlati" della pagina pubblica: solo articoli in vendita.
+    Per una carta prima le altre carte con lo stesso nome (lo stesso
+    Pokémon), poi quelle della stessa espansione; poi, per tutti, la stessa
+    categoria e le sottocategorie sorelle. Dentro ogni gruppo i piu' recenti."""
+    from sqlalchemy import func
+    from models.db import PersonalCard
+    db = article_helper.db
+    article = article_helper.get("id", article_id)
+    if not article:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=f"Articolo con ID {article_id} non trovato")
+
+    def in_vendita():
+        return (db.query(Article)
+                .filter(Article.status == ArticleStatus.PUBLISHED, Article.reserved_order_id.is_(None),
+                        Article.quantity > 0, Article.id != article.id)
+                .order_by(Article.published_at.desc(), Article.id.desc()))
+
+    gruppi = []
+    carta = _carta_collegata(article)
+    if carta is not None:
+        nomi = {n.strip().lower() for n in (carta.name, carta.name_it) if n and n.strip()}
+        ids = [i for (i,) in db.query(PersonalCard.article_id)
+               .filter(PersonalCard.article_id.isnot(None), PersonalCard.id != carta.id,
+                       func.lower(PersonalCard.name).in_(nomi) | func.lower(PersonalCard.name_it).in_(nomi))]
+        if ids:
+            gruppi.append(in_vendita().filter(Article.id.in_(ids)))
+    if article.card_collection:
+        gruppi.append(in_vendita().filter(Article.card_collection == article.card_collection))
+    if article.category_id:
+        famiglia = article.category.parent_id or article.category_id
+        cat_ids = [famiglia] + [i for (i,) in db.query(Category.id).filter(Category.parent_id == famiglia)]
+        # Prima la stessa sottocategoria, poi le sorelle
+        gruppi.append(in_vendita().filter(Article.category_id == article.category_id))
+        gruppi.append(in_vendita().filter(Article.category_id.in_(cat_ids)))
+
+    trovati: List[Article] = []
+    visti = set()
+    for q in gruppi:
+        for a in q.limit(limit).all():
+            if a.id not in visti:
+                visti.add(a.id)
+                trovati.append(a)
+        if len(trovati) >= limit:
+            break
+    return [_to_response(a) for a in trovati[:limit]]
 
 
 @router.get("/sku/{sku}", response_model=ArticleResponse)

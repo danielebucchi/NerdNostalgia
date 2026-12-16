@@ -8,10 +8,12 @@ interface Props {
   text?: string;
 }
 
-/** Link al gruppo WhatsApp NerdNostalgia. */
-const WHATSAPP_GROUP_URL =
-  "https://chat.whatsapp.com/GBvrghMizxfFRywmRIOrSq?s=cl&p=i&ilr=0";
-
+/** Condividere su WhatsApp: si apre la chat con titolo e link gia' scritti,
+ *  e si sceglie a chi mandarlo. (Il gruppo NerdNostalgia sta nel bottone
+ *  fisso in basso, WhatsappFab.) */
+export function whatsappShareUrl(testo: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${testo} ${url}`)}`;
+}
 
 export function ShareButtons({ url, title, text }: Props) {
   const [copied, setCopied] = useState(false);
@@ -56,12 +58,12 @@ export function ShareButtons({ url, title, text }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <a
-        href={WHATSAPP_GROUP_URL}
+        href={whatsappShareUrl(shareText, url)}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#25D366] hover:bg-[#1eb957] shadow-soft transition-all"
-        aria-label="Entra nel gruppo WhatsApp"
-        title="Entra nel gruppo WhatsApp"
+        aria-label="Condividi su WhatsApp"
+        title="Condividi su WhatsApp"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -94,7 +96,7 @@ export function ShareButtons({ url, title, text }: Props) {
         }
         aria-live="polite"
       >
-        {copied ? "✓ Copiato" : "🔗 Copia link"}
+        {copied ? "✓ Copiato!" : "🔗 Copia link"}
       </button>
     </div>
   );

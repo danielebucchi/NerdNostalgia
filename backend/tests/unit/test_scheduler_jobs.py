@@ -26,7 +26,7 @@ def test_without_vinted_the_other_jobs_still_run(monkeypatch):
                     "instagram_token", "telegram_ripesca", "instagram_comments", "price_guide", "price_guide_match",
                     "cardtrader_link_products", "data_retention", "unpaid_orders_expiry", "channels_check",
                     "luca_monthly_sales", "incassi",
-                    "sold_photos_cleanup", "packlink_tracking"}
+                    "sold_photos_cleanup", "packlink_tracking", "gift_card_programmate"}
 
 
 def test_everything_by_default(monkeypatch):
