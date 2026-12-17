@@ -121,6 +121,104 @@ def video(articoli: List[Article], anno: int, mese: int) -> bytes:
 def monta(slide: List[Tuple[Image.Image, float]], seme: int) -> bytes:
     """L'MP4 di un Reel da una sequenza di immagini 1080x1920 con la loro
     durata, sulla musichetta 8-bit `seme`: H.264 + AAC, come lo vuole Instagram."""
+    durata = sum(d for _, d in slide)
+    return _codifica(slide, chiptune.musica(math.ceil(durata), seme=seme))
+
+
+# Una scena del Reel parlato: l'immagine, quanto dura almeno, la frase da
+# dire (None: muta) e se scriverla sullo schermo come sottotitolo.
+Scena = Tuple[Image.Image, float, Optional[str], bool]
+PAUSA = 0.6   # dopo ogni frase, prima della schermata dopo
+
+
+SOTTOTITOLI_FINO_A = 1290   # sul fondo della foto, sopra titolo e prezzo
+SOTTOTITOLO_MAX = 44         # caratteri per blocco: due righe
+
+
+def blocchi(frase: str, massimo: int = SOTTOTITOLO_MAX) -> List[str]:
+    """La frase in blocchi brevi da sottotitolo, spezzando dopo la
+    punteggiatura quando si puo', se no fra le parole."""
+    import re
+    pezzi = [p.strip() for p in re.split(r"(?<=[.!?,;:])\s+", frase) if p.strip()]
+    uscita: List[str] = []
+    for pezzo in pezzi:
+        parole, riga = pezzo.split(), ""
+        for parola in parole:
+            if riga and len(riga) + 1 + len(parola) > massimo:
+                uscita.append(riga)
+                riga = parola
+            else:
+                riga = f"{riga} {parola}".strip()
+        if riga:
+            if uscita and len(uscita[-1]) + 1 + len(riga) <= massimo and not uscita[-1].endswith((".", "!", "?")):
+                uscita[-1] = f"{uscita[-1]} {riga}"
+            else:
+                uscita.append(riga)
+    return uscita
+
+
+def sottotitolo(img: Image.Image, testo: str) -> Image.Image:
+    """La frase scritta in basso, in un riquadro scuro: molti guardano i
+    Reel senza audio. Sopra la fascia che Instagram copre con la didascalia."""
+    from utils import social_grafica as g
+    tela = img.convert("RGBA")
+    draw = ImageDraw.Draw(tela)
+    f = g.font("testo", 50, "ExtraBold")
+    righe = instagram._righe(draw, testo, f, tela.width - 220, 2)
+    alto = len(righe) * 62 + 44
+    y0 = SOTTOTITOLI_FINO_A - alto
+    velo = Image.new("RGBA", tela.size, (0, 0, 0, 0))
+    ImageDraw.Draw(velo).rounded_rectangle((70, y0, tela.width - 70, y0 + alto), radius=34,
+                                           fill=g.INK + (215,))
+    tela.alpha_composite(velo)
+    draw = ImageDraw.Draw(tela)
+    y = y0 + 22
+    for riga in righe:
+        draw.text(((tela.width - draw.textlength(riga, font=f)) / 2, y), riga, font=f, fill=g.BIANCO)
+        y += 62
+    return tela.convert("RGB")
+
+
+def monta_parlato(scene: List[Scena], seme: int) -> Tuple[bytes, bool]:
+    """Il Reel con la voce: ogni scena dura quanto la sua frase (piu' una
+    pausa), almeno la sua durata minima; la musica si abbassa sotto la
+    voce. Se la voce non c'e' o non risponde, lo stesso Reel con la sola
+    musica. Torna (mp4, con_voce)."""
+    import numpy as np
+    from utils import voce
+    try:
+        detti = [voce.parla(frase) if frase else None for _, _, frase, _ in scene]
+    except Exception as exc:  # noqa: BLE001 — senza voce il Reel esce lo stesso
+        LOGGER.warning("Reel senza voce: %s", exc)
+        return monta([(img, d) for img, d, _, _ in scene], seme), False
+    slide, pezzi = [], []
+    for (img, minimo, frase, scritta), audio in zip(scene, detti):
+        d = minimo if audio is None else max(minimo, len(audio) / voce.FREQ + PAUSA)
+        d = round(d, 2)
+        if frase and scritta:
+            # I blocchi del sottotitolo si dividono la scena in proporzione
+            # alla loro lunghezza: scorrono mentre la voce li dice.
+            parti = blocchi(frase)
+            totale = sum(len(b) for b in parti)
+            fatte = 0.0
+            for k, b in enumerate(parti):
+                dk = round(d - fatte, 2) if k == len(parti) - 1 else round(d * len(b) / totale, 2)
+                fatte += dk
+                slide.append((sottotitolo(img, b), dk))
+        else:
+            slide.append((img, d))
+        traccia = np.zeros(int(round(d * voce.FREQ)), dtype=np.float32)
+        if audio is not None:
+            n = min(len(audio), len(traccia))
+            traccia[:n] = audio[:n]
+        pezzi.append(traccia)
+    parlato = np.concatenate(pezzi)
+    durata = sum(d for _, d in slide)
+    musica = voce.leggi_wav(chiptune.musica(math.ceil(durata), seme=seme))
+    return _codifica(slide, voce.wav(voce.mixa(parlato, musica))), True
+
+
+def _codifica(slide: List[Tuple[Image.Image, float]], audio_wav: bytes) -> bytes:
     import imageio_ffmpeg
     durata = sum(d for _, d in slide)
     with tempfile.TemporaryDirectory() as cartella:
@@ -133,7 +231,7 @@ def monta(slide: List[Tuple[Image.Image, float]], seme: int) -> bytes:
         # Il concat di ffmpeg vuole l'ultima immagine ripetuta, o ne ignora la durata.
         elenco.append(f"file '{tmp / f's{len(slide) - 1:03d}.png'}'")
         (tmp / "elenco.txt").write_text("\n".join(elenco))
-        (tmp / "musica.wav").write_bytes(chiptune.musica(math.ceil(durata), seme=seme))
+        (tmp / "musica.wav").write_bytes(audio_wav)
         uscita = tmp / "reel.mp4"
         subprocess.run(
             [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",

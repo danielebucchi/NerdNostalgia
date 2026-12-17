@@ -115,6 +115,14 @@ SETTINGS_SPEC: Dict[str, dict] = {
                 "percentuale in piu' dell'offerta in denaro (60 € in contanti → 69 € in buono con 15). "
                 "0 per non mostrarlo.",
     },
+    "reel_voce": {
+        "default": "",
+        "public": False,
+        "label": "Reel — voce",
+        "help": "true/false. Se true i Reel del quiz \"Indovina il prezzo\" escono parlati (voce ElevenLabs, "
+                "con sottotitoli). Serve la chiave ELEVENLABS_API_KEY sul server; se la voce non risponde il "
+                "Reel esce comunque, con la sola musica.",
+    },
     "fedelta_ogni": {
         "default": "3",
         "public": False,

@@ -153,16 +153,36 @@ def nuovi_della_settimana(db: Session) -> Optional[Contenuto]:
     return "nuovi", pezzi, _didascalia(righe, pezzi, db), ("reel", url)
 
 
+# Valore di mercato oltre questo multiplo del nostro prezzo: dato dubbio
+# (prezzo CardTrader di un'altra versione o condizione). Il quiz direbbe
+# "vale 200 €, da noi 10 €": meglio scegliere un'altra carta.
+MERCATO_MAX_MULTIPLO = 3
+
+
 def indovina_il_prezzo(db: Session) -> Optional[Contenuto]:
     usati = _usati_di_recente(db, "quiz")
     candidati = []
     for a in _con_foto(_in_vendita(db).filter(Article.price >= 3).all()):
         carta = _carta(a)
         if a.id not in usati and carta is not None and carta.cardtrader_price:
-            candidati.append((a, float(carta.cardtrader_price)))
+            mercato = float(carta.cardtrader_price)
+            if mercato <= float(a.price) * MERCATO_MAX_MULTIPLO:
+                candidati.append((a, mercato))
     if not candidati:
         return None
     a, mercato = random.Random(_ora().toordinal()).choice(candidati)
+    from utils import voce
+    video = video_quiz(a, _carta(a), mercato, _ora().toordinal() + 7, parlato=voce.attiva(db))
+    url = instagram_reel.salva(video, f"quiz-{_ora():%Y%m%d}")
+    righe = ["🤔 Indovina il prezzo! Quanto vale questa carta?",
+             "Scrivi la tua risposta nei commenti prima di guardare la fine del video 👀", "",
+             f"▪️ {a.title}"]
+    return "quiz", [a], _didascalia(righe, [a], db), ("reel", url)
+
+
+def video_quiz(a: Article, carta: Optional[PersonalCard], mercato: float, seme: int, parlato: bool) -> bytes:
+    """Il Reel del quiz: la carta e la domanda, il conto alla rovescia, la
+    risposta e il saluto. `parlato`: con la voce e i sottotitoli."""
     from utils import social_grafica as g
     w, h = instagram.STORIA
     base = Image.open(io.BytesIO(instagram.immagine(a, "storia", mostra_prezzo=False,
@@ -177,12 +197,64 @@ def indovina_il_prezzo(db: Session) -> Optional[Contenuto]:
     domanda = domanda.convert("RGB")
     risposta = copertina(f"{mercato:.2f} €".replace(".", ","), f"il valore di mercato · da noi {instagram._prezzo(a)}",
                          instagram.STORIA, "LA RISPOSTA", articoli=[a])
-    slide = [(domanda, 3.0)] + conto + [(risposta, 3.5), (instagram_reel._outro(), 2.5)]
-    url = instagram_reel.salva(instagram_reel.monta(slide, seme=_ora().toordinal() + 7), f"quiz-{_ora():%Y%m%d}")
-    righe = ["🤔 Indovina il prezzo! Quanto vale questa carta?",
-             "Scrivi la tua risposta nei commenti prima di guardare la fine del video 👀", "",
-             f"▪️ {a.title}"]
-    return "quiz", [a], _didascalia(righe, [a], db), ("reel", url)
+    if not parlato:
+        slide = [(domanda, 3.0)] + conto + [(risposta, 3.5), (instagram_reel._outro(), 2.5)]
+        return instagram_reel.monta(slide, seme=seme)
+    frasi = copione_quiz(carta, mercato, float(a.price), seme)
+    scene = [(domanda, 3.0, frasi[0], True)]
+    scene += [(img, d, n, False) for (img, d), n in zip(conto, ("tre", "due", "uno"))]
+    scene += [(risposta, 3.5, frasi[1], True), (instagram_reel._outro(), 2.5, frasi[2], True)]
+    video, con_voce = instagram_reel.monta_parlato(scene, seme)
+    LOGGER.info("Quiz %s: Reel %s", a.id, "con la voce" if con_voce else "senza voce (non ha risposto)")
+    return video
+
+
+# Le aperture del quiz parlato, a rotazione: sempre la stessa voce, mai la
+# stessa frase due martedi' di fila.
+APERTURE_QUIZ = [
+    "Indovina il prezzo!",
+    "Quiz del martedì: quanto vale questa carta?",
+    "Sfida per veri collezionisti!",
+    "Mettiamo alla prova il tuo occhio da collezionista.",
+    "Secondo te quanto vale?",
+]
+LINGUE_DETTE = {"it": "italiana", "en": "inglese", "jp": "giapponese", "fr": "francese", "de": "tedesca",
+                "es": "spagnola", "pt": "portoghese", "kr": "coreana", "zh": "cinese"}
+
+
+def copione_quiz(carta: Optional[PersonalCard], mercato: float, prezzo: float, seme: int) -> List[str]:
+    """Le tre frasi del quiz parlato: domanda, risposta, chiusura. Solo dati
+    del catalogo (nome, set, lingua, condizione, prezzi): niente inventato.
+    I prezzi restano in cifre: voce.per_voce li scrive come si dicono."""
+    from utils import card_listing as cl
+    apertura = APERTURE_QUIZ[seme % len(APERTURE_QUIZ)]
+    pezzi = []
+    if carta is not None:
+        pezzi.append(cl.nome_vetrina(carta))
+        if cl.set_vetrina(carta):
+            pezzi.append(f"dal set {cl.set_vetrina(carta)}")
+        dettagli = []
+        if carta.first_edition:
+            dettagli.append("prima edizione")
+        if carta.reverse:
+            dettagli.append("reverse")
+        lingua = LINGUE_DETTE.get((carta.language or "").lower())
+        if lingua:
+            dettagli.append(f"in versione {lingua}")
+        if carta.condition:
+            dettagli.append(f"in condizioni {cl.condizione_vetrina(carta.condition)}")
+        if dettagli:
+            pezzi.append(", ".join(dettagli))
+    descrizione = ", ".join(pezzi)
+    domanda = f"{apertura} {descrizione}. Quanto vale sul mercato? Scrivilo nei commenti!" if descrizione \
+        else f"{apertura} Quanto vale sul mercato? Scrivilo nei commenti!"
+    risposta = f"Sul mercato vale {mercato:.2f} €.".replace(".", ",", 1)
+    if prezzo < mercato - 0.009:
+        risposta += f" Da noi la porti a casa a {prezzo:.2f} €!".replace(".", ",", 1)
+    else:
+        risposta += f" Da noi la trovi a {prezzo:.2f} €.".replace(".", ",", 1)
+    chiusura = "La trovi su nerdnostalgia.store, link in bio. E la spedizione è gratis da 120 €!"
+    return [domanda, risposta, chiusura]
 
 
 def sotto_i_5(db: Session) -> Optional[Contenuto]:
