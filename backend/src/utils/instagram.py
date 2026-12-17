@@ -471,9 +471,14 @@ def post_del_giorno(db: Session, slot: str) -> Optional[Dict[str, object]]:
     return esito
 
 
+# Le Storie automatiche dei pezzi: spente da dicembre 2026 (~11 persone
+# raggiunte l'una). Nelle Storie va il Reel del giorno (instagram_rubriche).
+STORIE_PEZZI = False
+
+
 def pubblica_storie(db: Session) -> List[str]:
     """Le Storie dei pezzi sopra soglia non ancora annunciati."""
-    if not acceso(db):
+    if not acceso(db) or not STORIE_PEZZI:
         return []
     return _storie(db, _token(db), da_storie(db))
 

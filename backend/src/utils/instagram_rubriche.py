@@ -719,17 +719,32 @@ def guida(db: Session) -> Optional[Contenuto]:
     return instagram_guida.guida_del_collezionista(db)
 
 
-# Lunedi' = 0. Per far crescere i follower: 5 giorni su 7 informano o fanno
-# giocare, la vetrina e' il giovedi' e la domenica. "sotto i 5 euro" e
-# "idee regalo" restano pronte ma fuori dal calendario.
+def _domenica(db: Session) -> Optional[Contenuto]:
+    from utils import instagram_domenica
+    return instagram_domenica.domenica(db)
+
+
+def _giochi(nome: str) -> Callable[[Session], Optional[Contenuto]]:
+    def rubrica(db: Session) -> Optional[Contenuto]:
+        from utils import instagram_giochi
+        return getattr(instagram_giochi, nome)(db)
+    rubrica.__name__ = nome
+    return rubrica
+
+
+# Lunedi' = 0. Dicembre 2026: la pagina deve far crescere follower e
+# commenti, non vendere. Tutto automatico, tutto Reel, ogni giorno una
+# domanda per i commenti; la vetrina e' solo il venerdi'. "set", "guida",
+# "nuovi", "salite", "rara", "sotto i 5 euro" e "idee regalo" restano pronte
+# ma fuori dal calendario.
 CALENDARIO: List[Tuple[str, Callable[[Session], Optional[Contenuto]]]] = [
-    ("set", set_della_settimana),
+    ("questo_o_quello", _giochi("questo_o_quello")),
     ("quiz", indovina_il_prezzo),
-    ("guida", guida),
-    ("nuovi", nuovi_della_settimana),
-    ("salite", carte_salite),
+    ("chi_e_quel_pokemon", _giochi("chi_e_quel_pokemon")),
+    ("classifica", _giochi("classifica")),
+    ("dal_negozio", _giochi("dal_negozio")),
     ("annifa", anni_fa),
-    ("rara", rara_della_settimana),
+    ("domenica", _domenica),
 ]
 
 
@@ -781,11 +796,15 @@ def pubblica(db: Session, giorno: Optional[int] = None) -> Optional[Dict[str, ob
     elif nome == "illustratore":
         from utils import instagram_guida
         instagram_guida.segna_illustratore(db, testo)
-    # Come per il post del giorno, una Storia per ogni pezzo che non l'ha
-    # ancora avuta. Non per il quiz: la Storia mostrerebbe il prezzo.
-    if nome not in ("quiz", "annifa", "set", "guida", "illustratore"):
-        instagram._storie(db, token, [a for a in articoli
-                                      if not (a.article_metadata or {}).get("instagram_story")])
+    # Il Reel anche nelle Storie: chi ci segue gia' lo vede subito. Le
+    # Storie dei singoli pezzi non escono piu' (instagram.STORIE_PEZZI).
+    if tipo == "reel":
+        try:
+            storia = instagram._contenitore(token, media_type="STORIES", video_url=media_url)
+            instagram._attendi(token, storia, tentativi=60, pausa=5.0)
+            instagram._pubblica(token, storia)
+        except Exception as exc:  # noqa: BLE001 — il Reel e' gia' uscito
+            LOGGER.info("Reel della rubrica %s non messo nelle Storie: %s", nome, exc)
     LOGGER.info("Instagram: rubrica %s pubblicata (%s)", nome, media)
     return {"rubrica": nome, "media": media, "articoli": [a.id for a in articoli]}
 
@@ -870,6 +889,14 @@ def rispondi_ai_commenti(db: Session) -> int:
         articoli = [a for a in (db.get(Article, i) for i in ids) if a is not None]
         for c in commenti:
             if PAROLA.lower() not in (c.get("text") or "").lower():
+                # Le risposte ai quiz (prezzo, Pokémon, anno): "Ci sei
+                # andato vicinissimo!", "Esatto!"...
+                from utils import instagram_giochi
+                try:
+                    if instagram_giochi.rispondi_al_gioco(db, media, c, token):
+                        mandate += 1
+                except Exception as exc:  # noqa: BLE001
+                    LOGGER.info("Risposta al quiz non mandata: %s", exc)
                 continue
             if db.get(InstagramReply, c["id"]) is not None:
                 continue

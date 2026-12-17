@@ -89,7 +89,8 @@ def test_single_article_is_a_reel_too(db_session, admin_user, ig):
     assert any(path.endswith("media_publish") for _, path, _ in ig)
 
 
-def test_stories_only_above_threshold_once_and_capped(db_session, admin_user, ig):
+def test_stories_only_above_threshold_once_and_capped(db_session, admin_user, ig, monkeypatch):
+    monkeypatch.setattr(instagram, "STORIE_PEZZI", True)   # spente da dicembre 2026
     _articolo(db_session, admin_user, "Economica", prezzo=5)
     for i in range(12):
         _articolo(db_session, admin_user, f"Cara {i}", prezzo=25)
@@ -140,9 +141,10 @@ def test_no_news_posts_one_older_article_going_back(db_session, admin_user, ig):
     assert instagram.pubblica_carosello(db_session) is None          # catalogo tutto passato
 
 
-def test_stories_of_the_post_stay_within_the_daily_limit(db_session, admin_user, ig):
+def test_stories_of_the_post_stay_within_the_daily_limit(db_session, admin_user, ig, monkeypatch):
     """Le Storie le vede solo chi ci segue: al massimo 3 al giorno (prima
     erano una per pezzo, ~11), le piu' care, mai due per lo stesso pezzo."""
+    monkeypatch.setattr(instagram, "STORIE_PEZZI", True)   # spente da dicembre 2026
     from helpers.setting import SettingHelper
     SettingHelper(db=db_session).upsert("instagram_story_min_price", "100")    # nessuna per soglia
     gia = _articolo(db_session, admin_user, "Gia' con Storia", prezzo=150)

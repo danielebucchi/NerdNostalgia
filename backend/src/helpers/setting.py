@@ -115,6 +115,13 @@ SETTINGS_SPEC: Dict[str, dict] = {
                 "percentuale in piu' dell'offerta in denaro (60 € in contanti → 69 € in buono con 15). "
                 "0 per non mostrarlo.",
     },
+    "telegram_admin_chat_id": {
+        "default": "",
+        "public": False,
+        "label": "Telegram — chat privata per le approvazioni",
+        "help": "L'id della chat privata con il bot (chi ha premuto Avvia su @NerdNostalgiaBot): li' arrivano "
+                "le anteprime da approvare, per esempio la notizia della domenica. Non e' il gruppo.",
+    },
     "reel_voce": {
         "default": "",
         "public": False,

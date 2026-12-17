@@ -46,7 +46,23 @@ def _art(db, admin_user, titolo, prezzo, giorni_fa=30, carta=None):
     return a
 
 
-def test_no_material_no_rubric_that_day(db_session, admin_user, ig):
+@pytest.fixture
+def calendario_di_prima(monkeypatch):
+    """Il calendario fino a dicembre 2026: le rubriche restano pronte e
+    testate anche se ora sono fuori dal calendario."""
+    monkeypatch.setattr(rub, "CALENDARIO", [
+        ("set", rub.set_della_settimana), ("quiz", rub.indovina_il_prezzo), ("guida", rub.guida),
+        ("nuovi", rub.nuovi_della_settimana), ("salite", rub.carte_salite), ("annifa", rub.anni_fa),
+        ("rara", rub.rara_della_settimana)])
+
+
+def test_new_calendar_is_all_reels_and_sells_only_on_friday():
+    nomi = [nome for nome, _ in rub.CALENDARIO]
+    assert nomi == ["questo_o_quello", "quiz", "chi_e_quel_pokemon", "classifica", "dal_negozio", "annifa",
+                    "domenica"]
+
+
+def test_no_material_no_rubric_that_day(db_session, admin_user, ig, calendario_di_prima):
     for i in range(4):
         _art(db_session, admin_user, f"Economica {i}", 2 + i)
     assert rub.prepara(db_session, giorno=3) is None              # giovedi': nessun nuovo arrivo
@@ -61,7 +77,7 @@ def test_no_material_no_rubric_that_day(db_session, admin_user, ig):
     assert [p for _, _, p in ig if p.get("media_type") == "REELS"]
 
 
-def test_new_arrivals_reel_and_price_quiz(db_session, admin_user, ig):
+def test_new_arrivals_reel_and_price_quiz(db_session, admin_user, ig, calendario_di_prima):
     for i in range(3):
         _art(db_session, admin_user, f"Nuovo {i}", 10 + i, giorni_fa=2)
     assert rub.prepara(db_session, giorno=3)[0] == "nuovi"       # giovedi': la vetrina
@@ -83,16 +99,18 @@ def test_cards_that_went_up(db_session, admin_user, ig):
     assert "da 2,00 € a 5,00 € (+150%)" in testo
 
 
-def test_rare_one_is_not_repeated(db_session, admin_user, ig):
+def test_rare_one_is_not_repeated(db_session, admin_user, ig, calendario_di_prima):
     _art(db_session, admin_user, "Costosa", 200)
     _art(db_session, admin_user, "Meno costosa", 80)
     assert rub.pubblica(db_session, giorno=6)["rubrica"] == "rara"
-    assert len([p for _, _, p in ig if p.get("media_type") == "STORIES"]) == 1       # la sua Storia
+    # Nelle Storie va il Reel stesso, non le foto dei pezzi.
+    storie = [p for _, _, p in ig if p.get("media_type") == "STORIES"]
+    assert len(storie) == 1 and "video_url" in storie[0] and "image_url" not in storie[0]
     assert db_session.query(InstagramMedia).filter_by(rubrica="rara").one().article_ids
     assert rub.prepara(db_session, giorno=6)[1][0].title == "Meno costosa"
 
 
-def test_rubric_once_a_day_in_its_slot(db_session, admin_user, ig, monkeypatch):
+def test_rubric_once_a_day_in_its_slot(db_session, admin_user, ig, monkeypatch, calendario_di_prima):
     from utils import instagram_stats
     _art(db_session, admin_user, "Costosa", 200)
     monkeypatch.setattr(instagram_stats, "slot_di_oggi", lambda db: "18:30")
@@ -145,7 +163,8 @@ def test_saturday_informs_without_selling(db_session, admin_user, ig, monkeypatc
     assert all("prezzo=0" in u for u in media if "/api/social/instagram/" in u)
     assert len(media) == len(articoli) + 3                                           # copertina, scheda, finale
     rub.pubblica(db_session, giorno=5)
-    assert not any(p.get("media_type") == "STORIES" for _, _, p in ig)              # niente Storie
+    # Nelle Storie solo il Reel, nessuna foto di pezzi in vendita.
+    assert not any(p.get("media_type") == "STORIES" and "image_url" in p for _, _, p in ig)
 
 
 def test_image_without_price(client, db_session, admin_user):
@@ -209,7 +228,7 @@ def test_saturday_toys_are_not_repeated_week_after_week(db_session, admin_user, 
     assert rub.prepara(db_session, giorno=5) is None
 
 
-def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_user, ig, monkeypatch):
+def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_user, ig, monkeypatch, calendario_di_prima):
     """La guida informa: nessun prezzo, nessuna Storia, una puntata nuova a settimana."""
     from utils import instagram_guida
     montate = []
@@ -218,7 +237,7 @@ def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_u
     assert prima["rubrica"] == "guida" and prima["articoli"] == []
     reel = [p for _, _, p in ig if p.get("media_type") == "REELS"][0]
     assert reel["caption"].split("\n")[0].endswith("👇") and "€" not in reel["caption"]
-    assert not [p for _, _, p in ig if p.get("media_type") == "STORIES"]
+    assert not [p for _, _, p in ig if p.get("media_type") == "STORIES" and "image_url" in p]   # solo il Reel
     # copertina + 4 testi + 5 condizioni + finale
     assert len(montate[0]) == 1 + 4 + len(instagram_guida.CONDIZIONI) + 1
     rub.pubblica(db_session, giorno=2)
@@ -226,7 +245,7 @@ def test_wednesday_collector_guide_rotates_and_sells_nothing(db_session, admin_u
     assert "Prima edizione" in seconda
 
 
-def test_guide_episodes_never_repeat_then_the_illustrator_of_the_week(db_session, admin_user, ig, monkeypatch):
+def test_guide_episodes_never_repeat_then_the_illustrator_of_the_week(db_session, admin_user, ig, monkeypatch, calendario_di_prima):
     """Finite le puntate non si ricomincia: il mercoledi' passa
     all'illustratore della settimana, ogni volta uno diverso."""
     from helpers.setting import SettingHelper

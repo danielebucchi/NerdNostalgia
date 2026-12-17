@@ -341,6 +341,31 @@ def _gift_card_job():
         db.close()
 
 
+def _domenica_proposta_job():
+    """Il sabato: la notizia della domenica, in privato su Telegram."""
+    from utils import instagram, instagram_domenica
+    db = SessionLocal()
+    try:
+        if instagram.acceso(db):
+            instagram_domenica.proponi(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Notizia della domenica non proposta: %s", exc)
+    finally:
+        db.close()
+
+
+def _telegram_admin_job():
+    """Ogni due minuti: i tasti premuti nei messaggi privati del bot."""
+    from utils import instagram_domenica, telegram_admin  # noqa: F401 — registra i gestori dei tasti
+    db = SessionLocal()
+    try:
+        telegram_admin.leggi_risposte(db)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Risposte Telegram non lette: %s", exc)
+    finally:
+        db.close()
+
+
 def _pulizia_dati_job():
     from utils import pulizia
     db = SessionLocal()
@@ -560,6 +585,24 @@ def start_scheduler() -> None:
             max_instances=1,
             coalesce=True,
         )
+    # Sabato alle 17: la notizia della domenica da approvare su Telegram; i
+    # tasti si leggono ogni due minuti.
+    _scheduler.add_job(
+        _domenica_proposta_job,
+        CronTrigger(day_of_week="sat", hour=17, minute=0),
+        id="instagram_domenica_proposta",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    _scheduler.add_job(
+        _telegram_admin_job,
+        CronTrigger(minute="*/2"),
+        id="telegram_admin",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
     _scheduler.add_job(
         _instagram_comments_job,
         CronTrigger(minute="*/10"),
