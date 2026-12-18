@@ -38,17 +38,18 @@ def test_il_copione_non_puo_inventare_numeri():
     assert dom.controlla(dict(buono, frasi=[]), notizia) == "copione incompleto"
 
 
-def test_copione_con_claude(monkeypatch):
+def test_copione_con_llm(monkeypatch):
     notizia = dom.leggi_feed("Multiplayer.it", RSS)[0]
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     risposta = {"indice": 0, "titolo": "Arriva Colpi Danzanti", "domanda": "Lo prenderai?",
                 "frasi": ["Esce il 23 gennaio.", "Con 120 carte.", "E c'è Machamp!"]}
-    monkeypatch.setattr(dom, "_chiama_claude", lambda elenco: "Ecco: " + json.dumps(risposta))
+    monkeypatch.setattr(dom, "_chiama_llm", lambda elenco: "Ecco: " + json.dumps(risposta))
     c = dom.copione([notizia])
     assert c["notizia"]["link"] == "https://x.it/1" and c["frasi"][1] == "Con 120 carte."
-    monkeypatch.setattr(dom, "_chiama_claude", lambda elenco: '{"indice": null}')
+    monkeypatch.setattr(dom, "_chiama_llm", lambda elenco: '{"indice": null}')
     assert dom.copione([notizia]) is None
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.delenv("GROQ_API_KEY")
     assert dom.copione([notizia]) is None
 
 

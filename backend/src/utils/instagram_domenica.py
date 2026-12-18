@@ -3,7 +3,7 @@ La domenica: l'attualita'.
 
 1. La notizia della settimana. Il sabato pomeriggio (`proponi`) si leggono
    le notizie dei siti di videogiochi (FONTI), si tengono quelle su
-   Pokémon, carte, Nintendo, retrogaming e collezionismo, e Claude ne
+   Pokémon, carte, Nintendo, retrogaming e collezionismo, e un LLM ne
    sceglie una e scrive il copione: poche frasi, solo fatti scritti nella
    notizia, e una domanda per i commenti. Il Reel si monta (parlato, se la
    voce e' accesa) e arriva in privato su Telegram (telegram_admin) con i
@@ -18,7 +18,9 @@ notizia, e la lunghezza e' limitata. Se non passa, quella notizia si
 scarta. Le immagini dei siti di notizie non si usano (sono loro): le
 schermate sono nostre, con la fonte scritta.
 
-Configurazione: ANTHROPIC_API_KEY (nel vault) per scegliere e scrivere;
+Configurazione: GROQ_API_KEY (nel vault, la stessa di Jarvis; modello
+openai/gpt-oss-120b, gratis) o in alternativa ANTHROPIC_API_KEY, per
+scegliere e scrivere;
 TELEGRAM_BOT_TOKEN e la chat salvata in Impostazioni per l'approvazione.
 """
 import io
@@ -55,7 +57,11 @@ TEMI = ["pokémon", "pokemon", "gcc", "tcg", "carte collezionabili", "game boy",
 ESCLUSI = ["amazon", "offerta", "sconto", "minimo storico", "prezzo più basso", "black friday", "deal",
            "morto", "morta", "lutto", "licenzia", "causa legale", "denuncia", "monitor", "mouse", "tastiera"]
 GIORNI = 7
-MODELLO = "claude-sonnet-5-5"
+# I fornitori, nell'ordine: il primo con la chiave scrive il copione. Groq
+# ha un piano gratuito (lo usa anche Jarvis): basta e avanza per una
+# chiamata a settimana.
+GROQ_MODELLO = "openai/gpt-oss-120b"
+CLAUDE_MODELLO = "claude-sonnet-5-5"
 CHIAVE_PROPOSTA = "instagram_domenica_proposta"
 MAX_FRASE = 220
 
@@ -133,7 +139,7 @@ def notizie(adesso: Optional[datetime] = None) -> List[Dict[str, str]]:
 
 
 # ---------------------------------------------------------------------------
-# Copione (Claude) e controllo
+# Copione (LLM) e controllo
 # ---------------------------------------------------------------------------
 
 ISTRUZIONI = """Sei il social media manager di Nerd Nostalgia, una pagina Instagram italiana per \
@@ -156,12 +162,30 @@ Rispondi SOLO con un oggetto JSON: {"indice": <numero>, "titolo": "...", "frasi"
 "domanda": "..."}"""
 
 
-def _chiama_claude(elenco: str) -> str:
-    chiave = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
+def _chiave(nome: str) -> str:
+    return (os.getenv(nome) or "").strip()
+
+
+def configurato() -> bool:
+    return bool(_chiave("GROQ_API_KEY") or _chiave("ANTHROPIC_API_KEY"))
+
+
+def _chiama_llm(elenco: str) -> str:
+    """Il testo della risposta: Groq (API compatibile OpenAI) se c'e' la
+    chiave, se no Claude."""
+    if _chiave("GROQ_API_KEY"):
+        r = requests.post("https://api.groq.com/openai/v1/chat/completions", timeout=90,
+                          headers={"Authorization": f"Bearer {_chiave('GROQ_API_KEY')}"},
+                          json={"model": os.getenv("GROQ_MODEL") or GROQ_MODELLO, "max_tokens": 2000,
+                                "response_format": {"type": "json_object"},
+                                "messages": [{"role": "system", "content": ISTRUZIONI},
+                                             {"role": "user", "content": elenco}]})
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"] or ""
     r = requests.post("https://api.anthropic.com/v1/messages", timeout=90,
-                      headers={"x-api-key": chiave, "anthropic-version": "2023-06-01",
+                      headers={"x-api-key": _chiave("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01",
                                "content-type": "application/json"},
-                      json={"model": os.getenv("ANTHROPIC_MODEL") or MODELLO, "max_tokens": 1000,
+                      json={"model": os.getenv("ANTHROPIC_MODEL") or CLAUDE_MODELLO, "max_tokens": 1000,
                             "system": ISTRUZIONI, "messages": [{"role": "user", "content": elenco}]})
     r.raise_for_status()
     return "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
@@ -189,11 +213,11 @@ def controlla(copione: dict, notizia: Dict[str, str]) -> Optional[str]:
 
 def copione(elenco_notizie: List[Dict[str, str]]) -> Optional[dict]:
     """La notizia scelta e il suo copione, controllato. None se nessuna va."""
-    if not elenco_notizie or not (os.getenv("ANTHROPIC_API_KEY") or "").strip():
+    if not elenco_notizie or not configurato():
         return None
     elenco = "\n\n".join(f"{i}. [{n['fonte']}] {n['titolo']}\n{n['testo']}" for i, n in enumerate(elenco_notizie))
     try:
-        risposta = _chiama_claude(elenco)
+        risposta = _chiama_llm(elenco)
         dati = json.loads(re.search(r"\{.*\}", risposta, re.S).group(0))
     except Exception as exc:  # noqa: BLE001
         LOGGER.warning("Copione della domenica non scritto: %s", exc)
