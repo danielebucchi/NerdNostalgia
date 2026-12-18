@@ -20,6 +20,8 @@ interface Status {
   has_credentials: boolean;
   can_start_consent: boolean;
   configured: boolean;
+  /** Permessi che il consenso dato non copre (marketing, analytics). */
+  permessi_mancanti?: string[];
 }
 
 interface SettingEntry {
@@ -217,7 +219,23 @@ export default function AdminEbayPage() {
             </Step>
             <Step done={status.configured} title="Account eBay collegato">
               {status.configured ? (
-                "Refresh token presente."
+                <>
+                  Refresh token presente.
+                  {(status.permessi_mancanti ?? []).length > 0 && (
+                    <span className="block text-pink-ink mt-1">
+                      ⚠ Il consenso non copre: {status.permessi_mancanti!.join(", ")}. Queste funzioni
+                      saltano finché non lo rifai.
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className={`btn text-sm mt-2 ${(status.permessi_mancanti ?? []).length > 0 ? "btn-primary" : "btn-ghost"}`}
+                    onClick={connect}
+                    disabled={!status.can_start_consent}
+                  >
+                    Rifai il consenso (aggiorna i permessi)
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"

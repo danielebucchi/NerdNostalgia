@@ -42,7 +42,28 @@ def status_check(_admin: User = Depends(require_admin)):
         "has_credentials": bool(eb._client_id() and eb._client_secret()),
         "can_start_consent": eb.can_start_consent(),
         "configured": eb.is_configured(),
+        "permessi_mancanti": _permessi_mancanti() if eb.is_configured() else [],
     }
+
+
+# I permessi chiesti a eBay oltre a quelli base: se il consenso e' di prima
+# che il sito li usasse, il rinnovo del token per quel gruppo fallisce
+# (invalid_scope) e quella funzione salta. Si rimedia rifacendo il consenso.
+PERMESSI_EXTRA = {
+    "sponsorizzazione delle inserzioni (marketing)": [eb.MARKETING_SCOPE],
+    "visite e traffico delle inserzioni (analytics)": [eb.ANALYTICS_SCOPE],
+}
+
+
+def _permessi_mancanti() -> list:
+    mancanti = []
+    for nome, extra in PERMESSI_EXTRA.items():
+        try:
+            eb._access_token(eb.SCOPES + extra)
+        except eb.EbayError as exc:
+            if exc.status in (400, 401, 403):
+                mancanti.append(nome)
+    return mancanti
 
 
 @router.get("/consent-url")
