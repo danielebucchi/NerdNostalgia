@@ -50,6 +50,10 @@ def test_piattaforma_dal_testo(testo, piattaforma):
     # 3DS: LNA-CTR-..., e la lineetta lunga letta al posto del trattino
     ("LNA-CTR-AEQP—-EUR", "CTR-AEQP-EUR", "Nintendo 3DS", "PAL"),
     ("LNA-CTR-AEQP-EUR", "CTR-AEQP-EUR", "Nintendo 3DS", "PAL"),
+    # GameCube: separatori sporchi dell'OCR sul testo curvo del disco
+    ("DL-DOL-GDKP-EUR", "DOL-GDKP-EUR", "GameCube", "PAL"),
+    ("DOL- -GDKP- EUR", "DOL-GDKP-EUR", "GameCube", "PAL"),
+    ("L-DOL. GDKP EUR", "DOL-GDKP-EUR", "GameCube", "PAL"),
 ])
 def test_codici_dal_testo(testo, codice, piattaforma, regione):
     trovato = vg.codici_dal_testo(testo)[0]
@@ -104,7 +108,7 @@ def test_proposta_da_annuncio_vinted():
         "Tom e Jerry Mousehunt Game Boy Color",
         "Cartuccia originale\nPiattaforma: Game Boy Color\nCodice: CGB-BTJP-EUR\nSpedizione rapida",
     )
-    assert p == {"nome": "Tom e Jerry Mousehunt", "piattaforma": "Game Boy Color", "regione": "PAL",
+    assert p == {"nome": "Tom e Jerry Mousehunt", "tipo": None, "piattaforma": "Game Boy Color", "regione": "PAL",
                  "completezza": None, "codice": "CGB-BTJP-EUR"}
 
 
@@ -166,7 +170,7 @@ def _c(codice):
 
 
 def test_ordina_codici_toglie_pezzi_e_rumore():
-    letti = [_c("DMG-RI"), _c("DMG-RDJ"), _c("DMG-RDJ"), _c("NTR-00"), _c("CGB-BTJP"), _c("CGB-BTJP-EUR")]
+    letti = [_c("DMG-RI"), _c("DMG-RDJ"), _c("DMG-RDJ"), _c("DMG-00"), _c("CGB-BTJP"), _c("CGB-BTJP-EUR")]
     assert [c["codice"] for c in vg.ordina_codici(letti)] == ["CGB-BTJP-EUR", "DMG-RDJ", "DMG-RI"]
 
 
@@ -249,3 +253,64 @@ def test_descrizione_vinted_senza_codice():
     d = vg.vinted_description("Racing Damashii", "Game Boy", "JPN", "sciolto")
     assert "Codice" not in d
     assert "Piattaforma: Game Boy" in d
+
+
+def test_numero_di_modello_non_e_il_codice():
+    """"MODEL No. DOL-006(EUR)" e' il modello del disco GameCube, uguale per
+    tutti i giochi: non conta, nemmeno letto storto ("DOL-ONG")."""
+    assert [c["codice"] for c in vg.codici_dal_testo("DL-DOL-GDKP-EUR\nMODEL No. DOL-006(EUR)")] == ["DOL-GDKP-EUR"]
+    assert vg.codici_dal_testo("MODEL No. DOL-ONG") == []
+
+
+def test_console_recenti_codice_di_quattro():
+    assert vg.codici_dal_testo("DOL-ONG") == []
+    assert vg.codici_dal_testo("CGB-BTJ") == []
+    assert [c["codice"] for c in vg.codici_dal_testo("DMG-RDJ")] == ["DMG-RDJ"]  # i Game Boy vecchi si'
+
+
+def test_punto_nel_testo_non_fa_codici():
+    assert vg.codici_dal_testo("Testato. Spedizione rapida") == []
+
+
+# ── Lotti ─────────────────────────────────────────────────────────
+
+GIOCHI_LOTTO = ["Skylanders Giants", "Skylanders Swap Force", "Skylanders Spyro's Adventure"]
+
+
+@pytest.mark.parametrize("titolo, nome", [
+    ("Tre giochi skylanders nintendo wii", "Skylanders"),
+    ("Lotto 5 giochi Pokemon nintendo ds", "Pokemon"),
+    ("2 giochi nintendo ds", None),
+])
+def test_proposta_lotto(titolo, nome):
+    p = vg.proposta_dal_testo(titolo)
+    assert p["tipo"] == "lotto" and p["nome"] == nome
+
+
+def test_gioco_singolo_non_e_lotto():
+    assert vg.proposta_dal_testo("Mario Kart 7 3DS")["tipo"] is None
+
+
+def test_testi_lotto():
+    assert vg.site_title("Skylanders", "Wii", "PAL", "completo", "lotto", GIOCHI_LOTTO) == \
+        "Wii · Lotto 3 giochi Skylanders (PAL, completi)"
+    assert vg.site_title("Pokemon", "Nintendo DS", None, "sciolto", "lotto", ["A", "B"]) == \
+        "Nintendo DS · Lotto 2 giochi Pokemon (solo cartucce)"
+    assert vg.vinted_title("Skylanders", "Wii", "PAL", None, "lotto", GIOCHI_LOTTO) == \
+        "lotto 3 giochi skylanders wii pal"
+    d = vg.vinted_description("Skylanders", "Wii", "PAL", "completo", "lotto", GIOCHI_LOTTO)
+    assert "Nel lotto:\n- Skylanders Giants\n- Skylanders Swap Force" in d
+
+
+def test_venduti_lotto_somma_le_mediane(monkeypatch):
+    mediane = {"Skylanders Giants": 6.0, "Skylanders Swap Force": 8.0, "Skylanders Spyro's Adventure": None}
+
+    def finto(nome, piattaforma, regione, completezza):
+        m = mediane[nome]
+        return None if m is None else {"avg": m, "median": m, "count": 3,
+                                       "sales": [{"title": nome, "price": m, "date": None, "url": None}]}
+    monkeypatch.setattr(vg, "venduti_ebay", finto)
+    r = vg.venduti_lotto(GIOCHI_LOTTO, "Wii", None, None)
+    assert r["median"] == 14.0
+    assert [g["mediana"] for g in r["per_gioco"]] == [6.0, 8.0, None]
+    assert r["sales"][0]["gioco"] == "Skylanders Giants"

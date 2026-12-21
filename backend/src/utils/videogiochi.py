@@ -77,14 +77,34 @@ REGIONI = ("PAL", "USA", "JPN")
 COMPLETEZZE = ("sciolto", "completo", "senza-manuale", "sigillato")
 
 # Tipo di pezzo → sottocategoria di Videogiochi, e ritorno.
-TIPI = {"gioco": "giochi", "console": "console", "accessorio": "accessori"}
+TIPI = {"gioco": "giochi", "console": "console", "accessorio": "accessori", "lotto": "giochi"}
 TIPO_DA_SLUG = {"console": "console", "accessori": "accessorio"}
+# I giochi di un lotto (piu' giochi venduti insieme), nei metadati
+# dell'articolo: c'e' la lista → e' un lotto.
+CHIAVE_LOTTO = "videogioco_lotto"
+
+
+def giochi_lotto(article) -> List[str]:
+    return list((article.article_metadata or {}).get(CHIAVE_LOTTO) or [])
 
 
 def tipo_articolo(article) -> str:
-    """gioco / console / accessorio, dalla categoria dell'articolo."""
+    """gioco / console / accessorio / lotto, dalla categoria dell'articolo
+    (e dalla lista dei giochi per il lotto)."""
+    if giochi_lotto(article):
+        return "lotto"
     slug = article.category.slug if article.category else None
     return TIPO_DA_SLUG.get(slug or "", "gioco")
+
+
+# "Tre giochi skylanders", "Lotto 5 giochi DS", "2 giochi nintendo ds".
+_NUMERI = r"\d+|due|tre|quattro|cinque|sei|sette|otto|nove|dieci"
+_RE_LOTTO = re.compile(rf"\b(lott[oi]|bundle|(?:{_NUMERI})\s+(?:giochi|videogiochi))\b", re.I)
+_RE_PAROLE_LOTTO = re.compile(rf"\b(lott[oi]|bundle|di|da|(?:{_NUMERI})|giochi|videogiochi)\b", re.I)
+
+
+def e_un_lotto(testo: Optional[str]) -> bool:
+    return bool(_RE_LOTTO.search(testo or ""))
 
 
 def _parola(alias: str, testo: str) -> Optional[re.Match]:
@@ -121,13 +141,19 @@ SUFFISSI_REGIONE = {
     "ESP": "PAL", "HOL": "PAL", "SCN": "PAL", "AUS": "PAL", "FRG": "PAL", "EEC": "PAL",
 }
 LETTERA_REGIONE = {"J": "JPN", "E": "USA"}
+# Dal Game Boy Color in poi il codice del gioco ha sempre quattro caratteri
+# (CGB-BTJP, DOL-GDKP, CTR-AEQP): tre sono una lettura sbagliata.
+PREFISSI_CODICE_4 = {"CGB", "AGB", "NTR", "TWL", "CTR", "KTR", "DOL", "RVL", "WUP", "HAC"}
+# "MODEL No. DOL-006(EUR)": il modello del disco o della console, uguale per
+# tutti i giochi, non il codice del gioco.
+RE_MODELLO = re.compile(r"MODEL\W{0,3}N[O0]\W{0,3}$")
 
 # Prima del suffisso il trattino l'OCR spesso lo legge come spazio, lo
 # perde o lo raddoppia ("DMG-AAUI ITA", "DMG-AAUIITA", "CTR-AEQP--EUR"):
 # li' e' facoltativo. I trattini lunghi li normalizza codici_dal_testo.
 RE_NINTENDO = re.compile(
     r"\b(" + "|".join(sorted(PREFISSI_NINTENDO, key=len, reverse=True)) + r")"
-    r"\s?-\s?([A-Z0-9]{2,4})(?:[\s-]{0,3}([A-Z]{3}))?\b"
+    r"\s?[-.][\s.-]{0,2}([A-Z0-9]{2,4})(?:[\s.-]{0,3}([A-Z]{3}))?\b"
 )
 
 # Switch: sulla cartuccia c'e' LA-H-XXXXX-REG (HAC-... e' sulla scatola).
@@ -179,6 +205,10 @@ def codici_dal_testo(testo: Optional[str]) -> List[Dict[str, Optional[str]]]:
     visti = set()
     for m in RE_NINTENDO.finditer(t):
         prefisso, codice, suffisso = m.group(1), m.group(2), m.group(3)
+        if prefisso in PREFISSI_CODICE_4 and len(codice) != 4:
+            continue
+        if t[m.end():m.end() + 1] == "(" or RE_MODELLO.search(t[max(0, m.start() - 12):m.start()]):
+            continue
         if suffisso and suffisso not in SUFFISSI_REGIONE:
             suffisso = None
         regione = SUFFISSI_REGIONE.get(suffisso or "")
@@ -297,8 +327,15 @@ def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None)
         or piattaforma_dal_testo(descrizione)
     regione = regione_dal_testo(titolo) or (codici[0]["regione"] if codici else None) \
         or regione_dal_testo(descrizione)
+    lotto = e_un_lotto(titolo)
+    nome = nome_dal_titolo(titolo)
+    if lotto:
+        # "Tre giochi skylanders" → "Skylanders"
+        nome = re.sub(r"\s+", " ", _RE_PAROLE_LOTTO.sub(" ", nome)).strip(" -–·,")
+        nome = nome[:1].upper() + nome[1:]
     return {
-        "nome": nome_dal_titolo(titolo) or None,
+        "nome": nome or None,
+        "tipo": "lotto" if lotto else None,
         "piattaforma": piattaforma,
         "regione": regione,
         "completezza": completezza_dal_testo(tutto),
@@ -315,12 +352,14 @@ def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None)
 #   codice e' scritto in verticale);
 # - un canale di colore alla volta: sulle etichette colorate il codice nero
 #   sparisce nel grigio (SCES-53312 su Soulcalibur III esce solo dal blu,
-#   DMG-AAUI-ITA su Pokemon Oro dal blu girato).
-# L'ordine e' il piu' veloce sulle foto di prova (dicembre 2026: dischi PS2,
-# cartucce Game Boy/Color/DS/3DS/Switch), a parita' di codici trovati.
+#   DMG-AAUI-ITA su Pokemon Oro dal blu girato);
+# - inclinata di poco: sui dischi GameCube il codice segue la curva del
+#   bordo (DL-DOL-GDKP-EUR esce solo a 7 gradi).
+# L'ordine e' il piu' veloce sulle foto di prova (dicembre 2026: dischi PS2
+# e GameCube, cartucce Game Boy/Color/DS/3DS/Switch), a parita' di codici.
 LATO_OCR = 2400
 RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
-PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("R", 0), ("L", 270), ("B", 270))
+PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("L", 7), ("L", -7), ("R", 0), ("L", 270), ("B", 270))
 # Una lettura di Tesseract per core (il server ne ha 4, un Mac 8 o piu').
 OCR_PARALLELI = min(8, os.cpu_count() or 4)
 # Oltre, ci si ferma con quello che si e' trovato: il codice si scrive a mano.
@@ -330,7 +369,9 @@ OCR_SECONDI = 45
 def _riquadri(grigio, rotazione: int) -> list:
     """I riquadri sovrapposti della foto, a grandezza naturale: si
     ingrandiscono (vedi _leggi) solo quelli che si leggono davvero."""
-    img = grigio.rotate(rotazione, expand=True) if rotazione else grigio
+    from PIL import Image
+
+    img = grigio.rotate(rotazione, expand=True, fillcolor=255, resample=Image.BICUBIC) if rotazione else grigio
     tw, th = img.width // RIQUADRI[0], img.height // RIQUADRI[1]
     out = []
     for y in range(0, img.height - th + 1, max(th // 2, 1)):
@@ -393,7 +434,7 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
     return sorted(unici, key=lambda c: (-_forza(c), -conta[c["codice"]]))
 
 
-def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
+def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None) -> Dict[str, object]:
     """Tesseract sulle foto, a riquadri (vedi sopra), fermandosi al primo
     codice credibile (non un pezzo di lettura come "DMG-RI"). Per arrivarci
     presto:
@@ -405,6 +446,8 @@ def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
     - dentro il passaggio, prima i riquadri con piu' dettaglio (vedi
       _dettaglio), a gruppi di uno per core: il codice e' fra quelli, e lo
       sfondo non si legge nemmeno.
+    `paralleli`: quante letture insieme (default una per core; la lettura
+    in blocco ne usa meno, per lasciare il server al sito).
     Ritorna i codici trovati (il primo il migliore) e il testo letto, per
     controllo. Senza Tesseract: niente codici e un avviso, il resto della
     scheda funziona lo stesso."""
@@ -429,7 +472,8 @@ def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
     testi: List[str] = []
     fine = time.monotonic() + OCR_SECONDI
     interrotta = trovato = False
-    with ThreadPoolExecutor(OCR_PARALLELI) as ex:
+    paralleli = paralleli or OCR_PARALLELI
+    with ThreadPoolExecutor(paralleli) as ex:
         for canale, rotazione in PASSAGGI:
             if time.monotonic() > fine:
                 interrotta = True
@@ -439,11 +483,11 @@ def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
                 base = img.convert("L") if canale == "L" else img.convert("RGB").getchannel(canale)
                 riquadri.extend(_riquadri(ImageOps.autocontrast(base, cutoff=1), rotazione))
             riquadri.sort(key=_dettaglio, reverse=True)
-            for inizio in range(0, len(riquadri), OCR_PARALLELI):
+            for inizio in range(0, len(riquadri), paralleli):
                 if time.monotonic() > fine:
                     interrotta = True
                     break
-                gruppo = riquadri[inizio:inizio + OCR_PARALLELI]
+                gruppo = riquadri[inizio:inizio + paralleli]
                 letture = list(ex.map(_leggi, gruppo))
                 testi.extend(letture)
                 # Il rumore ("CTR-005") non conta: ne' come codice ne' per fermarsi.
@@ -463,6 +507,10 @@ def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
 # ── Testi in vetrina ──────────────────────────────────────────────
 
 def etichetta_completezza(completezza: Optional[str], piattaforma: Optional[str], tipo: str = "gioco") -> str:
+    if tipo == "lotto":
+        supporti = "cartucce" if supporto(piattaforma) == CARTUCCIA else "dischi"
+        return {"sciolto": f"solo {supporti}", "completo": "completi", "senza-manuale": "senza manuale",
+                "sigillato": "sigillati"}.get(completezza or "", "")
     if tipo != "gioco":
         return {"sciolto": "senza scatola", "completo": "in scatola", "senza-manuale": "in scatola, senza manuale",
                 "sigillato": "sigillata" if tipo == "console" else "sigillato"}.get(completezza or "", "")
@@ -470,11 +518,20 @@ def etichetta_completezza(completezza: Optional[str], piattaforma: Optional[str]
             "senza-manuale": "senza manuale", "sigillato": "sigillato"}.get(completezza or "", "")
 
 
+def nome_vetrina(nome: str, tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
+    """Il nome del pezzo; per un lotto "Lotto 3 giochi Skylanders"."""
+    if tipo != "lotto":
+        return nome
+    quanti = len(giochi or [])
+    return " ".join(p for p in ("Lotto", f"{quanti} giochi" if quanti else "giochi", nome) if p)
+
+
 def site_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
-               completezza: Optional[str], tipo: str = "gioco") -> str:
+               completezza: Optional[str], tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
     """Es. "Game Boy Color · Tom e Jerry Mousehunt (PAL, solo cartuccia)":
-    la piattaforma in testa come il gioco nei titoli delle carte."""
-    titolo = " · ".join(p for p in (piattaforma, nome) if p)
+    la piattaforma in testa come il gioco nei titoli delle carte. Un lotto:
+    "Wii · Lotto 3 giochi Skylanders (PAL, completi)"."""
+    titolo = " · ".join(p for p in (piattaforma, nome_vetrina(nome, tipo, giochi)) if p)
     extra = [x for x in (regione, etichetta_completezza(completezza, piattaforma, tipo)) if x]
     if extra:
         titolo += f" ({', '.join(extra)})"
@@ -485,8 +542,13 @@ NOMI_REGIONE = {"PAL": "PAL (europea)", "USA": "NTSC-U (americana)", "JPN": "NTS
 
 
 def site_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                     completezza: Optional[str], codice: Optional[str], tipo: str = "gioco") -> str:
-    righe = [" — ".join(p for p in (nome, piattaforma) if p), ""]
+                     completezza: Optional[str], codice: Optional[str], tipo: str = "gioco",
+                     giochi: Optional[List[str]] = None) -> str:
+    righe = [" — ".join(p for p in (nome_vetrina(nome, tipo, giochi), piattaforma) if p), ""]
+    if tipo == "lotto" and giochi:
+        righe.append("Nel lotto:")
+        righe += [f"- {g}" for g in giochi]
+        righe.append("")
     if piattaforma:
         righe.append(f"Piattaforma: {piattaforma}")
     if regione:
@@ -501,16 +563,19 @@ def site_description(nome: str, piattaforma: Optional[str], regione: Optional[st
 
 
 def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                       completezza: Optional[str], tipo: str = "gioco") -> str:
+                       completezza: Optional[str], tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
     """La descrizione del sito senza il codice stampato: su Vinted non serve
     a chi compra, e chi copia l'annuncio non deve trovarlo pronto."""
-    return site_description(nome, piattaforma, regione, completezza, None, tipo)
+    return site_description(nome, piattaforma, regione, completezza, None, tipo, giochi)
 
 
 def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                 completezza: Optional[str], tipo: str = "gioco") -> str:
+                 completezza: Optional[str], tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
     """Le parole che si scrivono nella ricerca di Vinted: "Tom e Jerry
-    Mousehunt game boy color pal completo"."""
+    Mousehunt game boy color pal completo", "lotto 3 giochi skylanders wii pal"."""
+    nome = nome_vetrina(nome, tipo, giochi)
+    if tipo == "lotto":
+        nome = nome.lower()
     parti = [nome, (piattaforma or "").lower(), (regione or "").lower()]
     if completezza in ("completo", "sigillato"):
         parti.append(etichetta_completezza(completezza, piattaforma, tipo))
@@ -617,3 +682,22 @@ def riepilogo_manuale(prezzi: List[float]) -> Optional[dict]:
 
 def adesso_iso() -> str:
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0).isoformat()
+
+
+def venduti_lotto(giochi: List[str], piattaforma: Optional[str], regione: Optional[str],
+                  completezza: Optional[str]) -> Optional[dict]:
+    """Un lotto su eBay non si confronta (ognuno e' diverso): si cercano i
+    venduti di ogni gioco, e il riferimento e' la somma delle mediane. Chi
+    compra un lotto si aspetta di pagarlo un po' meno: il prezzo lo decide
+    una persona. Ogni voce di `per_gioco`: {gioco, mediana, quante}."""
+    per_gioco, vendite = [], []
+    for gioco in giochi:
+        r = venduti_ebay(gioco, piattaforma, regione, completezza)
+        per_gioco.append({"gioco": gioco, "mediana": r["median"] if r else None, "quante": r["count"] if r else 0})
+        if r:
+            vendite += [{**v, "gioco": gioco} for v in r["sales"]]
+    trovati = [g for g in per_gioco if g["mediana"] is not None]
+    if not trovati:
+        return None
+    somma = round(sum(g["mediana"] for g in trovati), 2)
+    return {"avg": somma, "median": somma, "count": len(vendite), "sales": vendite, "per_gioco": per_gioco}

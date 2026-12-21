@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
   type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type Tipo, videogiochi,
+  type StatoBlocco, type Tipo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
@@ -112,6 +112,7 @@ export default function VideogiochiPage() {
           Anche venduti e archiviati
         </label>
       </div>
+      <LetturaInBlocco onFinita={carica} />
       {esito && <p className="text-sm text-pink-ink mb-3">{esito}</p>}
       {pezzi === null && <p className="text-ink-soft text-sm">Carico…</p>}
       {pezzi !== null && pezzi.length === 0 && (
@@ -130,6 +131,11 @@ export default function VideogiochiPage() {
                 <p className="text-xs text-ink-soft">
                   {NOMI_TIPO[p.tipo]} · {STATO[p.status]}{p.price > 0 && ` · ${euro(p.price)}`}
                   {!p.completa && <span className="ml-2 chip chip-sky text-[11px]">da completare</span>}
+                  {!p.completa && p.lettura && (
+                    p.lettura.codici[0]
+                      ? <span className="ml-2 chip chip-mint text-[11px]">codice {p.lettura.codici[0].codice}</span>
+                      : <span className="ml-2 text-[11px]">· codice non trovato</span>
+                  )}
                 </p>
               </div>
               <span className="text-ink-soft">{aperto === p.id ? "▲" : "▼"}</span>
@@ -145,6 +151,96 @@ export default function VideogiochiPage() {
   );
 }
 
+/* Lettura del codice su tutti i pezzi da completare: gira sul server in
+ * sottofondo (ogni pezzo fino a 45 secondi), qui si segue l'avanzamento.
+ * Le letture finiscono nella proposta di ogni pezzo: la scheda la conferma
+ * una persona. */
+function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
+  const [stato, setStato] = useState<StatoBlocco | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [rileggi, setRileggi] = useState(false);
+  const inCorso = !!stato?.in_corso;
+
+  useEffect(() => { videogiochi.blocco().then(setStato).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!inCorso) return;
+    const t = setInterval(async () => {
+      try {
+        const s = await videogiochi.blocco();
+        setStato(s);
+        if (!s.in_corso) onFinita();
+      } catch (e) {
+        setErrore(msg(e));
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [inCorso, onFinita]);
+
+  async function avvia() {
+    setErrore(null);
+    try {
+      const s = await videogiochi.avviaBlocco(rileggi);
+      setStato(s);
+      if (!s.totale) setErrore(rileggi ? "Nessun pezzo da completare con foto." : "Nessun pezzo da leggere: sono già stati letti tutti.");
+    } catch (e) {
+      setErrore(msg(e));
+    }
+  }
+
+  async function ferma() {
+    try {
+      setStato(await videogiochi.fermaBlocco());
+    } catch (e) {
+      setErrore(msg(e));
+    }
+  }
+
+  return (
+    <div className="card p-3 mb-4 text-sm space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        {!inCorso && (
+          <>
+            <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={avvia}>
+              🔍 Leggi il codice di tutti i pezzi da completare
+            </button>
+            <label className="flex items-center gap-2 text-ink">
+              <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={rileggi}
+                onChange={(e) => setRileggi(e.target.checked)} />
+              anche quelli già letti
+            </label>
+          </>
+        )}
+        {inCorso && (
+          <>
+            <span className="text-ink">
+              Leggo {Math.min(stato!.fatti + 1, stato!.totale)}/{stato!.totale}
+              {stato!.attuale && <span className="text-ink-soft"> · {stato!.attuale}</span>}
+            </span>
+            <button type="button" className="btn btn-ghost text-xs ring-1 ring-ink/10" onClick={ferma}>Ferma</button>
+          </>
+        )}
+      </div>
+      {inCorso && (
+        <div className="h-1.5 rounded bg-ink/10 overflow-hidden">
+          <div className="h-full bg-lilac-deep transition-all"
+            style={{ width: `${(100 * stato!.fatti) / Math.max(stato!.totale, 1)}%` }} />
+        </div>
+      )}
+      {!inCorso && stato && stato.totale > 0 && (
+        <p className="text-ink-soft">
+          Ultima lettura: {stato.fatti}/{stato.totale} pezzi, codice trovato su {stato.con_codice}
+          {stato.fermato && " (fermata)"}{stato.errore && ` — errore: ${stato.errore}`}.
+          I codici sono nella proposta di ogni pezzo: apri il pezzo e salva la scheda.
+        </p>
+      )}
+      <p className="text-xs text-ink-soft">
+        Gira sul server anche chiudendo la pagina: fino a 45 secondi a pezzo, su metà dei core così il sito resta veloce.
+      </p>
+      {errore && <p className="text-pink-ink">{errore}</p>}
+    </div>
+  );
+}
+
 function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   pezzo: Pezzo;
   opzioni: Opzioni;
@@ -154,7 +250,9 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
 }) {
   // Il form parte dalla scheda salvata, se c'e'; se no dalla proposta.
   const base = pezzo.completa ? pezzo.scheda : pezzo.proposta;
-  const [tipo, setTipo] = useState<Tipo>(pezzo.tipo);
+  const [tipo, setTipo] = useState<Tipo>(pezzo.completa ? pezzo.tipo : (pezzo.tipo_proposto ?? pezzo.tipo));
+  // Lotto: un gioco per riga.
+  const [giochi, setGiochi] = useState((base.giochi ?? []).join("\n"));
   const [nome, setNome] = useState(base.nome ?? "");
   const [piattaforma, setPiattaforma] = useState(base.piattaforma ?? "");
   const [regione, setRegione] = useState<Regione | "">(base.regione ?? "");
@@ -196,7 +294,9 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
     const valore = prezzo.trim() ? Number(prezzo.replace(",", ".")) : null;
     const p = await videogiochi.salva(pezzo.id, {
       tipo, nome: nome.trim(), piattaforma: piattaforma.trim() || null, regione: regione || null,
-      completezza: completezza || null, codice: codice.trim() || null, aggiorna_titolo: aggiornaTitolo,
+      completezza: completezza || null, codice: codice.trim() || null,
+      giochi: tipo === "lotto" ? giochi.split("\n").map((g) => g.trim()).filter(Boolean) : null,
+      aggiorna_titolo: aggiornaTitolo,
       aggiorna_descrizione: aggiornaDescrizione, prezzo: valore && valore > 0 ? valore : null, pubblica,
     });
     onPezzo(p);
@@ -230,10 +330,19 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
             </select>
           </label>
           <label className="block">
-            <span className="text-xs text-ink-soft">Nome</span>
+            <span className="text-xs text-ink-soft">{tipo === "lotto" ? "Nome del lotto" : "Nome"}</span>
             <input className="input" value={nome} onChange={(e) => setNome(e.target.value)}
-              placeholder="Tom e Jerry Mousehunt" />
+              placeholder={tipo === "lotto" ? "Skylanders" : "Tom e Jerry Mousehunt"} />
           </label>
+          {tipo === "lotto" && (
+            <label className="block sm:col-span-2">
+              <span className="text-xs text-ink-soft">
+                Giochi nel lotto, uno per riga: finiscono nella descrizione, e il prezzo si cerca gioco per gioco
+              </span>
+              <textarea className="input h-24" value={giochi} onChange={(e) => setGiochi(e.target.value)}
+                placeholder={"Skylanders Giants\nSkylanders Swap Force\nSkylanders Spyro's Adventure"} />
+            </label>
+          )}
           <label className="block">
             <span className="text-xs text-ink-soft">Piattaforma</span>
             <input className="input" list="piattaforme" value={piattaforma}
@@ -343,12 +452,29 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
         </div>
         {v && (
           <>
-            <p>
-              Mediana <strong>{euro(v.mediana)}</strong> · media {euro(v.media)} · {v.quante} vendit{v.quante === 1 ? "a" : "e"}
-              {v.fonte === "manuale" && " (a mano)"}
-            </p>
+            {v.per_gioco ? (
+              <>
+                <ul className="text-xs space-y-0.5">
+                  {v.per_gioco.map((g) => (
+                    <li key={g.gioco}>
+                      {g.gioco}: {g.mediana != null ? <strong>{euro(g.mediana)}</strong> : <span className="text-ink-soft">nessuna vendita</span>}
+                      {g.quante > 0 && <span className="text-ink-soft"> ({g.quante})</span>}
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  Somma delle mediane <strong>{euro(v.mediana)}</strong>
+                  <span className="text-ink-soft text-xs"> · un lotto di solito si vende un po&apos; sotto</span>
+                </p>
+              </>
+            ) : (
+              <p>
+                Mediana <strong>{euro(v.mediana)}</strong> · media {euro(v.media)} · {v.quante} vendit{v.quante === 1 ? "a" : "e"}
+                {v.fonte === "manuale" && " (a mano)"}
+              </p>
+            )}
             <button type="button" className="btn btn-primary text-xs" onClick={() => setPrezzo(String(v.mediana))}>
-              Usa la mediana
+              {v.per_gioco ? "Usa la somma" : "Usa la mediana"}
             </button>
             <ul className="text-xs text-ink-soft space-y-0.5 max-h-48 overflow-y-auto">
               {v.vendite.filter((x) => x.title).map((x, i) => (

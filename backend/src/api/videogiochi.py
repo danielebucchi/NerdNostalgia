@@ -11,10 +11,15 @@ Il giro:
 4. il prezzo si cerca fra i venduti eBay (o si incollano a mano), e si
    pubblica.
 
+La lettura del codice si puo' lanciare anche su tutti i pezzi da completare
+insieme (leggi-tutti): gira in sottofondo, e ogni lettura resta
+sull'articolo e finisce nella proposta, da confermare uno per uno.
+
 Admin-only. NB: NIENTE `from __future__ import annotations` (vedi api/orders.py).
 """
 import io
 import logging
+import threading
 from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
 
@@ -29,7 +34,7 @@ from utils import card_pricing as cp
 from utils import ebay_client as eb
 from utils import storage
 from utils import videogiochi as vg
-from utils.session import get_db
+from utils.session import SessionLocal, get_db
 
 LOGGER = logging.getLogger("videogiochi_api")
 
@@ -37,9 +42,11 @@ router = APIRouter(prefix="/api/videogiochi", tags=["videogiochi"])
 
 MAX_FOTO = 8
 CHIAVE_PREZZI = "videogioco_prezzi"
+# L'ultima lettura del codice dalle foto: {codici, avviso, letta_il}.
+CHIAVE_LETTURA = "videogioco_lettura"
 TITOLO_BOZZA = "Videogioco da catalogare"
 
-Tipo = Literal["gioco", "console", "accessorio"]
+Tipo = Literal["gioco", "console", "accessorio", "lotto"]
 
 
 # ── Modelli ───────────────────────────────────────────────────────
@@ -50,6 +57,8 @@ class Scheda(BaseModel):
     regione: Optional[str] = None
     completezza: Optional[str] = None
     codice: Optional[str] = None
+    # Lotto: i giochi che contiene.
+    giochi: Optional[List[str]] = None
 
 
 class Venduti(BaseModel):
@@ -60,6 +69,15 @@ class Venduti(BaseModel):
     vendite: List[Dict[str, Any]]
     query: Optional[str] = None
     aggiornato: Optional[str] = None
+    # Lotto: la mediana di ogni gioco ({gioco, mediana, quante}); media e
+    # mediana qui sopra sono la somma.
+    per_gioco: Optional[List[Dict[str, Any]]] = None
+
+
+class Lettura(BaseModel):
+    codici: List[Dict[str, Optional[str]]] = []
+    avviso: Optional[str] = None
+    letta_il: Optional[str] = None
 
 
 class Pezzo(BaseModel):
@@ -70,12 +88,17 @@ class Pezzo(BaseModel):
     status: str
     images: List[str]
     tipo: Tipo
+    # Il tipo che suggerisce il titolo ("Tre giochi ..." → lotto), finche'
+    # la scheda non c'e'.
+    tipo_proposto: Optional[Tipo] = None
     scheda: Scheda
     # La scheda c'e' (nome e piattaforma confermati).
     completa: bool
     # Cosa dicono titolo e descrizione: per riempire il form la prima volta.
     proposta: Scheda
     venduti: Optional[Venduti] = None
+    # L'ultima lettura del codice dalle foto (anche quella in blocco).
+    lettura: Optional[Lettura] = None
     ebay_url: Optional[str] = None
     vinted_url: Optional[str] = None
     vinted_title: Optional[str] = None
@@ -106,6 +129,8 @@ class SchedaRequest(BaseModel):
     regione: Optional[Literal["PAL", "USA", "JPN"]] = None
     completezza: Optional[Literal["sciolto", "completo", "senza-manuale", "sigillato"]] = None
     codice: Optional[str] = Field(None, max_length=40)
+    # Lotto: i giochi che contiene (obbligatori col tipo lotto).
+    giochi: Optional[List[str]] = Field(None, max_length=30)
     aggiorna_titolo: bool = True
     # None = si rigenera solo se e' vuota o e' una bozza di qui: la
     # descrizione degli annunci Vinted e' scritta a mano e si tiene.
@@ -142,7 +167,8 @@ def _categoria_per_tipo(db: Session, tipo: str) -> Optional[int]:
 
 def _scheda(article: Article) -> Scheda:
     return Scheda(nome=article.game_title, piattaforma=article.game_platform, regione=article.game_region,
-                  completezza=article.game_completeness, codice=article.game_code)
+                  completezza=article.game_completeness, codice=article.game_code,
+                  giochi=vg.giochi_lotto(article) or None)
 
 
 def _venduti(article: Article) -> Optional[Venduti]:
@@ -160,16 +186,33 @@ def _to_pezzo(article: Article) -> Pezzo:
     titolo_vinted = None
     if completa:
         titolo_vinted = vg.vinted_title(article.game_title, article.game_platform, article.game_region,
-                                        article.game_completeness, vg.tipo_articolo(article))
-    proposta = Scheda() if article.title == TITOLO_BOZZA else Scheda(
-        **vg.proposta_dal_testo(article.title, article.description))
-    return Pezzo(
+                                        article.game_completeness, vg.tipo_articolo(article),
+                                        vg.giochi_lotto(article))
+    dal_testo = {} if article.title == TITOLO_BOZZA else vg.proposta_dal_testo(article.title, article.description)
+    tipo_proposto = dal_testo.pop("tipo", None)
+    proposta = Scheda(**dal_testo)
+    lettura = (article.article_metadata or {}).get(CHIAVE_LETTURA)
+    pezzo = Pezzo(
         id=article.id, title=article.title, description=article.description,
         price=float(article.price or 0), status=article.status.value, images=list(article.images or []),
-        tipo=vg.tipo_articolo(article), scheda=scheda, completa=completa, proposta=proposta,
-        venduti=_venduti(article), ebay_url=vg.ebay_sold_url(query) if query else None,
+        tipo=vg.tipo_articolo(article), tipo_proposto=None if completa else tipo_proposto,
+        scheda=scheda, completa=completa, proposta=proposta,
+        venduti=_venduti(article), lettura=Lettura(**lettura) if lettura else None,
+        ebay_url=vg.ebay_sold_url(query) if query else None,
         vinted_url=article.vinted_url, vinted_title=titolo_vinted,
     )
+    if lettura:
+        _proposta_con_codici(pezzo, lettura)
+    return pezzo
+
+
+def _salva_lettura(db: Session, article: Article, letture: Dict[str, Any]) -> None:
+    metadati = dict(article.article_metadata or {})
+    metadati[CHIAVE_LETTURA] = {"codici": letture.get("codici") or [], "avviso": letture.get("avviso"),
+                                "letta_il": vg.adesso_iso()}
+    article.article_metadata = metadati
+    db.commit()
+    db.refresh(article)
 
 
 def _pezzo_or_404(db: Session, article_id: int) -> Article:
@@ -236,8 +279,8 @@ def leggi_codice(article_id: int, db: Session = Depends(get_db), _admin: User = 
     viene (piattaforma, regione). Qualche secondo a foto."""
     article = _pezzo_or_404(db, article_id)
     letture = vg.leggi_codici(_leggi_foto(article))
+    _salva_lettura(db, article, letture)
     risposta = _to_pezzo(article)
-    _proposta_con_codici(risposta, letture)
     return PezzoConLetture(pezzo=risposta, letture=Letture(**letture))
 
 
@@ -273,8 +316,8 @@ def nuovo(
     db.commit()
     db.refresh(article)
     letture = vg.leggi_codici(grezze)
+    _salva_lettura(db, article, letture)
     risposta = _to_pezzo(article)
-    _proposta_con_codici(risposta, letture)
     return PezzoConLetture(pezzo=risposta, letture=Letture(**letture))
 
 
@@ -293,6 +336,15 @@ def salva_scheda(
     nome = payload.nome.strip()
     codice = (payload.codice or "").strip().upper() or None
     piattaforma = (payload.piattaforma or "").strip() or None
+    giochi = [g.strip()[:200] for g in (payload.giochi or []) if g.strip()] if payload.tipo == "lotto" else []
+    if payload.tipo == "lotto" and not giochi:
+        raise HTTPException(400, "Un lotto ha bisogno dell'elenco dei giochi")
+    metadati = dict(article.article_metadata or {})
+    if giochi:
+        metadati[vg.CHIAVE_LOTTO] = giochi
+    else:
+        metadati.pop(vg.CHIAVE_LOTTO, None)
+    article.article_metadata = metadati
     article.game_title = nome
     article.game_platform = piattaforma
     article.game_region = payload.regione
@@ -302,14 +354,14 @@ def salva_scheda(
 
     bozza = article.title == TITOLO_BOZZA
     if payload.aggiorna_titolo or bozza:
-        article.title = vg.site_title(nome, piattaforma, payload.regione, payload.completezza, payload.tipo)
+        article.title = vg.site_title(nome, piattaforma, payload.regione, payload.completezza, payload.tipo, giochi)
         article.titolo_a_mano = False
     aggiorna_descrizione = payload.aggiorna_descrizione
     if aggiorna_descrizione is None:
         aggiorna_descrizione = bozza or not article.description
     if aggiorna_descrizione:
         article.description = vg.site_description(nome, piattaforma, payload.regione, payload.completezza,
-                                                  codice, payload.tipo)
+                                                  codice, payload.tipo, giochi)
     if payload.prezzo is not None:
         article.price = payload.prezzo
 
@@ -342,13 +394,15 @@ def prezzi(
     _admin: User = Depends(require_admin),
 ):
     """I venduti eBay del gioco (stessa piattaforma, regione e confezione):
-    via API, o incollati a mano se l'API non c'e'. Restano sull'articolo
+    via API, o incollati a mano se l'API non c'e'. Un lotto: gioco per gioco,
+    e il riferimento e' la somma (vg.venduti_lotto). Restano sull'articolo
     fino alla prossima ricerca."""
     article = _pezzo_or_404(db, article_id)
     nome = article.game_title
     if not nome:
         raise HTTPException(400, "Prima la scheda: serve almeno il nome del gioco")
-    query = vg.ebay_query(nome, article.game_platform, article.game_region)
+    giochi = vg.giochi_lotto(article)
+    query = ", ".join(giochi) if giochi else vg.ebay_query(nome, article.game_platform, article.game_region)
     if payload.manuale and payload.manuale.strip():
         riepilogo = vg.riepilogo_manuale(cp.parse_manual_prices(payload.manuale))
         fonte = "manuale"
@@ -358,8 +412,12 @@ def prezzi(
         if not eb.has_app_credentials():
             raise HTTPException(503, "eBay non configurato: incolla i venduti a mano")
         try:
-            riepilogo = vg.venduti_ebay(nome, article.game_platform, article.game_region,
-                                        article.game_completeness)
+            if giochi:
+                riepilogo = vg.venduti_lotto(giochi, article.game_platform, article.game_region,
+                                             article.game_completeness)
+            else:
+                riepilogo = vg.venduti_ebay(nome, article.game_platform, article.game_region,
+                                            article.game_completeness)
         except eb.EbayError as exc:
             raise HTTPException(502, str(exc)) from exc
         fonte = "api"
@@ -368,7 +426,7 @@ def prezzi(
         metadati[CHIAVE_PREZZI] = {
             "fonte": fonte, "media": riepilogo["avg"], "mediana": riepilogo["median"],
             "quante": riepilogo["count"], "vendite": riepilogo["sales"], "query": query,
-            "aggiornato": vg.adesso_iso(),
+            "aggiornato": vg.adesso_iso(), "per_gioco": riepilogo.get("per_gioco"),
         }
     else:
         metadati.pop(CHIAVE_PREZZI, None)
@@ -376,3 +434,103 @@ def prezzi(
     db.commit()
     db.refresh(article)
     return _to_pezzo(article)
+
+
+# ── Lettura del codice in blocco ──────────────────────────────────
+#
+# Tutti i pezzi da completare, uno dopo l'altro, in un thread: ognuno costa
+# da qualche secondo a 45 (il tetto di leggi_codici), troppo per una
+# richiesta sola. La lettura resta su ogni articolo (CHIAVE_LETTURA) appena
+# fatta: un riavvio a meta' perde solo il pezzo in corso, e si riparte dai
+# non letti. Meta' dei core: il sito intanto deve rispondere.
+
+class StatoBlocco(BaseModel):
+    in_corso: bool = False
+    totale: int = 0
+    fatti: int = 0
+    con_codice: int = 0
+    attuale: Optional[str] = None
+    fermato: bool = False
+    errore: Optional[str] = None
+
+
+_STATO = StatoBlocco()
+_LOCK = threading.Lock()
+_FERMA = threading.Event()
+# Sostituibile nei test (sessione sullo stesso DB del test).
+_nuova_sessione = SessionLocal
+
+
+def _da_leggere(db: Session, rileggi: bool) -> List[int]:
+    q = (db.query(Article)
+         .filter(Article.category_id.in_(_id_categorie(db)),
+                 Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]),
+                 (Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
+         .order_by(Article.id.desc()))
+    return [a.id for a in q.all()
+            if a.images and (rileggi or not (a.article_metadata or {}).get(CHIAVE_LETTURA))]
+
+
+def _leggi_in_blocco(ids: List[int]) -> None:
+    paralleli = max(1, vg.OCR_PARALLELI // 2)
+    try:
+        for article_id in ids:
+            if _FERMA.is_set():
+                _STATO.fermato = True
+                break
+            db = _nuova_sessione()
+            try:
+                article = db.query(Article).filter(Article.id == article_id).first()
+                if article is None:
+                    continue
+                _STATO.attuale = article.title
+                letture = vg.leggi_codici(_leggi_foto(article), paralleli=paralleli)
+                _salva_lettura(db, article, letture)
+                if letture.get("codici"):
+                    _STATO.con_codice += 1
+            except Exception:  # noqa: BLE001 — un pezzo rotto non ferma gli altri
+                db.rollback()
+                LOGGER.exception("Lettura del codice dell'articolo %s fallita", article_id)
+            finally:
+                db.close()
+                _STATO.fatti += 1
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Lettura in blocco interrotta")
+        _STATO.errore = str(exc)
+    finally:
+        _STATO.in_corso = False
+        _STATO.attuale = None
+
+
+@router.get("/leggi-tutti", response_model=StatoBlocco)
+def stato_lettura_in_blocco(_admin: User = Depends(require_admin)):
+    return _STATO
+
+
+@router.post("/leggi-tutti", response_model=StatoBlocco, status_code=202)
+def lettura_in_blocco(
+    rileggi: bool = Query(False, description="Anche i pezzi gia' letti"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    """Legge il codice dalle foto di tutti i pezzi da completare (che non
+    hanno ancora una lettura, o tutti con `rileggi`). Torna subito: lo stato
+    si segue con GET."""
+    global _STATO
+    with _LOCK:
+        if _STATO.in_corso:
+            raise HTTPException(409, "Una lettura in blocco e' gia' in corso")
+        ids = _da_leggere(db, rileggi)
+        _FERMA.clear()
+        _STATO = StatoBlocco(in_corso=bool(ids), totale=len(ids))
+        if ids:
+            threading.Thread(target=_leggi_in_blocco, args=(ids,), daemon=True,
+                             name="videogiochi-leggi-tutti").start()
+    return _STATO
+
+
+@router.delete("/leggi-tutti", response_model=StatoBlocco)
+def ferma_lettura_in_blocco(_admin: User = Depends(require_admin)):
+    """Si ferma dopo il pezzo in corso."""
+    _FERMA.set()
+    return _STATO

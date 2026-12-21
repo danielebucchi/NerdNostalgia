@@ -162,3 +162,144 @@ def test_dettaglio_articolo_ha_i_testi_vinted(client, admin_headers, db_session,
 
 def test_solo_admin(client):
     assert client.get("/api/videogiochi/articoli").status_code in (401, 403)
+
+
+# ── Lettura in blocco ─────────────────────────────────────────────
+
+@pytest.fixture()
+def blocco_sincrono(monkeypatch, db_session):
+    """Il thread parte e finisce dentro la richiesta, sullo stesso DB."""
+    from sqlalchemy.orm import sessionmaker
+    from api import videogiochi as api_vg
+
+    class ThreadSubito:
+        def __init__(self, target, args=(), **kw):
+            self.target, self.args = target, args
+
+        def start(self):
+            self.target(*self.args)
+    monkeypatch.setattr(api_vg.threading, "Thread", ThreadSubito)
+    monkeypatch.setattr(api_vg, "_nuova_sessione", sessionmaker(bind=db_session.get_bind()))
+    monkeypatch.setattr(api_vg, "_STATO", api_vg.StatoBlocco())
+    return api_vg
+
+
+def _con_foto(db, admin_user, titolo, **kw):
+    a = Article(user_id=admin_user.id, title=titolo, price=10, status=ArticleStatus.PUBLISHED,
+                category_id=_cat(db, "giochi"), images=["https://example.com/x.webp"], **kw)
+    db.add(a)
+    db.commit()
+    return a
+
+
+def test_lettura_in_blocco(client, admin_headers, db_session, admin_user, blocco_sincrono, monkeypatch):
+    from utils import videogiochi as vg
+    letti = []
+
+    def finto(immagini, paralleli=None):
+        letti.append(paralleli)
+        return {"codici": vg.codici_dal_testo("CGB-BTJP-EUR"), "testo": ""}
+    monkeypatch.setattr(vg, "leggi_codici", finto)
+    da_leggere = _con_foto(db_session, admin_user, "Tom e Jerry Mousehunt")
+    gia_letto = _con_foto(db_session, admin_user, "Zelda gameboy",
+                          article_metadata={"videogioco_lettura": {"codici": [], "avviso": None}})
+    con_scheda = _con_foto(db_session, admin_user, "Mario", game_title="Mario", game_platform="Game Boy")
+    senza_foto = Article(user_id=admin_user.id, title="Senza foto", price=5, status=ArticleStatus.PUBLISHED,
+                         category_id=_cat(db_session, "giochi"), images=[])
+    db_session.add(senza_foto)
+    db_session.commit()
+
+    r = client.post("/api/videogiochi/leggi-tutti", headers=admin_headers)
+    assert r.status_code == 202, r.text
+    stato = client.get("/api/videogiochi/leggi-tutti", headers=admin_headers).json()
+    assert stato["totale"] == 1 and stato["fatti"] == 1 and stato["con_codice"] == 1
+    assert stato["in_corso"] is False
+    assert letti and letti[0] >= 1
+
+    db_session.expire_all()  # il thread ha scritto da un'altra sessione
+    pezzo = client.get(f"/api/videogiochi/articoli/{da_leggere.id}", headers=admin_headers).json()
+    assert pezzo["lettura"]["codici"][0]["codice"] == "CGB-BTJP-EUR"
+    assert pezzo["lettura"]["letta_il"]
+    # La lettura va nella proposta, la scheda resta da confermare
+    assert pezzo["proposta"]["codice"] == "CGB-BTJP-EUR"
+    assert pezzo["completa"] is False
+    for a in (gia_letto, con_scheda, senza_foto):
+        db_session.refresh(a)
+        assert "videogioco_lettura" not in (a.article_metadata or {}) or a.id == gia_letto.id
+
+
+def test_lettura_in_blocco_rileggi(client, admin_headers, db_session, admin_user, blocco_sincrono, monkeypatch):
+    from utils import videogiochi as vg
+    monkeypatch.setattr(vg, "leggi_codici", lambda immagini, paralleli=None: {"codici": [], "avviso": "x"})
+    _con_foto(db_session, admin_user, "Zelda gameboy",
+              article_metadata={"videogioco_lettura": {"codici": [], "avviso": None}})
+    r = client.post("/api/videogiochi/leggi-tutti?rileggi=true", headers=admin_headers).json()
+    assert r["totale"] == 1
+
+
+def test_lettura_in_blocco_una_alla_volta(client, admin_headers, blocco_sincrono):
+    blocco_sincrono._STATO.in_corso = True
+    assert client.post("/api/videogiochi/leggi-tutti", headers=admin_headers).status_code == 409
+
+
+def test_lettura_in_blocco_si_ferma(client, admin_headers, db_session, admin_user, blocco_sincrono, monkeypatch):
+    from utils import videogiochi as vg
+    chiamate = []
+
+    def finto(immagini, paralleli=None):
+        chiamate.append(1)
+        blocco_sincrono._FERMA.set()  # come se si premesse "ferma" durante il primo
+        return {"codici": [], "testo": ""}
+    monkeypatch.setattr(vg, "leggi_codici", finto)
+    for t in ("A ds", "B ds", "C ds"):
+        _con_foto(db_session, admin_user, t)
+    stato = client.post("/api/videogiochi/leggi-tutti", headers=admin_headers).json()
+    assert len(chiamate) == 1
+    assert stato["fermato"] is True and stato["fatti"] == 1
+
+
+# ── Lotti ─────────────────────────────────────────────────────────
+
+def test_lotto(client, admin_headers, db_session, admin_user, monkeypatch):
+    from utils import videogiochi as vg
+    a = Article(user_id=admin_user.id, title="Tre giochi skylanders nintendo wii", price=15,
+                status=ArticleStatus.PUBLISHED, category_id=_cat(db_session, "videogiochi"), images=[])
+    db_session.add(a)
+    db_session.commit()
+    p = client.get(f"/api/videogiochi/articoli/{a.id}", headers=admin_headers).json()
+    assert p["tipo_proposto"] == "lotto" and p["proposta"]["nome"] == "Skylanders"
+
+    giochi = ["Skylanders Giants", "Skylanders Swap Force", "Skylanders Spyro's Adventure"]
+    r = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "tipo": "lotto", "nome": "Skylanders", "piattaforma": "Wii", "regione": "PAL",
+        "completezza": "completo", "giochi": giochi + ["  "]})
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert p["tipo"] == "lotto" and p["tipo_proposto"] is None
+    assert p["title"] == "Wii · Lotto 3 giochi Skylanders (PAL, completi)"
+    assert p["scheda"]["giochi"] == giochi
+    assert p["vinted_title"] == "lotto 3 giochi skylanders wii pal completi"
+    db_session.refresh(a)
+    assert a.category_id == _cat(db_session, "giochi")
+
+    # Prezzo: gioco per gioco, la somma delle mediane
+    monkeypatch.setattr(vg, "venduti_ebay", lambda nome, *a, **k: {
+        "avg": 5.0, "median": 5.0, "count": 2, "sales": [{"title": nome, "price": 5.0, "date": None, "url": None}]})
+    v = client.post(f"/api/videogiochi/articoli/{a.id}/prezzi", headers=admin_headers, json={}).json()["venduti"]
+    assert v["mediana"] == 15.0 and len(v["per_gioco"]) == 3
+
+    # Dettaglio articolo: testi per Vinted del lotto
+    d = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
+    assert "Nel lotto:" in d["vinted_description"]
+
+    # Tornare a gioco singolo toglie la lista
+    p = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "tipo": "gioco", "nome": "Skylanders Giants", "piattaforma": "Wii"}).json()
+    assert p["tipo"] == "gioco" and p["scheda"]["giochi"] is None
+
+
+def test_lotto_senza_giochi_no(client, admin_headers, db_session, admin_user):
+    a = _da_vinted(db_session, admin_user)
+    r = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers,
+                   json={"tipo": "lotto", "nome": "Skylanders", "piattaforma": "Wii", "giochi": []})
+    assert r.status_code == 400

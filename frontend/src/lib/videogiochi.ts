@@ -4,7 +4,7 @@ import { adminApi } from "@/lib/admin-api";
  * — nome, piattaforma, regione, confezione, codice stampato — da cui si
  * rigenerano titolo e descrizione del sito, e il prezzo dai venduti eBay. */
 
-export type Tipo = "gioco" | "console" | "accessorio";
+export type Tipo = "gioco" | "console" | "accessorio" | "lotto";
 export type Regione = "PAL" | "USA" | "JPN";
 export type Completezza = "sciolto" | "completo" | "senza-manuale" | "sigillato";
 
@@ -14,6 +14,8 @@ export interface Scheda {
   regione: Regione | null;
   completezza: Completezza | null;
   codice: string | null;
+  /** Lotto: i giochi che contiene. */
+  giochi?: string[] | null;
 }
 
 export interface Vendita {
@@ -31,6 +33,25 @@ export interface Venduti {
   vendite: Vendita[];
   query?: string | null;
   aggiornato?: string | null;
+  /** Lotto: la mediana di ogni gioco; mediana e media sono la somma. */
+  per_gioco?: { gioco: string; mediana: number | null; quante: number }[] | null;
+}
+
+export interface LetturaSalvata {
+  codici: { codice: string; piattaforma: string | null; regione: Regione | null }[];
+  avviso: string | null;
+  letta_il: string | null;
+}
+
+/** Lettura del codice su tutti i pezzi da completare, in sottofondo. */
+export interface StatoBlocco {
+  in_corso: boolean;
+  totale: number;
+  fatti: number;
+  con_codice: number;
+  attuale: string | null;
+  fermato: boolean;
+  errore: string | null;
 }
 
 export interface Pezzo {
@@ -41,11 +62,15 @@ export interface Pezzo {
   status: "DRAFT" | "PUBLISHED" | "SOLD" | "ARCHIVED";
   images: string[];
   tipo: Tipo;
+  /** Il tipo che suggerisce il titolo ("Tre giochi ..." → lotto), finché la scheda non c'è. */
+  tipo_proposto: Tipo | null;
   scheda: Scheda;
   completa: boolean;
   /** Cosa dicono titolo, descrizione e (dopo la lettura) il codice nelle foto. */
   proposta: Scheda;
   venduti: Venduti | null;
+  /** L'ultima lettura del codice dalle foto (anche quella in blocco). */
+  lettura: LetturaSalvata | null;
   ebay_url: string | null;
   vinted_url: string | null;
   vinted_title: string | null;
@@ -71,6 +96,7 @@ export interface SchedaRequest {
   regione: Regione | null;
   completezza: Completezza | null;
   codice: string | null;
+  giochi: string[] | null;
   aggiorna_titolo: boolean;
   aggiorna_descrizione: boolean;
   prezzo: number | null;
@@ -84,7 +110,9 @@ export const NOMI_COMPLETEZZA: Record<Completezza, string> = {
   sigillato: "Sigillato",
 };
 
-export const NOMI_TIPO: Record<Tipo, string> = { gioco: "Gioco", console: "Console", accessorio: "Accessorio" };
+export const NOMI_TIPO: Record<Tipo, string> = {
+  gioco: "Gioco", console: "Console", accessorio: "Accessorio", lotto: "Lotto di giochi",
+};
 
 export const videogiochi = {
   opzioni: () => adminApi.get<Opzioni>("/api/videogiochi/opzioni"),
@@ -98,6 +126,9 @@ export const videogiochi = {
   leggiCodice: (id: number) =>
     adminApi.post<{ pezzo: Pezzo; letture: Letture }>(`/api/videogiochi/articoli/${id}/leggi-codice`, {}),
   salva: (id: number, scheda: SchedaRequest) => adminApi.put<Pezzo>(`/api/videogiochi/articoli/${id}/scheda`, scheda),
+  blocco: () => adminApi.get<StatoBlocco>("/api/videogiochi/leggi-tutti"),
+  avviaBlocco: (rileggi: boolean) => adminApi.post<StatoBlocco>(`/api/videogiochi/leggi-tutti?rileggi=${rileggi}`, {}),
+  fermaBlocco: () => adminApi.delete<StatoBlocco>("/api/videogiochi/leggi-tutti"),
   prezzi: (id: number, manuale?: string) =>
     adminApi.post<Pezzo>(`/api/videogiochi/articoli/${id}/prezzi`, { manuale: manuale ?? null }),
 };

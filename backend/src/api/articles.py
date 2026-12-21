@@ -709,10 +709,11 @@ def get_article(
         # da copiare su Vinted, come per le carte.
         from utils import videogiochi as vg
         tipo = vg.tipo_articolo(article)
+        giochi = vg.giochi_lotto(article)
         risposta.vinted_title = vg.vinted_title(article.game_title, article.game_platform, article.game_region,
-                                                article.game_completeness, tipo)
+                                                article.game_completeness, tipo, giochi)
         risposta.vinted_description = vg.vinted_description(
-            article.game_title, article.game_platform, article.game_region, article.game_completeness, tipo)
+            article.game_title, article.game_platform, article.game_region, article.game_completeness, tipo, giochi)
     if carta is None and article.price is not None and float(article.price) > 0:
         # Videogiochi e il resto: la stessa regola delle carte sul prezzo del
         # sito. Su Vinted si tratta allo stesso modo, e partire dal prezzo
