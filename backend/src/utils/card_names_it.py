@@ -143,6 +143,36 @@ def _pokemon(nome_set: Optional[str], codice: Optional[str]) -> Tuple[Optional[s
     return nome_it, set_it
 
 
+# Carte dei set Wizards (2000-2003) e dei primi EX che TCGdex non ha in
+# italiano ne' in un altro set: i nomi stampati, dalle liste delle
+# espansioni di Pokemon Central (wiki.pokemoncentral.it, dicembre 2026).
+NOMI_VECCHI = {
+    "Digger": "Scavatrappole",
+    "Imposter Oak's Revenge": "La Vendetta del Professor Oak, l'Impostore",
+    "Goop Gas Attack": "Gas stupidifero",
+    "Full Heal Energy": "Energia Recupero Totale",
+    "Gambler": "Gioco d'Azzardo",
+    "Mysterious Fossil": "Fossile Misterioso",
+    "Card-Flip Game": "Gioco Scopri-Carta",
+    "Crystal Shard": "Frammento Cristallino",
+    "EXP.ALL": "Distribuzione di Esperienza",
+    "Multi Energy": "Multienergia",
+}
+# Le Pokemon "Dark X", "Light X", "Shining X" in italiano si chiamano
+# uguale (Pokemon Central: "Dark Dragonair", "Dark Wigglytuff").
+PREFISSI_UGUALI = ("Dark ", "Light ", "Shining ")
+
+
+def _nome_vecchio(nome_inglese: Optional[str]) -> Optional[str]:
+    if not nome_inglese:
+        return None
+    if nome_inglese in NOMI_VECCHI:
+        return NOMI_VECCHI[nome_inglese]
+    if nome_inglese.startswith(PREFISSI_UGUALI):
+        return nome_inglese
+    return None
+
+
 def _nome_da_altri_set(nome_inglese: Optional[str]) -> Optional[str]:
     """Nome italiano preso da un'altra espansione dove la stessa carta esiste
     in italiano. Serve per i set vecchi (EX, Platinum), di cui TCGdex ha il
@@ -210,7 +240,7 @@ def cerca(game_id: Optional[int], nome_set: Optional[str], codice: Optional[str]
     try:
         if game_id == POKEMON:
             nome_it, set_it = _pokemon(nome_set, codice or numero)
-            return nome_it or _nome_da_altri_set(nome_inglese), set_it
+            return nome_it or _nome_vecchio(nome_inglese) or _nome_da_altri_set(nome_inglese), set_it
         if game_id == MAGIC:
             return _magic(codice_set, numero or _numero(codice)), None
         if game_id == YUGIOH:

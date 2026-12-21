@@ -65,3 +65,10 @@ def test_trainer_name_from_another_set_when_the_set_has_none(monkeypatch):
     monkeypatch.setattr(cn, "_get", finto)
     assert cn.cerca(5, "EX Crystal Guardians", "090/100", nome_inglese="Switch") == \
         ("Scambio", "EX Guardiani dei Cristalli")
+
+
+def test_nomi_delle_carte_wizards_che_tcgdex_non_ha():
+    from utils import card_names_it as cn
+    assert cn._nome_vecchio("Goop Gas Attack") == "Gas stupidifero"
+    assert cn._nome_vecchio("Dark Raticate") == "Dark Raticate"
+    assert cn._nome_vecchio("Pikachu") is None
