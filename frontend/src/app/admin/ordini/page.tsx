@@ -120,6 +120,8 @@ export default function AdminOrdersPage() {
     if (dallIndirizzo) setFilterStatus(dallIndirizzo);
   }, []);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  // Ordine spedito di cui si sta correggendo il tracking.
+  const [correggi, setCorreggi] = useState<number | null>(null);
 
   async function reload() {
     setLoading(true);
@@ -153,6 +155,30 @@ export default function AdminOrdersPage() {
         ...extra,
       });
       setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Tracking sbagliato su un ordine gia' spedito: si salva quello giusto e
+   *  il compratore riceve un'email col codice nuovo (lo manda il server). */
+  async function correggiTracking(o: Order) {
+    const bozza = tracking[o.id];
+    const code = (bozza?.code ?? o.tracking_code ?? "").trim();
+    if (!code) return;
+    if (!confirm(`Salvare il codice ${code} e mandare a ${o.buyer_email} l'email con il tracking aggiornato?`)) return;
+    setBusy(o.id);
+    setError(null);
+    try {
+      const updated = await adminApi.patch<Order>(`/api/orders/${o.id}`, {
+        tracking_carrier: bozza?.carrier ?? o.tracking_carrier ?? "",
+        tracking_code: code,
+        tracking_url: bozza?.url ?? o.tracking_url ?? "",
+      });
+      setOrders((prev) => prev.map((x) => (x.id === o.id ? updated : x)));
+      setCorreggi(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -579,7 +605,54 @@ export default function AdminOrdersPage() {
                         </div>
                       )}
 
-                      {o.tracking_code && o.status !== "PAID" && (
+                      {(o.status === "SHIPPED" || o.status === "COMPLETED") && correggi === o.id && (
+                        <div className="rounded-xl bg-sky-soft/40 ring-1 ring-sky-deep/30 p-3 mb-3 space-y-2">
+                          <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+                            Correggi il tracking
+                          </p>
+                          {(["carrier", "code", "url"] as const).map((campo) => (
+                            <label key={campo} className="block">
+                              <span className="text-[11px] text-ink-soft">
+                                {campo === "carrier" ? "Corriere" : campo === "code" ? "Codice di tracciamento *" : "Link per seguire la spedizione"}
+                              </span>
+                              <input
+                                type={campo === "url" ? "url" : "text"}
+                                value={tracking[o.id]?.[campo] ?? (campo === "carrier" ? o.tracking_carrier : campo === "code" ? o.tracking_code : o.tracking_url) ?? ""}
+                                onChange={(e) =>
+                                  setTracking((t) => ({
+                                    ...t,
+                                    [o.id]: {
+                                      carrier: t[o.id]?.carrier ?? o.tracking_carrier ?? "",
+                                      code: t[o.id]?.code ?? o.tracking_code ?? "",
+                                      url: t[o.id]?.url ?? o.tracking_url ?? "",
+                                      [campo]: e.target.value,
+                                    },
+                                  }))
+                                }
+                                className="input mt-0.5"
+                              />
+                            </label>
+                          ))}
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              className="btn btn-primary text-sm disabled:opacity-40"
+                              disabled={busy === o.id || !(tracking[o.id]?.code ?? o.tracking_code ?? "").trim()}
+                              onClick={() => correggiTracking(o)}
+                            >
+                              Salva e avvisa il cliente
+                            </button>
+                            <button type="button" className="btn btn-ghost text-sm" onClick={() => setCorreggi(null)}>
+                              Annulla
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-ink-soft">
+                            Il cliente riceve un&apos;email: c&apos;è stato un errore e questo è il codice aggiornato.
+                          </p>
+                        </div>
+                      )}
+
+                      {o.tracking_code && o.status !== "PAID" && correggi !== o.id && (
                         <p className="text-xs text-ink-soft mb-3">
                           📦 Tracking:{" "}
                           <strong className="text-ink">{o.tracking_code}</strong>
@@ -595,6 +668,18 @@ export default function AdminOrdersPage() {
                               >
                                 segui la spedizione ↗
                               </a>
+                            </>
+                          )}
+                          {(o.status === "SHIPPED" || o.status === "COMPLETED") && (
+                            <>
+                              {" · "}
+                              <button
+                                type="button"
+                                className="underline font-semibold text-ink"
+                                onClick={() => setCorreggi(o.id)}
+                              >
+                                ✏️ correggi
+                              </button>
                             </>
                           )}
                         </p>

@@ -687,6 +687,9 @@ def update_order(
     # leggere un ordine gia' scritto, non uno a meta'.
     _avvisa_spedizione = None
     _invita_recensione = None
+    _tracking_corretto = None
+    tracking_prima = (order.tracking_carrier, order.tracking_code, order.tracking_url)
+    gia_spedito = order.status in (OrderStatus.SHIPPED, OrderStatus.COMPLETED)
 
     # Il tracking si salva prima di valutare il cambio di stato: cosi' si
     # puo' mandare codice e "SPEDITO" nella stessa richiesta.
@@ -696,6 +699,16 @@ def update_order(
         order.tracking_code = payload.tracking_code.strip() or None
     if payload.tracking_url is not None:
         order.tracking_url = _link_tracciamento(payload.tracking_url)
+
+    # Tracking corretto su un pacco gia' partito: il compratore ha il codice
+    # sbagliato, gli arriva quello nuovo con le scuse. Senza codice no: un
+    # pacco spedito resta tracciabile.
+    if gia_spedito and (order.tracking_carrier, order.tracking_code, order.tracking_url) != tracking_prima:
+        if not (order.tracking_code or "").strip():
+            order.tracking_carrier, order.tracking_code, order.tracking_url = tracking_prima
+            raise HTTPException(status_code=400,
+                                detail="Un ordine spedito deve avere il codice di tracciamento.")
+        _tracking_corretto = order.id
 
     if payload.status is not None and payload.status != order.status:
         # Senza codice di tracciamento non si marca spedito: un pacco gia'
@@ -761,6 +774,10 @@ def update_order(
     if _invita_recensione is not None:
         from utils import mailer
         mailer.review_invite(_invita_recensione)
+    if _tracking_corretto is not None:
+        from utils import mailer
+        mailer.tracking_correction(_tracking_corretto)
+        LOGGER.info("Ordine %s: tracking corretto (%s), il compratore viene avvisato", order.id, order.tracking_code)
 
     return order
 

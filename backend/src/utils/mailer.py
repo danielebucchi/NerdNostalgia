@@ -82,6 +82,13 @@ def shipping_notice(order_id: int) -> None:
     _with_order(order_id, send_shipping_notice, "spedizione")
 
 
+def tracking_correction(order_id: int) -> None:
+    """Al compratore: il codice di tracciamento mandato era sbagliato, ecco
+    quello giusto."""
+    from utils.email import send_tracking_correction
+    _with_order(order_id, send_tracking_correction, "tracking-corretto")
+
+
 def welcome(user_id: int) -> None:
     """A chi si e' appena registrato."""
     if not _emails_enabled():
