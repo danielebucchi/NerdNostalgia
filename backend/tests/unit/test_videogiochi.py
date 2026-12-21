@@ -175,31 +175,35 @@ def test_ordina_codici_sony_sicuro():
     assert [c["codice"] for c in vg.ordina_codici([_c("NUS-NS"), _c("SLES-02965")])] == ["SLES-02965", "NUS-NS"]
 
 
-def test_leggi_codici_un_passaggio_alla_volta(monkeypatch):
-    """Il codice e' nella seconda foto, al primo passaggio: si legge la
-    prima foto col solo primo passaggio, poi la seconda, e ci si ferma
-    (prima la prima foto si leggeva con tutti i passaggi)."""
+def test_leggi_codici_prima_i_riquadri_col_testo(monkeypatch):
+    """Il codice e' nella seconda foto: i riquadri si leggono dal piu'
+    dettagliato, a gruppi di uno per core, e ci si ferma al primo codice
+    credibile. Lo sfondo uniforme non si legge."""
     import io
-    from PIL import Image
+    from PIL import Image, ImageDraw
     from utils import card_ocr
 
     monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(vg, "OCR_PARALLELI", 2)
     letture = []
 
     def finto(img, psm, whitelist=None):
-        letture.append(img.getpixel((0, 0)))
-        return "CTR-AEQP-EUR" if img.getpixel((0, 0)) < 100 else "rumore"
+        letture.append(img)
+        return "CTR-AEQP-EUR" if vg._dettaglio(img) > 0 else "rumore"
     monkeypatch.setattr(card_ocr, "_tesseract", finto)
 
-    def foto(colore):
+    def foto(righe):
+        img = Image.new("RGB", (300, 400), "white")
+        if righe:  # "testo": righe nere in un angolo
+            d = ImageDraw.Draw(img)
+            for y in range(10, 80, 6):
+                d.line((10, y, 90, y), fill="black", width=2)
         buf = io.BytesIO()
-        Image.new("RGB", (300, 400), colore).save(buf, format="JPEG")
+        img.save(buf, format="PNG")
         return buf.getvalue()
-    # Prima foto chiara (niente codice), seconda scura (il codice)
-    r = vg.leggi_codici([foto("white"), foto("black"), foto("white")])
+    r = vg.leggi_codici([foto(False), foto(True), foto(False)])
     assert r["codici"][0]["codice"] == "CTR-AEQP-EUR"
-    riquadri = len(vg._riquadri(Image.new("L", (300, 400)), 0))
-    assert len(letture) == 2 * riquadri  # primo passaggio, solo le prime due foto
+    assert len(letture) == 2  # un solo gruppo: il riquadro col testo era il primo
 
 
 def test_leggi_codici_senza_tesseract(monkeypatch):

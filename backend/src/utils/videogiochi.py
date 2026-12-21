@@ -311,13 +311,16 @@ def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None)
 # Il codice e' piccolo e su una foto intera Tesseract non lo vede: la foto
 # si legge a riquadri sovrapposti, ingranditi. Si prova in quest'ordine,
 # fermandosi al primo passaggio che trova un codice:
-# - in grigio, dritta;
+# - in grigio, dritta e girata (sulle cartucce Game Boy Color/Advance il
+#   codice e' scritto in verticale);
 # - un canale di colore alla volta: sulle etichette colorate il codice nero
-#   sparisce nel grigio (SCES-53312 su Soulcalibur III esce solo dal blu);
-# - girata: sulle cartucce Game Boy Color/Advance e' scritto in verticale.
+#   sparisce nel grigio (SCES-53312 su Soulcalibur III esce solo dal blu,
+#   DMG-AAUI-ITA su Pokemon Oro dal blu girato).
+# L'ordine e' il piu' veloce sulle foto di prova (dicembre 2026: dischi PS2,
+# cartucce Game Boy/Color/DS/3DS/Switch), a parita' di codici trovati.
 LATO_OCR = 2400
 RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
-PASSAGGI = (("L", 0), ("B", 0), ("R", 0), ("L", 90), ("B", 90), ("L", 270), ("B", 270))
+PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("R", 0), ("L", 270), ("B", 270))
 # Una lettura di Tesseract per core (il server ne ha 4, un Mac 8 o piu').
 OCR_PARALLELI = min(8, os.cpu_count() or 4)
 # Oltre, ci si ferma con quello che si e' trovato: il codice si scrive a mano.
@@ -325,16 +328,34 @@ OCR_SECONDI = 45
 
 
 def _riquadri(grigio, rotazione: int) -> list:
-    from PIL import Image
-
+    """I riquadri sovrapposti della foto, a grandezza naturale: si
+    ingrandiscono (vedi _leggi) solo quelli che si leggono davvero."""
     img = grigio.rotate(rotazione, expand=True) if rotazione else grigio
     tw, th = img.width // RIQUADRI[0], img.height // RIQUADRI[1]
     out = []
     for y in range(0, img.height - th + 1, max(th // 2, 1)):
         for x in range(0, img.width - tw + 1, max(tw // 2, 1)):
-            r = img.crop((x, y, x + tw, y + th))
-            out.append(r.resize((r.width * 2, r.height * 2), Image.LANCZOS))
+            out.append(img.crop((x, y, x + tw, y + th)))
     return out
+
+
+def _leggi(riquadro) -> str:
+    """Tesseract sul riquadro ingrandito due volte: il codice e' piccolo."""
+    from PIL import Image
+
+    from utils import card_ocr
+
+    grande = riquadro.resize((riquadro.width * 2, riquadro.height * 2), Image.LANCZOS)
+    return card_ocr._tesseract(grande, psm=11)
+
+
+def _dettaglio(riquadro) -> float:
+    """Quanti bordi ha un riquadro: il testo ne ha tanti, il tavolo e la
+    plastica della custodia pochi. Serve a leggere prima i riquadri dove e'
+    probabile che stia il codice."""
+    from PIL import ImageFilter, ImageStat
+
+    return ImageStat.Stat(riquadro.reduce(2).filter(ImageFilter.FIND_EDGES)).mean[0]
 
 
 def _sony(codice: str) -> bool:
@@ -373,16 +394,20 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
 
 
 def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
-    """Tesseract sulle foto, a riquadri (vedi sopra). Un passaggio alla
-    volta su TUTTE le foto, dal piu' semplice: il codice leggibile esce
-    quasi sempre al primo, in qualunque foto sia. Foto per foto, una foto
-    senza codice si mangiava tutto il tempo coi passaggi difficili prima di
-    arrivare a quella buona (Ben 10 Omniverse 2 in produzione: 43 secondi
-    sulla prima foto, codice nella terza). Ci si ferma al primo codice
-    credibile (non un pezzo di lettura come "DMG-RI"). Ritorna i codici
-    trovati (il primo il migliore) e il testo letto, per controllo. Senza
-    Tesseract: niente codici e un avviso, il resto della scheda funziona
-    lo stesso."""
+    """Tesseract sulle foto, a riquadri (vedi sopra), fermandosi al primo
+    codice credibile (non un pezzo di lettura come "DMG-RI"). Per arrivarci
+    presto:
+    - un passaggio alla volta su TUTTE le foto, dal piu' semplice: il codice
+      leggibile esce quasi sempre al primo, in qualunque foto sia (foto per
+      foto, una foto senza codice si mangiava il tempo coi passaggi difficili:
+      Ben 10 Omniverse 2 in produzione, 43 secondi sulla prima foto, codice
+      nella terza);
+    - dentro il passaggio, prima i riquadri con piu' dettaglio (vedi
+      _dettaglio), a gruppi di uno per core: il codice e' fra quelli, e lo
+      sfondo non si legge nemmeno.
+    Ritorna i codici trovati (il primo il migliore) e il testo letto, per
+    controllo. Senza Tesseract: niente codici e un avviso, il resto della
+    scheda funziona lo stesso."""
     from concurrent.futures import ThreadPoolExecutor
 
     from PIL import ImageOps
@@ -402,29 +427,31 @@ def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
         foto.append(img)
     letti: List[Dict[str, Optional[str]]] = []
     testi: List[str] = []
-    # Le foto in cui un codice e' gia' uscito non si rileggono.
-    da_leggere = list(range(len(foto)))
     fine = time.monotonic() + OCR_SECONDI
-    interrotta = False
+    interrotta = trovato = False
     with ThreadPoolExecutor(OCR_PARALLELI) as ex:
         for canale, rotazione in PASSAGGI:
-            for i in list(da_leggere):
+            if time.monotonic() > fine:
+                interrotta = True
+                break
+            riquadri = []
+            for img in foto:
+                base = img.convert("L") if canale == "L" else img.convert("RGB").getchannel(canale)
+                riquadri.extend(_riquadri(ImageOps.autocontrast(base, cutoff=1), rotazione))
+            riquadri.sort(key=_dettaglio, reverse=True)
+            for inizio in range(0, len(riquadri), OCR_PARALLELI):
                 if time.monotonic() > fine:
                     interrotta = True
                     break
-                img = foto[i]
-                base = img.convert("L") if canale == "L" else img.convert("RGB").getchannel(canale)
-                grigio = ImageOps.autocontrast(base, cutoff=1)
-                letture = list(ex.map(lambda r: card_ocr._tesseract(r, psm=11), _riquadri(grigio, rotazione)))
+                gruppo = riquadri[inizio:inizio + OCR_PARALLELI]
+                letture = list(ex.map(_leggi, gruppo))
                 testi.extend(letture)
                 # Il rumore ("CTR-005") non conta: ne' come codice ne' per fermarsi.
-                trovati = [c for t in letture for c in codici_dal_testo(t) if _plausibile(c)]
-                if trovati:
-                    letti.extend(trovati)
-                    da_leggere.remove(i)
+                letti.extend(c for t in letture for c in codici_dal_testo(t) if _plausibile(c))
                 if any(_forza(c) >= 1 for c in letti):
+                    trovato = True
                     break
-            if interrotta or not da_leggere or any(_forza(c) >= 1 for c in letti):
+            if interrotta or trovato:
                 break
     testo = "\n".join(t.strip() for t in testi if t.strip())
     risposta: Dict[str, object] = {"codici": ordina_codici(letti), "testo": testo[:4000]}
