@@ -133,6 +133,12 @@ class ArticleResponse(BaseModel):
     # quello che la carta darebbe, per tornarci. Solo nel singolo articolo.
     titolo_a_mano: bool = False
     titolo_automatico: Optional[str] = None
+    # Scheda videogioco (utils/videogiochi.py)
+    game_title: Optional[str] = None
+    game_platform: Optional[str] = None
+    game_region: Optional[str] = None
+    game_completeness: Optional[str] = None
+    game_code: Optional[str] = None
     # Derived (calcolati in _to_response)
     net_revenue: Optional[Decimal] = None
     profit: Optional[Decimal] = None

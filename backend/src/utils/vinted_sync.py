@@ -79,7 +79,18 @@ def _word_match(pattern: str, text: str) -> bool:
 # Strategia: il primo match vince. Vince la sottocategoria piu' specifica
 # che combacia con qualche keyword del titolo.
 
-CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
+# Le parole degli accessori: nel titolo vincono sulla console che citano
+# ("Controller xbox 360" e' un accessorio, non un gioco).
+ACCESSORI_KEYWORDS = (
+    "controller", "joypad", "joystick", "dualshock", "dualsense",
+    "pad nintendo", "memory card", "lente ingrandimento",
+    "base ricarica ps", "dashcam", "caricatore", "alimentatore",
+    "custodia console", "cavo av", "cavo link", "volante",
+)
+
+# Regole col terzo elemento "titolo": si cercano solo nel titolo (la
+# descrizione di un gioco cita spesso console e controller).
+CATEGORY_RULES: list[tuple] = [
     # ─── PRIORITA' 1: forma fisica/merchandise → Nerdate/Gadget
     # (vince anche se il franchise e' pokemon/disney/marvel)
     # Esempio: "Quadro pirografato pokemon" → gadget, NON carte/pokemon
@@ -109,12 +120,20 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
                        "macchinine", "cars disney")),
     ("peluche",       ("peluche", "plush")),
 
-    # ─── PRIORITA' 3: Videogame disco/cartuccia (console name in titolo)
+    # ─── PRIORITA' 3: la console stessa e gli accessori, dal titolo
+    # ("Nintendo 2DS console", "Controller xbox 360"). "Gioco per console"
+    # resta un gioco (vedi _detect_category_slug).
+    ("console", ("console", "consolle"), "titolo"),
+    ("accessori", ACCESSORI_KEYWORDS, "titolo"),
+
+    # ─── PRIORITA' 4: Videogame disco/cartuccia (console name in titolo)
     # Console+game name → videogiochi/giochi (es. "Spiderman 2 PSP")
     ("giochi", (
-        "psp", "ps vita", "psvita", "ps1", "ps2", "ps3", "ps4", "ps5",
-        "playstation", "xbox", "gamecube", "wii", "gba", "nds", "3ds",
-        "nintendo switch", "nintendo64", "n64", "snes",
+        "psp", "ps vita", "psvita", "ps1", "psx", "psone", "ps2", "ps3", "ps4", "ps5",
+        "playstation", "xbox", "gamecube", "game cube", "wii", "gba", "nds", "3ds",
+        "nintendo ds", "ds", "2ds", "dsi", "nintendo 3ds",
+        "nintendo switch", "nintendo64", "nintendo 64", "n64", "snes", "nes",
+        "super nintendo", "famicom", "game gear", "master system",
         "sega", "dreamcast", "megadrive", "mega drive", "saturn",
         "gameboy", "game boy", "atari",
         "uncharted", "the last of us", "mario kart", "mario party",
@@ -126,14 +145,10 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
         "mario bros", "super mario", "donkey kong",
     )),
 
-    # ─── PRIORITA' 4: accessori console
-    ("accessori", (
-        "controller", "joypad", "joystick", "dualshock", "dualsense",
-        "pad nintendo", "memory card", "lente ingrandimento",
-        "base ricarica ps", "dashcam",
-    )),
+    # ─── PRIORITA' 5: accessori console (anche solo in descrizione)
+    ("accessori", ACCESSORI_KEYWORDS),
 
-    # ─── PRIORITA' 5: Carte (franchise specifico nel titolo)
+    # ─── PRIORITA' 6: Carte (franchise specifico nel titolo)
     ("pokemon",             ("pokemon", "pokémon", "pokeball", "pikachu",
                              "charizard", "eevee", "mew", "mewtwo")),
     ("magic-the-gathering", ("magic the gathering", "magic: the gathering", " mtg",)),
@@ -144,7 +159,7 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
                              "trading card", "keyforge",
                              "treasure box", "anthology")),
 
-    # ─── PRIORITA' 6: Gadget franchise (Disney/Marvel/HP senza forma)
+    # ─── PRIORITA' 7: Gadget franchise (Disney/Marvel/HP senza forma)
     ("gadget", (
         "marvel", "spiderman", "spider-man", "harry potter", "stranger things",
         "studio ghibli", "ghibli", "disney", "topolino",
@@ -154,7 +169,7 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
         "naruto", "anime", "figurine", "calciatori", "panini",
     )),
 
-    # ─── PRIORITA' 7: Top-level generici
+    # ─── PRIORITA' 8: Top-level generici
     ("videogiochi", ("videogioco", "videogame", "videogiochi",
                      "nintendo", "console", "gaming")),
     ("carte",       (" carta ", " carte ", " card ")),
@@ -182,6 +197,10 @@ CONSOLE_KEYWORDS = (
 )
 
 
+# "Gioco per console Nintendo DS": il titolo parla del gioco.
+PAROLE_GIOCO = ("gioco", "giochi", "videogioco", "videogiochi", "videogame")
+
+
 def _detect_category_slug(*texts: Optional[str]) -> Optional[str]:
     """Ritorna lo slug della categoria piu' specifica che matcha. None se
     nessuna regola matcha.
@@ -195,9 +214,12 @@ def _detect_category_slug(*texts: Optional[str]) -> Optional[str]:
     """
     combined = " ".join(t.lower() for t in texts if t)
     title = (texts[0] or "").lower() if texts else ""
-    for slug, keywords in CATEGORY_RULES:
+    for slug, keywords, *dove in CATEGORY_RULES:
+        testo = title if dove else combined
+        if slug == "console" and any(_word_match(g, title) for g in PAROLE_GIOCO):
+            continue
         for kw in keywords:
-            if _word_match(kw.strip(), combined):
+            if _word_match(kw.strip(), testo):
                 if slug in TOY_SLUGS and any(
                     _word_match(c, title) for c in CONSOLE_KEYWORDS
                 ):

@@ -38,7 +38,10 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
-export async function compressImage(file: File): Promise<File> {
+/** `maxDimension`: il lato lungo massimo. Il carico videogiochi manda foto
+ *  piu' grandi: il codice stampato sul disco e' minuscolo, e l'OCR lo legge
+ *  prima che il backend le riduca per l'archivio. */
+export async function compressImage(file: File, maxDimension: number = MAX_DIMENSION): Promise<File> {
   if (file.type === "image/gif") return file;
   if (PASSTHROUGH_TYPES.includes(file.type) && file.size <= PASSTHROUGH_MAX_BYTES) {
     return file;
@@ -53,7 +56,7 @@ export async function compressImage(file: File): Promise<File> {
 
   const w = "naturalWidth" in source ? source.naturalWidth : source.width;
   const h = "naturalHeight" in source ? source.naturalHeight : source.height;
-  const scale = Math.min(1, MAX_DIMENSION / Math.max(w, h));
+  const scale = Math.min(1, maxDimension / Math.max(w, h));
 
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w * scale));

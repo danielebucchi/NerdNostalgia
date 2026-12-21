@@ -1,0 +1,568 @@
+"""
+Scheda dei videogiochi: dal pezzo (foto, titolo Vinted) ai dati che servono
+per titolo, descrizione e prezzo. Lo scanner delle carte, senza scanner.
+
+Una carta si riconosce dal catalogo CardTrader; un gioco no, ma ha il suo
+"numero di carta": il codice stampato su cartuccia, etichetta o disco
+(DMG-RDJ, CGB-BTJP-EUR, SLES-12345, BLES-01234). Dal codice si capiscono la
+piattaforma e quasi sempre la regione. Il resto lo dice il titolo (gli
+annunci arrivati da Vinted ne hanno gia' uno) e lo conferma una persona.
+
+Niente AI e niente catalogo esterno: Tesseract (gia' usato per le carte)
+legge il codice dalle foto, le regole qui sotto fanno il resto.
+
+Il prezzo viene dai venduti eBay (Marketplace Insights, come per le
+carte): la mediana delle ultime vendite dello stesso gioco, sulla stessa
+piattaforma, con la stessa confezione.
+"""
+import logging
+import re
+import statistics
+import time
+import urllib.parse
+from datetime import datetime, timezone
+from typing import Dict, Iterable, List, Optional, Tuple
+
+LOGGER = logging.getLogger("videogiochi")
+
+# ── Piattaforme ───────────────────────────────────────────────────
+#
+# (nome in vetrina, come si scrive nei titoli, supporto). L'ordine conta:
+# le piu' specifiche prima ("game boy color" prima di "game boy",
+# "playstation 2" prima di "playstation", "wii u" prima di "wii").
+
+CARTUCCIA = "cartuccia"
+DISCO = "disco"
+
+PIATTAFORME: List[Tuple[str, Tuple[str, ...], str]] = [
+    ("Game Boy Advance", ("game boy advance", "gameboy advance", "game boy advanced", "gameboy advanced", "gba"), CARTUCCIA),
+    ("Game Boy Color", ("game boy color", "gameboy color", "game boy colour", "gbc"), CARTUCCIA),
+    ("Game Boy", ("game boy", "gameboy"), CARTUCCIA),
+    ("Nintendo 3DS", ("nintendo 3ds", "new 3ds", "3ds", "nintendo 2ds", "2ds"), CARTUCCIA),
+    ("Nintendo DS", ("nintendo ds", "nds", "ds lite", "dsi", "ds"), CARTUCCIA),
+    ("Nintendo Switch", ("nintendo switch", "switch"), CARTUCCIA),
+    ("Wii U", ("wii u", "wiiu"), DISCO),
+    ("Wii", ("wii",), DISCO),
+    ("GameCube", ("gamecube", "game cube", "ngc"), DISCO),
+    ("Nintendo 64", ("nintendo 64", "nintendo64", "n64"), CARTUCCIA),
+    ("Super Nintendo", ("super nintendo", "super nes", "snes", "super famicom"), CARTUCCIA),
+    ("NES", ("nintendo nes", "nes", "famicom"), CARTUCCIA),
+    ("PS Vita", ("ps vita", "psvita", "playstation vita"), CARTUCCIA),
+    ("PSP", ("psp", "playstation portable"), DISCO),
+    ("PlayStation 5", ("playstation 5", "ps5"), DISCO),
+    ("PlayStation 4", ("playstation 4", "ps4"), DISCO),
+    ("PlayStation 3", ("playstation 3", "ps3"), DISCO),
+    ("PlayStation 2", ("playstation 2", "ps2"), DISCO),
+    ("PlayStation", ("playstation 1", "playstation one", "ps1", "psx", "psone", "ps one", "playstation"), DISCO),
+    ("Xbox Series", ("xbox series x", "xbox series s", "xbox series"), DISCO),
+    ("Xbox One", ("xbox one",), DISCO),
+    ("Xbox 360", ("xbox 360", "xbox360", "x360"), DISCO),
+    ("Xbox", ("xbox classic", "xbox"), DISCO),
+    ("Dreamcast", ("sega dreamcast", "dreamcast"), DISCO),
+    ("Sega Saturn", ("sega saturn", "saturn"), DISCO),
+    ("Mega Drive", ("sega mega drive", "mega drive", "megadrive", "sega genesis"), CARTUCCIA),
+    ("Master System", ("sega master system", "master system"), CARTUCCIA),
+    ("Game Gear", ("sega game gear", "game gear"), CARTUCCIA),
+    ("PC", ("pc cd-rom", "pc cd rom", "pc dvd", "pc"), DISCO),
+]
+
+NOMI_PIATTAFORMA = [p[0] for p in PIATTAFORME]
+_SUPPORTO = {nome: supporto for nome, _, supporto in PIATTAFORME}
+
+REGIONI = ("PAL", "USA", "JPN")
+
+# Cosa c'e' nella confezione. Le chiavi si salvano; le etichette cambiano
+# col tipo di pezzo (un gioco "solo cartuccia", una console "senza scatola").
+COMPLETEZZE = ("sciolto", "completo", "senza-manuale", "sigillato")
+
+# Tipo di pezzo → sottocategoria di Videogiochi, e ritorno.
+TIPI = {"gioco": "giochi", "console": "console", "accessorio": "accessori"}
+TIPO_DA_SLUG = {"console": "console", "accessori": "accessorio"}
+
+
+def tipo_articolo(article) -> str:
+    """gioco / console / accessorio, dalla categoria dell'articolo."""
+    slug = article.category.slug if article.category else None
+    return TIPO_DA_SLUG.get(slug or "", "gioco")
+
+
+def _parola(alias: str, testo: str) -> Optional[re.Match]:
+    return re.search(rf"(?<![\w-]){re.escape(alias)}(?![\w-])", testo)
+
+
+def piattaforma_dal_testo(testo: Optional[str]) -> Optional[str]:
+    """La piattaforma piu' specifica citata nel testo, None se nessuna."""
+    t = (testo or "").lower()
+    for nome, alias, _ in PIATTAFORME:
+        if any(_parola(a, t) for a in alias):
+            return nome
+    return None
+
+
+def supporto(piattaforma: Optional[str]) -> str:
+    return _SUPPORTO.get(piattaforma or "", CARTUCCIA)
+
+
+# ── Codici stampati ───────────────────────────────────────────────
+#
+# Nintendo: PREFISSO-CODICE[-REGIONE], es. DMG-ML-ITA, CGB-BTJP-EUR,
+# AGB-AXVP-ITA, NTR-ADAP-EUR. La regione e' il suffisso; se manca, la
+# quarta lettera del codice (J Giappone, E USA, il resto Europa).
+PREFISSI_NINTENDO = {
+    "DMG": "Game Boy", "CGB": "Game Boy Color", "AGB": "Game Boy Advance",
+    "NTR": "Nintendo DS", "TWL": "Nintendo DS", "CTR": "Nintendo 3DS", "KTR": "Nintendo 3DS",
+    "NUS": "Nintendo 64", "SNSP": "Super Nintendo", "SNS": "Super Nintendo", "SHVC": "Super Nintendo",
+    "NES": "NES", "DOL": "GameCube", "RVL": "Wii", "WUP": "Wii U", "HAC": "Nintendo Switch",
+}
+SUFFISSI_REGIONE = {
+    "USA": "USA", "CAN": "USA", "JPN": "JPN",
+    "EUR": "PAL", "ITA": "PAL", "NOE": "PAL", "UKV": "PAL", "FRA": "PAL", "FAH": "PAL",
+    "ESP": "PAL", "HOL": "PAL", "SCN": "PAL", "AUS": "PAL", "FRG": "PAL", "EEC": "PAL",
+}
+LETTERA_REGIONE = {"J": "JPN", "E": "USA"}
+
+# Prima del suffisso il trattino l'OCR spesso lo legge come spazio o lo
+# perde ("DMG-AAUI ITA", "DMG-AAUIITA"): li' e' facoltativo.
+RE_NINTENDO = re.compile(
+    r"\b(" + "|".join(sorted(PREFISSI_NINTENDO, key=len, reverse=True)) + r")"
+    r"\s?[-–]\s?([A-Z0-9]{2,4})(?:\s?[-–]?\s?([A-Z]{3}))?\b"
+)
+
+# Switch: sulla cartuccia c'e' LA-H-XXXXX-REG (HAC-... e' sulla scatola).
+# L'OCR spesso non legge "LA-H": allora basta il codice di cinque caratteri
+# col suffisso di regione ("~A6WJA-EUR"), purche' abbia una cifra (se no
+# "HOUSE-ITA" in una descrizione sarebbe un gioco Switch).
+RE_SWITCH = re.compile(r"(\bLA\W{0,2}H\W{0,2})?(?<![A-Z0-9])([A-Z0-9]{5})\s?[-–]\s?([A-Z]{3})\b")
+
+# Sony: quattro lettere + cinque cifre. La terza lettera dice la regione
+# (E Europa, U America, P/J Giappone); per PS1/PS2 il numero distingue la
+# console (le PS2 partono da 20000 in America e 50000 in Europa/Giappone).
+RE_SONY = re.compile(r"\b(S[LC][EUPJ][SMD]|U[LC][EUJ][SM]|B[LC][EUJ][SM]|PCS[ABEFGH]|CUSA|PPSA)"
+                     r"\s?[-_–]?\s?(\d{5})\b")
+
+
+def _regione_sony(prefisso: str) -> Optional[str]:
+    if prefisso.startswith("PCS"):
+        return {"B": "PAL", "F": "PAL", "A": "USA", "E": "USA", "G": "JPN", "H": "JPN"}.get(prefisso[3])
+    if prefisso in ("CUSA", "PPSA"):
+        return None  # PS4/PS5: lo stesso prefisso in tutto il mondo
+    return {"E": "PAL", "U": "USA", "P": "JPN", "J": "JPN"}.get(prefisso[2])
+
+
+def _piattaforma_sony(prefisso: str, numero: int) -> str:
+    if prefisso.startswith("PCS"):
+        return "PS Vita"
+    if prefisso == "CUSA":
+        return "PlayStation 4"
+    if prefisso == "PPSA":
+        return "PlayStation 5"
+    if prefisso[0] == "U":
+        return "PSP"
+    if prefisso[0] == "B":
+        return "PlayStation 3"
+    soglia = 20000 if prefisso[2] == "U" else 50000
+    return "PlayStation 2" if numero >= soglia else "PlayStation"
+
+
+# Le letture sbagliate tipiche di Tesseract dentro un codice.
+_CIFRE_OCR = str.maketrans({"O": "0", "o": "0", "D": "0", "I": "1", "l": "1", "|": "1", "S": "5", "B": "8"})
+
+
+def codici_dal_testo(testo: Optional[str]) -> List[Dict[str, Optional[str]]]:
+    """I codici trovati nel testo (OCR o descrizione), il primo il migliore.
+    Ogni voce: {codice, piattaforma, regione}."""
+    t = (testo or "").upper()
+    trovati: List[Dict[str, Optional[str]]] = []
+    visti = set()
+    for m in RE_NINTENDO.finditer(t):
+        prefisso, codice, suffisso = m.group(1), m.group(2), m.group(3)
+        if suffisso and suffisso not in SUFFISSI_REGIONE:
+            suffisso = None
+        regione = SUFFISSI_REGIONE.get(suffisso or "")
+        if not regione and len(codice) == 4:
+            regione = LETTERA_REGIONE.get(codice[3], "PAL" if codice[3].isalpha() else None)
+        completo = "-".join(x for x in (prefisso, codice, suffisso) if x)
+        if completo not in visti:
+            visti.add(completo)
+            trovati.append({"codice": completo, "piattaforma": PREFISSI_NINTENDO[prefisso], "regione": regione})
+    for m in RE_SWITCH.finditer(t):
+        prefisso_letto, codice, suffisso = m.group(1), m.group(2), m.group(3)
+        if suffisso not in SUFFISSI_REGIONE or not any(ch.isalpha() for ch in codice):
+            continue
+        if not prefisso_letto and not any(ch.isdigit() for ch in codice):
+            continue
+        completo = f"LA-H-{codice}-{suffisso}"
+        if completo not in visti:
+            visti.add(completo)
+            trovati.append({"codice": completo, "piattaforma": "Nintendo Switch",
+                            "regione": SUFFISSI_REGIONE[suffisso]})
+    # Le cifre si correggono solo dopo il prefisso Sony: "SLES-O1234" → 01234.
+    t_sony = re.sub(r"\b(S[LC][EUPJ][SMD]|U[LC][EUJ][SM]|B[LC][EUJ][SM]|PCS[ABEFGH]|CUSA|PPSA)(\s?[-_–]?\s?)([0-9ODIlSB|]{5})\b",
+                    lambda m: m.group(1) + m.group(2) + m.group(3).translate(_CIFRE_OCR), t)
+    for m in RE_SONY.finditer(t_sony):
+        prefisso, numero = m.group(1), m.group(2)
+        completo = f"{prefisso}-{numero}"
+        if completo not in visti:
+            visti.add(completo)
+            trovati.append({"codice": completo, "piattaforma": _piattaforma_sony(prefisso, int(numero)),
+                            "regione": _regione_sony(prefisso)})
+    return trovati
+
+
+# ── Regione e confezione dal testo ────────────────────────────────
+
+# "Made in Japan" (e "Fabbricato in Giappone") c'e' su tutte le cartucce
+# Nintendo: non dice la regione.
+_RE_JPN = re.compile(r"\b(jpn|jap|japan|giappon\w*|ntsc[- ]?j|versione giapponese)\b", re.I)
+_RE_MADE_IN_JAPAN = re.compile(r"\b(made in japan|fabbricato in giappone|fabriqu[eé] au japon)\b", re.I)
+# "usa" minuscolo e' un verbo ("si usa con..."): conta solo scritto USA.
+_RE_USA = re.compile(r"\b(ntsc[- ]?u|ntsc|americano|versione americana)\b", re.I)
+_RE_USA_SIGLA = re.compile(r"\b(USA|Usa)\b")
+_RE_PAL = re.compile(r"\b(pal|ita|italiano|eur|europeo|versione italiana)\b", re.I)
+
+
+def regione_dal_testo(testo: Optional[str]) -> Optional[str]:
+    t = _RE_MADE_IN_JAPAN.sub(" ", testo or "")
+    if _RE_JPN.search(t):
+        return "JPN"
+    if _RE_USA.search(t) or _RE_USA_SIGLA.search(t):
+        return "USA"
+    if _RE_PAL.search(t):
+        return "PAL"
+    return None
+
+
+_RE_SIGILLATO = re.compile(r"\b(sigillat\w*|sealed|nuovo e sigillato)\b", re.I)
+_RE_SENZA_MANUALE = re.compile(r"\b(senza (il )?(manuale|libretto)|no manuale|manca (il )?(manuale|libretto)|"
+                               r"(manuale|libretto) mancante)\b", re.I)
+_RE_COMPLETO = re.compile(r"\b(completo|cib|con (il )?(manuale|libretto)|scatola e manuale|box e manuale|"
+                          r"custodia e manuale|in scatola)\b", re.I)
+_RE_SCIOLTO = re.compile(r"\b(solo (la )?(cartuccia|disco|gioco|console)|cartuccia sola|disco solo|loose|"
+                         r"senza (scatola|custodia))\b", re.I)
+
+
+def completezza_dal_testo(testo: Optional[str]) -> Optional[str]:
+    t = testo or ""
+    if _RE_SIGILLATO.search(t):
+        return "sigillato"
+    if _RE_SENZA_MANUALE.search(t):
+        return "senza-manuale"
+    if _RE_SCIOLTO.search(t):
+        return "sciolto"
+    if _RE_COMPLETO.search(t):
+        return "completo"
+    return None
+
+
+# ── Il nome del gioco dal titolo ──────────────────────────────────
+
+_PAROLE_DA_TOGLIERE = (
+    "videogioco", "videogame", "gioco", "game", "originale", "completo", "cib", "pal", "ita", "jpn", "jap",
+    "usa", "ntsc", "sigillato", "cartuccia", "disco", "per", "di", "con", "nintendo", "sony", "sega",
+    "microsoft", "versione", "italiana", "italiano", "giapponese", "europea", "eur", "sealed",
+    "perfetto", "perfette", "condizioni", "funzionante", "testato", "non", "nuovo", "usato",
+)
+# La marca davanti alla piattaforma ("nintendo wii", "sony psp") va via con lei.
+_MARCA = r"(?:(?:nintendo|sony|sega|microsoft)\s+)?"
+
+
+def nome_dal_titolo(titolo: Optional[str]) -> str:
+    """"Tom e Jerry Mousehunt Game Boy Color" → "Tom e Jerry Mousehunt":
+    via le piattaforme e, in coda, regione e parole di contorno."""
+    t = " " + (titolo or "") + " "
+    for _, alias, _ in PIATTAFORME:
+        for a in sorted(alias, key=len, reverse=True):
+            t = re.sub(rf"(?<![\w-]){_MARCA}{re.escape(a)}(?![\w-])", " ", t, flags=re.I)
+    t = re.sub(r"\s+", " ", t).strip(" -–·,/|()")
+    parole = t.split()
+    # Le parole di contorno si tolgono solo in fondo: "Il gioco della vita"
+    # resta com'e', "Zelda gioco originale" perde la coda.
+    while parole and parole[-1].lower().strip(",.-") in _PAROLE_DA_TOGLIERE:
+        parole.pop()
+    while parole and parole[0].lower() in ("gioco", "videogioco", "nintendo", "sony", "sega"):
+        parole.pop(0)
+    nome = " ".join(parole).strip(" -–·,/|")
+    return nome[:1].upper() + nome[1:] if nome else ""
+
+
+def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None) -> Dict[str, Optional[str]]:
+    """Quello che titolo e descrizione dicono del pezzo. Il titolo vince
+    sulla descrizione (che cita spesso altre console)."""
+    tutto = f"{titolo or ''}\n{descrizione or ''}"
+    codici = codici_dal_testo(tutto)
+    piattaforma = piattaforma_dal_testo(titolo) or (codici[0]["piattaforma"] if codici else None) \
+        or piattaforma_dal_testo(descrizione)
+    regione = regione_dal_testo(titolo) or (codici[0]["regione"] if codici else None) \
+        or regione_dal_testo(descrizione)
+    return {
+        "nome": nome_dal_titolo(titolo) or None,
+        "piattaforma": piattaforma,
+        "regione": regione,
+        "completezza": completezza_dal_testo(tutto),
+        "codice": codici[0]["codice"] if codici else None,
+    }
+
+
+# ── OCR delle foto ────────────────────────────────────────────────
+
+# Il codice e' piccolo e su una foto intera Tesseract non lo vede: la foto
+# si legge a riquadri sovrapposti, ingranditi. Si prova in quest'ordine,
+# fermandosi al primo passaggio che trova un codice:
+# - in grigio, dritta;
+# - un canale di colore alla volta: sulle etichette colorate il codice nero
+#   sparisce nel grigio (SCES-53312 su Soulcalibur III esce solo dal blu);
+# - girata: sulle cartucce Game Boy Color/Advance e' scritto in verticale.
+LATO_OCR = 2400
+RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
+PASSAGGI = (("L", 0), ("B", 0), ("R", 0), ("L", 90), ("B", 90), ("L", 270), ("B", 270))
+OCR_PARALLELI = 8
+# Oltre, ci si ferma con quello che si e' trovato: il codice si scrive a mano.
+OCR_SECONDI = 45
+
+
+def _riquadri(grigio, rotazione: int) -> list:
+    from PIL import Image
+
+    img = grigio.rotate(rotazione, expand=True) if rotazione else grigio
+    tw, th = img.width // RIQUADRI[0], img.height // RIQUADRI[1]
+    out = []
+    for y in range(0, img.height - th + 1, max(th // 2, 1)):
+        for x in range(0, img.width - tw + 1, max(tw // 2, 1)):
+            r = img.crop((x, y, x + tw, y + th))
+            out.append(r.resize((r.width * 2, r.height * 2), Image.LANCZOS))
+    return out
+
+
+def _sony(codice: str) -> bool:
+    return bool(RE_SONY.fullmatch(codice.replace("-", "")) or RE_SONY.fullmatch(codice))
+
+
+def _forza(codice: Dict[str, Optional[str]]) -> int:
+    """Quanto e' credibile un codice letto: un codice Sony, o Nintendo col
+    suffisso di regione, e' quasi certo; "DMG-RDJ" probabile; "DMG-RI" un
+    pezzo di lettura."""
+    k = codice["codice"] or ""
+    parti = k.split("-")
+    if _sony(k) or len(parti) >= 3:
+        return 2
+    return 1 if len(parti[-1]) >= 3 else 0
+
+
+def _plausibile(codice: Dict[str, Optional[str]]) -> bool:
+    """Il codice Nintendo ha almeno una lettera ("NTR-00" e' rumore)."""
+    k = codice["codice"] or ""
+    return _sony(k) or any(ch.isalpha() for ch in k.split("-")[1])
+
+
+def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optional[str]]]:
+    """Codici letti (con ripetizioni) → unici, i piu' credibili prima: forza,
+    poi quante volte sono stati letti. I pezzi di un codice migliore
+    ("CGB-BTJ" dentro "CGB-BTJP-EUR") e il rumore si tolgono."""
+    conta: Dict[str, int] = {}
+    per_codice: Dict[str, Dict[str, Optional[str]]] = {}
+    for c in letti:
+        conta[c["codice"]] = conta.get(c["codice"], 0) + 1
+        per_codice[c["codice"]] = c
+    unici = [c for k, c in per_codice.items()
+             if _plausibile(c) and not any(k != altro and altro.startswith(k) for altro in per_codice)]
+    return sorted(unici, key=lambda c: (-_forza(c), -conta[c["codice"]]))
+
+
+def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
+    """Tesseract sulle foto, a riquadri (vedi sopra). Ci si ferma alla prima
+    foto che da' un codice credibile (non un pezzo di lettura come
+    "DMG-RI"): ogni foto costa qualche secondo. Ritorna
+    i codici trovati (il primo il migliore) e il testo letto, per controllo.
+    Senza Tesseract: niente codici e un avviso, il resto della scheda
+    funziona lo stesso."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from PIL import ImageOps
+
+    from utils import card_ocr
+
+    if not card_ocr.is_available():
+        return {"codici": [], "testo": "", "avviso": "Tesseract non installato: codice da scrivere a mano"}
+    letti: List[Dict[str, Optional[str]]] = []
+    testi: List[str] = []
+    fine = time.monotonic() + OCR_SECONDI
+    interrotta = False
+    with ThreadPoolExecutor(OCR_PARALLELI) as ex:
+        for raw in immagini:
+            try:
+                img = card_ocr.load_image(raw)
+            except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
+                LOGGER.info("Foto non leggibile per l'OCR: %s", exc)
+                continue
+            img.thumbnail((LATO_OCR, LATO_OCR))
+            for canale, rotazione in PASSAGGI:
+                if time.monotonic() > fine:
+                    interrotta = True
+                    break
+                base = img.convert("L") if canale == "L" else img.convert("RGB").getchannel(canale)
+                grigio = ImageOps.autocontrast(base, cutoff=1)
+                letture = list(ex.map(lambda r: card_ocr._tesseract(r, psm=11), _riquadri(grigio, rotazione)))
+                testi.extend(letture)
+                trovati = [c for t in letture for c in codici_dal_testo(t)]
+                if trovati:
+                    letti.extend(trovati)
+                    break
+            if interrotta or any(_forza(c) >= 1 for c in letti):
+                break
+    testo = "\n".join(t.strip() for t in testi if t.strip())
+    risposta: Dict[str, object] = {"codici": ordina_codici(letti), "testo": testo[:4000]}
+    if interrotta and not letti:
+        risposta["avviso"] = f"Nessun codice in {OCR_SECONDI} secondi: scrivilo a mano"
+    return risposta
+
+
+# ── Testi in vetrina ──────────────────────────────────────────────
+
+def etichetta_completezza(completezza: Optional[str], piattaforma: Optional[str], tipo: str = "gioco") -> str:
+    if tipo != "gioco":
+        return {"sciolto": "senza scatola", "completo": "in scatola", "senza-manuale": "in scatola, senza manuale",
+                "sigillato": "sigillata" if tipo == "console" else "sigillato"}.get(completezza or "", "")
+    return {"sciolto": f"solo {supporto(piattaforma)}", "completo": "completo",
+            "senza-manuale": "senza manuale", "sigillato": "sigillato"}.get(completezza or "", "")
+
+
+def site_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
+               completezza: Optional[str], tipo: str = "gioco") -> str:
+    """Es. "Game Boy Color · Tom e Jerry Mousehunt (PAL, solo cartuccia)":
+    la piattaforma in testa come il gioco nei titoli delle carte."""
+    titolo = " · ".join(p for p in (piattaforma, nome) if p)
+    extra = [x for x in (regione, etichetta_completezza(completezza, piattaforma, tipo)) if x]
+    if extra:
+        titolo += f" ({', '.join(extra)})"
+    return titolo[:255]
+
+
+NOMI_REGIONE = {"PAL": "PAL (europea)", "USA": "NTSC-U (americana)", "JPN": "NTSC-J (giapponese)"}
+
+
+def site_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
+                     completezza: Optional[str], codice: Optional[str], tipo: str = "gioco") -> str:
+    righe = [" — ".join(p for p in (nome, piattaforma) if p), ""]
+    if piattaforma:
+        righe.append(f"Piattaforma: {piattaforma}")
+    if regione:
+        righe.append(f"Regione: {NOMI_REGIONE.get(regione, regione)}")
+    confezione = etichetta_completezza(completezza, piattaforma, tipo)
+    if confezione:
+        righe.append(f"Confezione: {confezione[:1].upper() + confezione[1:]}")
+    if codice:
+        righe.append(f"Codice: {codice}")
+    righe.append("Testato e funzionante")
+    return "\n".join(righe)
+
+
+def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
+                 completezza: Optional[str], tipo: str = "gioco") -> str:
+    """Le parole che si scrivono nella ricerca di Vinted: "Tom e Jerry
+    Mousehunt game boy color pal completo"."""
+    parti = [nome, (piattaforma or "").lower(), (regione or "").lower()]
+    if completezza in ("completo", "sigillato"):
+        parti.append(etichetta_completezza(completezza, piattaforma, tipo))
+    return " ".join(p for p in parti if p)
+
+
+# ── Prezzo: venduti eBay ──────────────────────────────────────────
+
+ULTIME_VENDITE = 10
+
+# Non e' il gioco da solo: lotti, ricambi, copie non originali.
+_RE_ESCLUSI = re.compile(
+    r"\b(lott[oi]|lot|bundle|stock|blocco|solo (la )?(custodia|scatola|box|manuale|libretto)|"
+    r"(custodia|scatola|box) vuot[ao]|box only|manual only|case only|replica|repro\w*|"
+    r"copia|ristampa non originale|guida strategica|guida ufficiale)\b",
+    re.I,
+)
+_RE_SEMBRA_COMPLETO = re.compile(r"\b(completo|cib|boxed|in scatola|con scatola|scatola|box|manuale|sigillat\w*|sealed|nuovo)\b", re.I)
+_RE_SEMBRA_SCIOLTO = re.compile(r"\b(solo (la )?(cartuccia|disco|gioco)|cartuccia sola|loose|senza (scatola|custodia))\b", re.I)
+
+
+def ebay_query(nome: str, piattaforma: Optional[str], regione: Optional[str]) -> str:
+    parti = [nome, piattaforma or ""]
+    if regione == "JPN":
+        parti.append("jap")
+    return " ".join(p for p in parti if p).strip()
+
+
+def ebay_sold_url(query: str) -> str:
+    q = urllib.parse.quote_plus(query)
+    return f"https://www.ebay.it/sch/i.html?_nkw={q}&LH_Sold=1&LH_Complete=1&_sop=13&LH_PrefLoc=1"
+
+
+def vendita_comparabile(titolo: str, piattaforma: Optional[str], regione: Optional[str],
+                        completezza: Optional[str]) -> bool:
+    """Una vendita eBay vale per la media se e' lo stesso tipo di pezzo:
+    niente lotti, la stessa piattaforma (Game Boy non e' Game Boy Color),
+    la stessa regione (un giapponese vale un'altra cifra) e la stessa
+    confezione (un completo vale piu' della cartuccia sola)."""
+    if _RE_ESCLUSI.search(titolo):
+        return False
+    letta = piattaforma_dal_testo(titolo)
+    if piattaforma and letta and letta != piattaforma:
+        return False
+    giapponese = bool(_RE_JPN.search(_RE_MADE_IN_JAPAN.sub(" ", titolo)))
+    if (regione == "JPN") != giapponese:
+        return False
+    sigillato = bool(_RE_SIGILLATO.search(titolo))
+    if completezza == "sigillato":
+        return sigillato
+    if sigillato:
+        return False
+    if completezza == "sciolto":
+        return not _RE_SEMBRA_COMPLETO.search(titolo) or bool(_RE_SEMBRA_SCIOLTO.search(titolo))
+    if completezza in ("completo", "senza-manuale"):
+        return not _RE_SEMBRA_SCIOLTO.search(titolo)
+    return True
+
+
+def riepilogo_venduti(vendite: Iterable[dict], piattaforma: Optional[str], regione: Optional[str],
+                      completezza: Optional[str], n: int = ULTIME_VENDITE) -> Optional[dict]:
+    """Ultime `n` vendite comparabili → media e mediana. Il suggerito e' la
+    mediana: un'asta finita alta (o un affare) sposta la media, non lei."""
+    valide = [v for v in vendite
+              if v.get("price") and v["price"] > 0
+              and vendita_comparabile(v.get("title") or "", piattaforma, regione, completezza)]
+    valide.sort(key=lambda v: v.get("date") or "", reverse=True)
+    ultime = valide[:n]
+    if not ultime:
+        return None
+    prezzi = [v["price"] for v in ultime]
+    return {"avg": round(statistics.fmean(prezzi), 2), "median": round(statistics.median(prezzi), 2),
+            "count": len(ultime), "sales": ultime}
+
+
+def venduti_ebay(nome: str, piattaforma: Optional[str], regione: Optional[str],
+                 completezza: Optional[str]) -> Optional[dict]:
+    """Venduti eBay via API (solleva EbayError se eBay non risponde o non
+    ha abilitato Marketplace Insights)."""
+    from utils import ebay_client as eb
+
+    vendite = []
+    for it in eb.sold_items_search(ebay_query(nome, piattaforma, regione)):
+        prezzo = it.get("lastSoldPrice") or {}
+        if (prezzo.get("currency") or "EUR") != "EUR":
+            continue
+        try:
+            valore = float(prezzo.get("value"))
+        except (TypeError, ValueError):
+            continue
+        vendite.append({"title": it.get("title"), "price": valore,
+                        "date": it.get("lastSoldDate"), "url": it.get("itemWebUrl")})
+    return riepilogo_venduti(vendite, piattaforma, regione, completezza)
+
+
+def riepilogo_manuale(prezzi: List[float]) -> Optional[dict]:
+    """Prezzi incollati a mano dalla ricerca dei venduti nel browser."""
+    validi = [p for p in prezzi if p > 0]
+    if not validi:
+        return None
+    return {"avg": round(statistics.fmean(validi), 2), "median": round(statistics.median(validi), 2),
+            "count": len(validi), "sales": [{"title": None, "price": p, "date": None, "url": None} for p in validi]}
+
+
+def adesso_iso() -> str:
+    return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0).isoformat()

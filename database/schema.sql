@@ -119,6 +119,12 @@ CREATE TABLE IF NOT EXISTS articles (
     cardmarket_listed BOOLEAN NOT NULL DEFAULT 0,
     carta_luca BOOLEAN NOT NULL DEFAULT 0,
     titolo_a_mano BOOLEAN NOT NULL DEFAULT 0,
+    -- Scheda videogioco (vedi 0061)
+    game_title VARCHAR(200),
+    game_platform VARCHAR(40),
+    game_region VARCHAR(10),
+    game_completeness VARCHAR(20),
+    game_code VARCHAR(40),
     vinted_listed_at TIMESTAMP,
     cardtrader_listed_at TIMESTAMP,
     ebay_listed_at TIMESTAMP,

@@ -1,0 +1,213 @@
+"""Unit: scheda dei videogiochi (utils/videogiochi.py)."""
+import pytest
+
+from utils import videogiochi as vg
+
+
+@pytest.mark.parametrize("testo, piattaforma", [
+    ("Tom e Jerry Mousehunt Game Boy Color", "Game Boy Color"),
+    ("Racing Damashii Game Boy JPN", "Game Boy"),
+    ("Pokemon Smeraldo GBA", "Game Boy Advance"),
+    ("Ralph spaccatutto nintendo ds", "Nintendo DS"),
+    ("Mario Kart 7 3DS", "Nintendo 3DS"),
+    ("Uncharted the Nathan drake collection ps4", "PlayStation 4"),
+    ("Gran Turismo 4 PlayStation 2", "PlayStation 2"),
+    ("Crash Bandicoot PlayStation", "PlayStation"),
+    ("Controller xbox 360", "Xbox 360"),
+    ("Zelda Twilight Princess Wii", "Wii"),
+    ("Mario Kart 8 Wii U", "Wii U"),
+    ("Libro di cucina", None),
+])
+def test_piattaforma_dal_testo(testo, piattaforma):
+    assert vg.piattaforma_dal_testo(testo) == piattaforma
+
+
+@pytest.mark.parametrize("testo, codice, piattaforma, regione", [
+    ("Codice gioco: DMG-RDJ", "DMG-RDJ", "Game Boy", None),
+    ("Codice: CGB-BTJP-EUR", "CGB-BTJP-EUR", "Game Boy Color", "PAL"),
+    ("AGB-AXVP-ITA", "AGB-AXVP-ITA", "Game Boy Advance", "PAL"),
+    ("NTR-ADAJ-JPN", "NTR-ADAJ-JPN", "Nintendo DS", "JPN"),
+    ("NUS-NSME-USA", "NUS-NSME-USA", "Nintendo 64", "USA"),
+    ("etichetta AGB-BPEJ", "AGB-BPEJ", "Game Boy Advance", "JPN"),
+    ("SLES-02965", "SLES-02965", "PlayStation", "PAL"),
+    ("SCES 50294", "SCES-50294", "PlayStation 2", "PAL"),
+    ("SLUS-20946", "SLUS-20946", "PlayStation 2", "USA"),
+    ("SLUS-00594", "SLUS-00594", "PlayStation", "USA"),
+    ("BLES-01807", "BLES-01807", "PlayStation 3", "PAL"),
+    ("ULES 00151", "ULES-00151", "PSP", "PAL"),
+    ("CUSA-00341", "CUSA-00341", "PlayStation 4", None),
+    # Tesseract legge la O al posto dello zero
+    ("SLES-O2965", "SLES-02965", "PlayStation", "PAL"),
+    ("SLES-53155/P", "SLES-53155", "PlayStation 2", "PAL"),
+    # Game Boy italiano: il trattino prima di ITA letto come spazio o perso
+    ("DMG-AAUI-ITA-1", "DMG-AAUI-ITA", "Game Boy", "PAL"),
+    ("DMG-AAUI ITA-1", "DMG-AAUI-ITA", "Game Boy", "PAL"),
+    ("DMG-AAUIITA-1", "DMG-AAUI-ITA", "Game Boy", "PAL"),
+    # Cartuccia Switch, anche senza "LA-H" letto
+    ("LA-H-A6WJA-EUR", "LA-H-A6WJA-EUR", "Nintendo Switch", "PAL"),
+    ("~A6WJA-EUR", "LA-H-A6WJA-EUR", "Nintendo Switch", "PAL"),
+    ("LA-H-AAACA-USA", "LA-H-AAACA-USA", "Nintendo Switch", "USA"),
+])
+def test_codici_dal_testo(testo, codice, piattaforma, regione):
+    trovato = vg.codici_dal_testo(testo)[0]
+    assert trovato == {"codice": codice, "piattaforma": piattaforma, "regione": regione}
+
+
+def test_nessun_codice():
+    assert vg.codici_dal_testo("Spedizione rapida, testato e funzionante") == []
+
+
+def test_switch_senza_prefisso_vuole_una_cifra():
+    assert vg.codici_dal_testo("Spedizione rapida HOUSE-ITA") == []
+
+
+@pytest.mark.parametrize("testo, regione", [
+    ("Racing Damashii Game Boy JPN", "JPN"),
+    ("Cartuccia Made in Japan", None),
+    ("Pokemon Oro, fabbricato in Giappone", None),
+    ("Pokemon Rosso USA", "USA"),
+    ("si usa con il cavo", None),
+    ("Zelda PAL ITA", "PAL"),
+])
+def test_regione_dal_testo(testo, regione):
+    assert vg.regione_dal_testo(testo) == regione
+
+
+@pytest.mark.parametrize("testo, completezza", [
+    ("Gioco completo di scatola e manuale", "completo"),
+    ("Pokemon Giallo solo cartuccia", "sciolto"),
+    ("Con custodia, senza manuale", "senza-manuale"),
+    ("Nuovo sigillato", "sigillato"),
+    ("Testato e funzionante", None),
+])
+def test_completezza_dal_testo(testo, completezza):
+    assert vg.completezza_dal_testo(testo) == completezza
+
+
+@pytest.mark.parametrize("titolo, nome", [
+    ("Tom e Jerry Mousehunt Game Boy Color", "Tom e Jerry Mousehunt"),
+    ("Racing Damashii Game Boy JPN", "Racing Damashii"),
+    ("Uncharted the Nathan drake collection ps4", "Uncharted the Nathan drake collection"),
+    ("Ralph spaccatutto nintendo ds", "Ralph spaccatutto"),
+    ("zelda gioco originale nintendo 64", "Zelda"),
+    ("Il gioco della vita", "Il gioco della vita"),
+])
+def test_nome_dal_titolo(titolo, nome):
+    assert vg.nome_dal_titolo(titolo) == nome
+
+
+def test_proposta_da_annuncio_vinted():
+    p = vg.proposta_dal_testo(
+        "Tom e Jerry Mousehunt Game Boy Color",
+        "Cartuccia originale\nPiattaforma: Game Boy Color\nCodice: CGB-BTJP-EUR\nSpedizione rapida",
+    )
+    assert p == {"nome": "Tom e Jerry Mousehunt", "piattaforma": "Game Boy Color", "regione": "PAL",
+                 "completezza": None, "codice": "CGB-BTJP-EUR"}
+
+
+def test_titoli():
+    assert vg.site_title("Tom e Jerry Mousehunt", "Game Boy Color", "PAL", "sciolto") == \
+        "Game Boy Color · Tom e Jerry Mousehunt (PAL, solo cartuccia)"
+    assert vg.site_title("Gran Turismo 4", "PlayStation 2", None, "completo") == \
+        "PlayStation 2 · Gran Turismo 4 (completo)"
+    assert vg.site_title("Nintendo 2DS", "Nintendo 3DS", None, "completo", tipo="console") == \
+        "Nintendo 3DS · Nintendo 2DS (in scatola)"
+    assert vg.vinted_title("Gran Turismo 4", "PlayStation 2", "PAL", "completo") == \
+        "Gran Turismo 4 playstation 2 pal completo"
+
+
+def test_descrizione():
+    d = vg.site_description("Racing Damashii", "Game Boy", "JPN", "sciolto", "DMG-RDJ")
+    assert "Piattaforma: Game Boy" in d
+    assert "Regione: NTSC-J (giapponese)" in d
+    assert "Confezione: Solo cartuccia" in d
+    assert "Codice: DMG-RDJ" in d
+
+
+def _v(title, price, date="2026-12-01"):
+    return {"title": title, "price": price, "date": date, "url": None}
+
+
+def test_venduti_solo_comparabili():
+    vendite = [
+        _v("Pokemon Giallo Game Boy solo cartuccia", 30),
+        _v("Pokemon Giallo Game Boy PAL", 34),
+        _v("Pokemon Giallo Game Boy completo scatola manuale", 120),  # confezione diversa
+        _v("Lotto Pokemon Giallo Rosso Blu Game Boy", 90),             # lotto
+        _v("Pokemon Giallo Game Boy Color", 40),                       # altra piattaforma (non esiste, ma conta)
+        _v("Pokemon Yellow Game Boy JAP", 15),                         # regione diversa
+        _v("Pokemon Giallo Game Boy sigillato", 900),                  # sigillato
+    ]
+    r = vg.riepilogo_venduti(vendite, "Game Boy", "PAL", "sciolto")
+    assert r["count"] == 2
+    assert r["median"] == 32
+
+
+def test_venduti_completo_esclude_sciolto():
+    vendite = [_v("Zelda Ocarina N64 completo", 80), _v("Zelda Ocarina N64 solo cartuccia", 30)]
+    r = vg.riepilogo_venduti(vendite, "Nintendo 64", None, "completo")
+    assert r["count"] == 1 and r["median"] == 80
+
+
+def test_venduti_nessuno():
+    assert vg.riepilogo_venduti([], "Game Boy", None, None) is None
+
+
+def test_riepilogo_manuale():
+    r = vg.riepilogo_manuale([10, 12, 30])
+    assert r["median"] == 12 and r["count"] == 3
+
+
+def _c(codice):
+    return vg.codici_dal_testo(codice)[0]
+
+
+def test_ordina_codici_toglie_pezzi_e_rumore():
+    letti = [_c("DMG-RI"), _c("DMG-RDJ"), _c("DMG-RDJ"), _c("NTR-00"), _c("CGB-BTJP"), _c("CGB-BTJP-EUR")]
+    assert [c["codice"] for c in vg.ordina_codici(letti)] == ["CGB-BTJP-EUR", "DMG-RDJ", "DMG-RI"]
+
+
+def test_ordina_codici_sony_sicuro():
+    assert vg._forza(_c("SLES-02965")) == 2
+    assert [c["codice"] for c in vg.ordina_codici([_c("NUS-NS"), _c("SLES-02965")])] == ["SLES-02965", "NUS-NS"]
+
+
+def test_leggi_codici_a_riquadri(monkeypatch):
+    """Il codice esce da un riquadro girato: ci si ferma alla prima foto
+    con un codice sicuro."""
+    import io
+    from PIL import Image
+    from utils import card_ocr
+
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    chiamate = []
+
+    def finto(img, psm, whitelist=None):
+        chiamate.append(img.size)
+        return "CGB-BTJP-EUR" if len(chiamate) == 40 else "rumore"
+    monkeypatch.setattr(card_ocr, "_tesseract", finto)
+    buf = io.BytesIO()
+    Image.new("RGB", (300, 400), "white").save(buf, format="JPEG")
+    r = vg.leggi_codici([buf.getvalue(), buf.getvalue()])
+    assert r["codici"][0]["codice"] == "CGB-BTJP-EUR"
+    assert len(chiamate) < 80  # la seconda foto non si legge
+
+
+def test_leggi_codici_senza_tesseract(monkeypatch):
+    from utils import card_ocr
+    monkeypatch.setattr(card_ocr, "is_available", lambda: False)
+    assert vg.leggi_codici([b"x"])["avviso"]
+
+
+def test_leggi_codici_tempo_scaduto(monkeypatch):
+    import io
+    from PIL import Image
+    from utils import card_ocr
+
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(card_ocr, "_tesseract", lambda img, psm, whitelist=None: "rumore")
+    monkeypatch.setattr(vg, "OCR_SECONDI", -1)
+    buf = io.BytesIO()
+    Image.new("RGB", (300, 400), "white").save(buf, format="JPEG")
+    r = vg.leggi_codici([buf.getvalue()])
+    assert r["codici"] == [] and "a mano" in r["avviso"]

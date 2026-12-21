@@ -108,6 +108,14 @@ class Article(BaseModel):
     # Articolo-carta col titolo scritto a mano: publish_site non lo riscrive.
     titolo_a_mano = Column(Boolean, nullable=False, default=False)
 
+    # Scheda videogioco (utils/videogiochi.py): il titolo del sito si
+    # rigenera da qui, come per le carte.
+    game_title = Column(String(200))
+    game_platform = Column(String(40), index=True)
+    game_region = Column(String(10))
+    game_completeness = Column(String(20))
+    game_code = Column(String(40))
+
     # Classificazione
     category_id = Column(
         Integer,

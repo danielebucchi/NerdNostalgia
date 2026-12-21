@@ -290,6 +290,11 @@ def _to_response(article: Article) -> ArticleResponse:
         card_first_edition=bool(article.card_first_edition),
         carta_luca=bool(article.carta_luca),
         titolo_a_mano=bool(article.titolo_a_mano),
+        game_title=article.game_title,
+        game_platform=article.game_platform,
+        game_region=article.game_region,
+        game_completeness=article.game_completeness,
+        game_code=article.game_code,
         net_revenue=metrics["net_revenue"],
         profit=metrics["profit"],
         immobilizzato=metrics["immobilizzato"],
@@ -699,7 +704,17 @@ def get_article(
         risposta.collection_card_from_article = nata_dall_articolo(carta)
         risposta.collection_cardtrader_error = carta.cardtrader_error
         risposta.collection_ebay_error = carta.ebay_error
-    elif article.price is not None and float(article.price) > 0:
+    elif article.game_title and article.game_platform:
+        # Videogiochi con la scheda (api/videogiochi): titolo e descrizione
+        # da copiare su Vinted, come per le carte.
+        from utils import videogiochi as vg
+        tipo = vg.tipo_articolo(article)
+        risposta.vinted_title = vg.vinted_title(article.game_title, article.game_platform, article.game_region,
+                                                article.game_completeness, tipo)
+        risposta.vinted_description = vg.site_description(
+            article.game_title, article.game_platform, article.game_region, article.game_completeness,
+            article.game_code, tipo)
+    if carta is None and article.price is not None and float(article.price) > 0:
         # Videogiochi e il resto: la stessa regola delle carte sul prezzo del
         # sito. Su Vinted si tratta allo stesso modo, e partire dal prezzo
         # del sito voleva dire vendere sotto.

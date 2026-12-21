@@ -79,3 +79,22 @@ def test_brand_title_shapes(raw, brand):
 def test_magic_brand_goes_to_magic(title):
     # Vinted scrive il brand coi due punti: "Magic: The Gathering".
     assert _detect_category_slug(title, None, None, "Magic: The Gathering") == "magic-the-gathering"
+
+
+@pytest.mark.parametrize("title, slug", [
+    ("Nintendo 2DS console", "console"),
+    ("Console PlayStation 2 slim nera", "console"),
+    ("Controller xbox 360", "accessori"),
+    ("Memory card PS2 8MB", "accessori"),
+    ("Ralph spaccatutto nintendo ds", "giochi"),
+    ("Tom e Jerry Mousehunt Game Boy Color", "giochi"),
+    ("Gioco per console Nintendo DS Nintendogs", "giochi"),
+])
+def test_videogames_subcategories(title, slug):
+    assert _detect_category_slug(title) == slug
+
+
+def test_controller_in_game_description_stays_a_game():
+    assert _detect_category_slug(
+        "Uncharted the Nathan drake collection ps4", "Testato con controller originale",
+    ) == "giochi"
