@@ -80,6 +80,14 @@ function ArticlesListContent() {
   // Categoria (con le sue sottocategorie): carte, videogiochi, console...
   const [categoria, setCategoria] = useState<string>(search.get("category_id") ?? "");
   const [categorie, setCategorie] = useState<CategoryNode[]>([]);
+  // Gli id della categoria Carte e delle sue sottocategorie (Pokémon...):
+  // i filtri delle carte compaiono solo con una di queste scelta.
+  const idCarte = useMemo(() => {
+    const carte = categorie.find((c) => c.slug === "carte");
+    return carte ? new Set([carte.id, ...carte.children.map((f) => f.id)].map(String)) : new Set<string>();
+  }, [categorie]);
+  const filtriCarte = idCarte.has(categoria);
+  const idCartePrincipale = String(categorie.find((c) => c.slug === "carte")?.id ?? "");
   useEffect(() => {
     adminApi
       .get<CategoryTreeResponse>("/api/categories/tree")
@@ -137,7 +145,10 @@ function ArticlesListContent() {
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
-    if (categoria) qs.set("category_id", categoria);
+    // "Carte" intera: anche le carte della collezione rimaste senza
+    // categoria (il filtro "solo carte" del backend le comprende).
+    if (categoria && categoria === idCartePrincipale) qs.set("solo_carte", "true");
+    else if (categoria) qs.set("category_id", categoria);
     if (daSistemare) qs.set("da_sistemare", "true");
     return qs;
   }
@@ -507,7 +518,18 @@ function ArticlesListContent() {
           <div className="flex gap-2 flex-wrap items-center">
             <select
               value={categoria}
-              onChange={(e) => setCategoria(e.target.value)}
+              onChange={(e) => {
+                setCategoria(e.target.value);
+                if (!idCarte.has(e.target.value)) {
+                  // Filtri delle carte nascosti: non devono restare attivi.
+                  setSoloCarte(false);
+                  setEspansione("");
+                  setCardCondition("");
+                  setFirstEdition(false);
+                  setReverse(false);
+                  setCartaLuca(false);
+                }
+              }}
               className={`rounded-xl ring-1 px-2 py-1.5 text-sm max-w-[18rem] ${
                 categoria ? `${SCELTO} ring-ink` : "bg-white/70 ring-ink/10 text-ink-soft"}`}
               aria-label="Categoria"
@@ -522,11 +544,12 @@ function ArticlesListContent() {
             </select>
           </div>
 
-          <span className="text-xs text-ink-soft">Carte</span>
+          {/* I filtri delle carte: solo con la categoria Carte (o una sua
+              sottocategoria) scelta. */}
+          {filtriCarte && (
+            <>
+          <span className="text-xs text-ink-soft">Espansione</span>
           <div className="flex gap-2 flex-wrap items-center">
-            <Interruttore attivo={soloCarte} onCambia={setSoloCarte} titolo="Solo gli articoli che sono carte">
-              Solo carte
-            </Interruttore>
             {espansioni.length > 0 && (
               <select
                 value={espansione}
@@ -559,6 +582,8 @@ function ArticlesListContent() {
             <Interruttore attivo={reverse} onCambia={setReverse}>Reverse</Interruttore>
             <Interruttore attivo={cartaLuca} onCambia={setCartaLuca}>🃏 Carte di Luca</Interruttore>
           </div>
+            </>
+          )}
 
           {filtriAttivi > 0 && !loading && (
             <p className="col-span-2 text-xs text-ink-soft">
