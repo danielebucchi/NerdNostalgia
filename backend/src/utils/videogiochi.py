@@ -16,6 +16,7 @@ carte): la mediana delle ultime vendite dello stesso gioco, sulla stessa
 piattaforma, con la stessa confezione.
 """
 import logging
+import os
 import re
 import statistics
 import time
@@ -317,7 +318,8 @@ def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None)
 LATO_OCR = 2400
 RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
 PASSAGGI = (("L", 0), ("B", 0), ("R", 0), ("L", 90), ("B", 90), ("L", 270), ("B", 270))
-OCR_PARALLELI = 8
+# Una lettura di Tesseract per core (il server ne ha 4, un Mac 8 o piu').
+OCR_PARALLELI = min(8, os.cpu_count() or 4)
 # Oltre, ci si ferma con quello che si e' trovato: il codice si scrive a mano.
 OCR_SECONDI = 45
 
@@ -371,12 +373,16 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
 
 
 def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
-    """Tesseract sulle foto, a riquadri (vedi sopra). Ci si ferma alla prima
-    foto che da' un codice credibile (non un pezzo di lettura come
-    "DMG-RI"): ogni foto costa qualche secondo. Ritorna
-    i codici trovati (il primo il migliore) e il testo letto, per controllo.
-    Senza Tesseract: niente codici e un avviso, il resto della scheda
-    funziona lo stesso."""
+    """Tesseract sulle foto, a riquadri (vedi sopra). Un passaggio alla
+    volta su TUTTE le foto, dal piu' semplice: il codice leggibile esce
+    quasi sempre al primo, in qualunque foto sia. Foto per foto, una foto
+    senza codice si mangiava tutto il tempo coi passaggi difficili prima di
+    arrivare a quella buona (Ben 10 Omniverse 2 in produzione: 43 secondi
+    sulla prima foto, codice nella terza). Ci si ferma al primo codice
+    credibile (non un pezzo di lettura come "DMG-RI"). Ritorna i codici
+    trovati (il primo il migliore) e il testo letto, per controllo. Senza
+    Tesseract: niente codici e un avviso, il resto della scheda funziona
+    lo stesso."""
     from concurrent.futures import ThreadPoolExecutor
 
     from PIL import ImageOps
@@ -385,31 +391,40 @@ def leggi_codici(immagini: Iterable[bytes]) -> Dict[str, object]:
 
     if not card_ocr.is_available():
         return {"codici": [], "testo": "", "avviso": "Tesseract non installato: codice da scrivere a mano"}
+    foto = []
+    for raw in immagini:
+        try:
+            img = card_ocr.load_image(raw)
+        except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
+            LOGGER.info("Foto non leggibile per l'OCR: %s", exc)
+            continue
+        img.thumbnail((LATO_OCR, LATO_OCR))
+        foto.append(img)
     letti: List[Dict[str, Optional[str]]] = []
     testi: List[str] = []
+    # Le foto in cui un codice e' gia' uscito non si rileggono.
+    da_leggere = list(range(len(foto)))
     fine = time.monotonic() + OCR_SECONDI
     interrotta = False
     with ThreadPoolExecutor(OCR_PARALLELI) as ex:
-        for raw in immagini:
-            try:
-                img = card_ocr.load_image(raw)
-            except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
-                LOGGER.info("Foto non leggibile per l'OCR: %s", exc)
-                continue
-            img.thumbnail((LATO_OCR, LATO_OCR))
-            for canale, rotazione in PASSAGGI:
+        for canale, rotazione in PASSAGGI:
+            for i in list(da_leggere):
                 if time.monotonic() > fine:
                     interrotta = True
                     break
+                img = foto[i]
                 base = img.convert("L") if canale == "L" else img.convert("RGB").getchannel(canale)
                 grigio = ImageOps.autocontrast(base, cutoff=1)
                 letture = list(ex.map(lambda r: card_ocr._tesseract(r, psm=11), _riquadri(grigio, rotazione)))
                 testi.extend(letture)
-                trovati = [c for t in letture for c in codici_dal_testo(t)]
+                # Il rumore ("CTR-005") non conta: ne' come codice ne' per fermarsi.
+                trovati = [c for t in letture for c in codici_dal_testo(t) if _plausibile(c)]
                 if trovati:
                     letti.extend(trovati)
+                    da_leggere.remove(i)
+                if any(_forza(c) >= 1 for c in letti):
                     break
-            if interrotta or any(_forza(c) >= 1 for c in letti):
+            if interrotta or not da_leggere or any(_forza(c) >= 1 for c in letti):
                 break
     testo = "\n".join(t.strip() for t in testi if t.strip())
     risposta: Dict[str, object] = {"codici": ordina_codici(letti), "testo": testo[:4000]}

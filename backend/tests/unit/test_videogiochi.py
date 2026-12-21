@@ -175,25 +175,31 @@ def test_ordina_codici_sony_sicuro():
     assert [c["codice"] for c in vg.ordina_codici([_c("NUS-NS"), _c("SLES-02965")])] == ["SLES-02965", "NUS-NS"]
 
 
-def test_leggi_codici_a_riquadri(monkeypatch):
-    """Il codice esce da un riquadro girato: ci si ferma alla prima foto
-    con un codice sicuro."""
+def test_leggi_codici_un_passaggio_alla_volta(monkeypatch):
+    """Il codice e' nella seconda foto, al primo passaggio: si legge la
+    prima foto col solo primo passaggio, poi la seconda, e ci si ferma
+    (prima la prima foto si leggeva con tutti i passaggi)."""
     import io
     from PIL import Image
     from utils import card_ocr
 
     monkeypatch.setattr(card_ocr, "is_available", lambda: True)
-    chiamate = []
+    letture = []
 
     def finto(img, psm, whitelist=None):
-        chiamate.append(img.size)
-        return "CGB-BTJP-EUR" if len(chiamate) == 40 else "rumore"
+        letture.append(img.getpixel((0, 0)))
+        return "CTR-AEQP-EUR" if img.getpixel((0, 0)) < 100 else "rumore"
     monkeypatch.setattr(card_ocr, "_tesseract", finto)
-    buf = io.BytesIO()
-    Image.new("RGB", (300, 400), "white").save(buf, format="JPEG")
-    r = vg.leggi_codici([buf.getvalue(), buf.getvalue()])
-    assert r["codici"][0]["codice"] == "CGB-BTJP-EUR"
-    assert len(chiamate) < 80  # la seconda foto non si legge
+
+    def foto(colore):
+        buf = io.BytesIO()
+        Image.new("RGB", (300, 400), colore).save(buf, format="JPEG")
+        return buf.getvalue()
+    # Prima foto chiara (niente codice), seconda scura (il codice)
+    r = vg.leggi_codici([foto("white"), foto("black"), foto("white")])
+    assert r["codici"][0]["codice"] == "CTR-AEQP-EUR"
+    riquadri = len(vg._riquadri(Image.new("L", (300, 400)), 0))
+    assert len(letture) == 2 * riquadri  # primo passaggio, solo le prime due foto
 
 
 def test_leggi_codici_senza_tesseract(monkeypatch):
@@ -214,3 +220,22 @@ def test_leggi_codici_tempo_scaduto(monkeypatch):
     Image.new("RGB", (300, 400), "white").save(buf, format="JPEG")
     r = vg.leggi_codici([buf.getvalue()])
     assert r["codici"] == [] and "a mano" in r["avviso"]
+
+
+def test_leggi_codici_il_rumore_non_ferma(monkeypatch):
+    """"CTR-005" (una lettura sporca, senza lettere) non e' un codice e non
+    deve fermare la lettura prima della foto col codice vero."""
+    import io
+    from PIL import Image
+    from utils import card_ocr
+
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(card_ocr, "_tesseract", lambda img, psm, whitelist=None:
+                        "CTR-AEQP-EUR" if img.getpixel((0, 0)) < 100 else "CTR-005")
+
+    def foto(colore):
+        buf = io.BytesIO()
+        Image.new("RGB", (300, 400), colore).save(buf, format="JPEG")
+        return buf.getvalue()
+    r = vg.leggi_codici([foto("white"), foto("black")])
+    assert [c["codice"] for c in r["codici"]] == ["CTR-AEQP-EUR"]
