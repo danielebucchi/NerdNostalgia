@@ -47,6 +47,9 @@ def test_piattaforma_dal_testo(testo, piattaforma):
     ("LA-H-A6WJA-EUR", "LA-H-A6WJA-EUR", "Nintendo Switch", "PAL"),
     ("~A6WJA-EUR", "LA-H-A6WJA-EUR", "Nintendo Switch", "PAL"),
     ("LA-H-AAACA-USA", "LA-H-AAACA-USA", "Nintendo Switch", "USA"),
+    # 3DS: LNA-CTR-..., e la lineetta lunga letta al posto del trattino
+    ("LNA-CTR-AEQP—-EUR", "CTR-AEQP-EUR", "Nintendo 3DS", "PAL"),
+    ("LNA-CTR-AEQP-EUR", "CTR-AEQP-EUR", "Nintendo 3DS", "PAL"),
 ])
 def test_codici_dal_testo(testo, codice, piattaforma, regione):
     trovato = vg.codici_dal_testo(testo)[0]

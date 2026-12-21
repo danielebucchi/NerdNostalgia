@@ -121,18 +121,19 @@ SUFFISSI_REGIONE = {
 }
 LETTERA_REGIONE = {"J": "JPN", "E": "USA"}
 
-# Prima del suffisso il trattino l'OCR spesso lo legge come spazio o lo
-# perde ("DMG-AAUI ITA", "DMG-AAUIITA"): li' e' facoltativo.
+# Prima del suffisso il trattino l'OCR spesso lo legge come spazio, lo
+# perde o lo raddoppia ("DMG-AAUI ITA", "DMG-AAUIITA", "CTR-AEQP--EUR"):
+# li' e' facoltativo. I trattini lunghi li normalizza codici_dal_testo.
 RE_NINTENDO = re.compile(
     r"\b(" + "|".join(sorted(PREFISSI_NINTENDO, key=len, reverse=True)) + r")"
-    r"\s?[-–]\s?([A-Z0-9]{2,4})(?:\s?[-–]?\s?([A-Z]{3}))?\b"
+    r"\s?-\s?([A-Z0-9]{2,4})(?:[\s-]{0,3}([A-Z]{3}))?\b"
 )
 
 # Switch: sulla cartuccia c'e' LA-H-XXXXX-REG (HAC-... e' sulla scatola).
 # L'OCR spesso non legge "LA-H": allora basta il codice di cinque caratteri
 # col suffisso di regione ("~A6WJA-EUR"), purche' abbia una cifra (se no
 # "HOUSE-ITA" in una descrizione sarebbe un gioco Switch).
-RE_SWITCH = re.compile(r"(\bLA\W{0,2}H\W{0,2})?(?<![A-Z0-9])([A-Z0-9]{5})\s?[-–]\s?([A-Z]{3})\b")
+RE_SWITCH = re.compile(r"(\bLA\W{0,2}H\W{0,2})?(?<![A-Z0-9])([A-Z0-9]{5})\s?-[\s-]{0,2}([A-Z]{3})\b")
 
 # Sony: quattro lettere + cinque cifre. La terza lettera dice la regione
 # (E Europa, U America, P/J Giappone); per PS1/PS2 il numero distingue la
@@ -171,7 +172,8 @@ _CIFRE_OCR = str.maketrans({"O": "0", "o": "0", "D": "0", "I": "1", "l": "1", "|
 def codici_dal_testo(testo: Optional[str]) -> List[Dict[str, Optional[str]]]:
     """I codici trovati nel testo (OCR o descrizione), il primo il migliore.
     Ogni voce: {codice, piattaforma, regione}."""
-    t = (testo or "").upper()
+    # Tesseract legge i trattini anche come lineette lunghe ("CTR-AEQP—EUR").
+    t = re.sub(r"[‐‑‒–—―−]", "-", (testo or "").upper())
     trovati: List[Dict[str, Optional[str]]] = []
     visti = set()
     for m in RE_NINTENDO.finditer(t):
