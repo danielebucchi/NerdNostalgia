@@ -239,3 +239,9 @@ def test_leggi_codici_il_rumore_non_ferma(monkeypatch):
         return buf.getvalue()
     r = vg.leggi_codici([foto("white"), foto("black")])
     assert [c["codice"] for c in r["codici"]] == ["CTR-AEQP-EUR"]
+
+
+def test_descrizione_vinted_senza_codice():
+    d = vg.vinted_description("Racing Damashii", "Game Boy", "JPN", "sciolto")
+    assert "Codice" not in d
+    assert "Piattaforma: Game Boy" in d

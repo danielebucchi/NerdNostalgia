@@ -473,6 +473,13 @@ def site_description(nome: str, piattaforma: Optional[str], regione: Optional[st
     return "\n".join(righe)
 
 
+def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
+                       completezza: Optional[str], tipo: str = "gioco") -> str:
+    """La descrizione del sito senza il codice stampato: su Vinted non serve
+    a chi compra, e chi copia l'annuncio non deve trovarlo pronto."""
+    return site_description(nome, piattaforma, regione, completezza, None, tipo)
+
+
 def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
                  completezza: Optional[str], tipo: str = "gioco") -> str:
     """Le parole che si scrivono nella ricerca di Vinted: "Tom e Jerry

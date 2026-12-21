@@ -149,9 +149,13 @@ def test_prezzi_senza_scheda(client, admin_headers, db_session, admin_user):
 
 
 def test_dettaglio_articolo_ha_i_testi_vinted(client, admin_headers, db_session, admin_user):
-    a = _da_vinted(db_session, admin_user, game_title="Zelda", game_platform="Game Boy", game_region="PAL")
+    a = _da_vinted(db_session, admin_user, game_title="Zelda", game_platform="Game Boy", game_region="PAL",
+                   game_code="DMG-ZL-ITA")
     r = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
     assert r["vinted_title"] == "Zelda game boy pal"
+    # Il codice stampato su Vinted no
+    assert "Piattaforma: Game Boy" in r["vinted_description"]
+    assert "DMG-ZL-ITA" not in r["vinted_description"]
     assert r["game_platform"] == "Game Boy"
     assert r["vinted_price_suggested"] is not None
 
