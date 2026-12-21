@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { ZoomCarta } from "@/components/admin/ZoomCarta";
 import { adminApi } from "@/lib/admin-api";
 
 /* Le carte la cui condizione e' lontana da quella misurata sulle scansioni
@@ -44,6 +45,7 @@ export default function ControlloCondizioniPage() {
   const [esito, setEsito] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [vicine, setVicine] = useState(false);
+  const [aperta, setAperta] = useState<{ riga: Riga; lato: "fronte" | "retro" } | null>(null);
 
   const carica = useCallback(async () => {
     try {
@@ -107,12 +109,21 @@ export default function ControlloCondizioniPage() {
         {(righe ?? []).map((r) => (
           <li key={r.id} className="card p-3 flex flex-wrap gap-3 items-start">
             <div className="flex gap-2">
-              {r.fronte && <img src={r.fronte} alt="fronte" className="h-40 rounded" />}
-              {r.retro && <img src={r.retro} alt="retro" className="h-40 rounded" />}
+              {r.fronte && (
+                <button type="button" title="Ingrandisci" onClick={() => setAperta({ riga: r, lato: "fronte" })}>
+                  <img src={r.fronte} alt="fronte" className="h-40 rounded cursor-zoom-in" />
+                </button>
+              )}
+              {r.retro && (
+                <button type="button" title="Ingrandisci" onClick={() => setAperta({ riga: r, lato: "retro" })}>
+                  <img src={r.retro} alt="retro" className="h-40 rounded cursor-zoom-in" />
+                </button>
+              )}
               {r.retro && r.angolo_peggiore && (
                 <div
-                  title="angolo peggiore del retro, ingrandito"
-                  className="h-40 w-40 rounded ring-2 ring-pink-deep/60 bg-no-repeat"
+                  title="angolo peggiore del retro, ingrandito: tocca per vedere tutti gli angoli"
+                  onClick={() => setAperta({ riga: r, lato: "retro" })}
+                  className="h-40 w-40 rounded ring-2 ring-pink-deep/60 bg-no-repeat cursor-zoom-in"
                   style={{ backgroundImage: `url(${r.retro})`, backgroundSize: "450%",
                            backgroundPosition: POSIZIONE[r.angolo_peggiore] }}
                 />
@@ -149,6 +160,11 @@ export default function ControlloCondizioniPage() {
           </li>
         ))}
       </ul>
+      {aperta && (
+        <ZoomCarta fronte={aperta.riga.fronte} retro={aperta.riga.retro} lato={aperta.lato}
+          peggiore={aperta.riga.angolo_peggiore} titolo={`${aperta.riga.nome} · ${aperta.riga.condizione} → ${aperta.riga.stimata}`}
+          onClose={() => setAperta(null)} />
+      )}
     </AdminShell>
   );
 }
