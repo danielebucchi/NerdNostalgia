@@ -956,6 +956,9 @@ class ControlloCondizione(BaseModel):
     angolo_peggiore: Optional[str]
     fronte: Optional[str]
     retro: Optional[str]
+    # Dove sta la carta in ciascuna scansione: {x0, y0, x1, y1, w, h} in px.
+    carta_fronte: Optional[dict] = None
+    carta_retro: Optional[dict] = None
     article_id: Optional[int]
     prezzo: Optional[float]
 
@@ -985,6 +988,7 @@ def controllo_condizioni(min_distanza: int = Query(2, ge=1, le=3), db: Session =
             stimata=st["condizione"], distanza=d, motivo=st.get("motivo") or "", epoca=m.get("epoca") or "",
             angolo_peggiore=max(angoli, key=angoli.get) if angoli else None,
             fronte=immagini[0], retro=immagini[1], article_id=card.article_id,
+            carta_fronte=(m.get("riquadri") or {}).get("fronte"), carta_retro=(m.get("riquadri") or {}).get("retro"),
             prezzo=float(card.list_price) if card.list_price is not None else None))
     righe.sort(key=lambda r: (-r.distanza, r.id))
     return righe

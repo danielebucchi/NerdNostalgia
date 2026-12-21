@@ -51,6 +51,13 @@ def _bbox(rgb: np.ndarray) -> Tuple[int, int, int, int]:
     return int(colonne[0]), int(righe[0]), int(colonne[-1]), int(righe[-1])
 
 
+def _riquadro(rgb: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> Dict[str, int]:
+    """Dove sta la carta nella scansione (px), con le misure della
+    scansione: serve al visore per ingrandire gli angoli della carta e non
+    lo sfondo dello scanner."""
+    return {"x0": x0, "y0": y0, "x1": x1, "y1": y1, "w": int(rgb.shape[1]), "h": int(rgb.shape[0])}
+
+
 def _sbiancamento(chiaro: np.ndarray) -> Dict[str, float]:
     """Percentuale di pixel chiari nella fascia esterna e nei 4 angoli."""
     H, W = chiaro.shape
@@ -97,6 +104,7 @@ def misura_retro(img: Image.Image) -> Dict:
         return {"affidabile": False, "motivo": "ritaglio dentro la carta: il bordo blu non c'e' tutto",
                 "bordo_px": (L, R, T, B)}
     return {"affidabile": True, "lato": int(min(H, W)), **_sbiancamento(chiaro),
+            "carta": _riquadro(rgb, x0, y0, x1, y1),
             "centratura_lr": round(max(L, R) / (L + R) * 100), "centratura_ab": round(max(T, B) / (T + B) * 100)}
 
 
@@ -119,12 +127,19 @@ def misura_fronte_giallo(img: Image.Image) -> Dict:
     lati = [bordo[:f].mean(), bordo[-f:].mean(), bordo[:, :f].mean(), bordo[:, -f:].mean()]
     if min(lati) < 0.6 or giallo[:f].mean() + giallo[-f:].mean() < 0.6:
         return {"affidabile": False, "motivo": "bordo giallo non trovato (ritaglio o carta senza bordo giallo)"}
-    return {"affidabile": True, "lato": int(min(H, W)), **_sbiancamento(chiaro)}
+    return {"affidabile": True, "lato": int(min(H, W)), **_sbiancamento(chiaro),
+            "carta": _riquadro(rgb, x0, y0, x1, y1)}
 
 
 def misura(fronte: Optional[Image.Image], retro: Optional[Image.Image], epoca: str) -> Dict:
     """Le misure di una carta: retro sempre, fronte solo col bordo giallo."""
-    esito: Dict = {"epoca": epoca}
+    esito: Dict = {"epoca": epoca, "riquadri": {}}
+    # Dove sta la carta in ogni scansione, anche quando non si misura: il
+    # visore ingrandisce i suoi angoli.
+    for lato, img in (("fronte", fronte), ("retro", retro)):
+        if img is not None:
+            rgb = np.asarray(img.convert("RGB"))
+            esito["riquadri"][lato] = _riquadro(rgb, *_bbox(rgb))
     if retro is not None:
         esito["retro"] = misura_retro(retro)
     if fronte is not None and epoca in ("vintage", "medio"):
@@ -144,7 +159,7 @@ def misura(fronte: Optional[Image.Image], retro: Optional[Image.Image], epoca: s
 
 SCALA = ["Near Mint", "Slightly Played", "Moderately Played", "Played"]
 SOGLIE = (0.25, 0.8, 1.6)
-VERSIONE = 1
+VERSIONE = 2   # 2: anche il riquadro della carta nella scansione
 
 
 def punteggio(m: Dict) -> Optional[float]:

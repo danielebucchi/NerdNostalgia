@@ -65,3 +65,11 @@ def test_distanza_fra_condizioni():
     assert cm.distanza("Poor", "Played") == 0          # la misura non li distingue
     assert cm.distanza("Mint", "Near Mint") == 0
     assert cm.distanza(None, "Near Mint") is None
+
+
+def test_il_riquadro_della_carta_esclude_lo_sfondo():
+    """Il visore ingrandisce gli angoli della carta, non lo sfondo dello scanner."""
+    m = cm.misura(None, _retro(margine=30), "modern")
+    q = m["riquadri"]["retro"]
+    assert (q["x0"], q["y0"], q["w"], q["h"]) == (30, 30, 690, 940)
+    assert q["x1"] == 30 + 630 - 1 and q["y1"] == 30 + 880 - 1

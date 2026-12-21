@@ -6,17 +6,41 @@ import { useEffect, useState } from "react";
  * e retro, i quattro angoli molto ingranditi (dove si vede lo sbiancamento)
  * oppure la carta intera con lo zoom, che si sposta trascinando. */
 
-const ANGOLI: [string, string][] = [
-  ["alto_sx", "0% 0%"], ["alto_dx", "100% 0%"], ["basso_sx", "0% 100%"], ["basso_dx", "100% 100%"],
-];
+const ANGOLI = ["alto_sx", "alto_dx", "basso_sx", "basso_dx"] as const;
+
+/** Dove sta la carta nella scansione (px), con le misure della scansione. */
+export interface Riquadro { x0: number; y0: number; x1: number; y1: number; w: number; h: number }
+
+/* Lo stile di un riquadro quadrato che ingrandisce un angolo DELLA CARTA
+ * (non della scansione, che intorno ha lo sfondo dello scanner): un quadrato
+ * di lato 25% della larghezza della carta, con un filo di sfondo per vedere
+ * lo spigolo. Senza riquadro, l'angolo della scansione. */
+export function stileAngolo(url: string, angolo: string, q?: Riquadro | null): React.CSSProperties {
+  if (!q) {
+    const pos = { alto_sx: "0% 0%", alto_dx: "100% 0%", basso_sx: "0% 100%", basso_dx: "100% 100%" }[angolo];
+    return { backgroundImage: `url(${url})`, backgroundSize: "250%", backgroundPosition: pos };
+  }
+  const lato = Math.max(20, (q.x1 - q.x0) * 0.25);
+  const filo = lato * 0.08;
+  const destra = angolo.endsWith("dx"), basso = angolo.startsWith("basso");
+  const x = Math.min(Math.max(destra ? q.x1 - lato + filo : q.x0 - filo, 0), q.w - lato);
+  const y = Math.min(Math.max(basso ? q.y1 - lato + filo : q.y0 - filo, 0), q.h - lato);
+  return {
+    backgroundImage: `url(${url})`,
+    backgroundSize: `${(q.w / lato) * 100}% auto`,
+    backgroundPosition: `${(x / Math.max(q.w - lato, 1)) * 100}% ${(y / Math.max(q.h - lato, 1)) * 100}%`,
+  };
+}
 const NOME_ANGOLO: Record<string, string> = {
   alto_sx: "in alto a sinistra", alto_dx: "in alto a destra", basso_sx: "in basso a sinistra",
   basso_dx: "in basso a destra",
 };
 
-export function ZoomCarta({ fronte, retro, lato: latoIniziale, peggiore, titolo, onClose }: {
+export function ZoomCarta({ fronte, retro, cartaFronte, cartaRetro, lato: latoIniziale, peggiore, titolo, onClose }: {
   fronte: string | null;
   retro: string | null;
+  cartaFronte?: Riquadro | null;
+  cartaRetro?: Riquadro | null;
   lato: "fronte" | "retro";
   /** L'angolo peggiore del retro, evidenziato. */
   peggiore?: string | null;
@@ -27,6 +51,7 @@ export function ZoomCarta({ fronte, retro, lato: latoIniziale, peggiore, titolo,
   const [vista, setVista] = useState<"angoli" | "intera">("angoli");
   const [zoom, setZoom] = useState(2);
   const url = lato === "fronte" ? fronte : retro;
+  const riquadro = lato === "fronte" ? cartaFronte : cartaRetro;
 
   useEffect(() => {
     const tasto = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -58,18 +83,20 @@ export function ZoomCarta({ fronte, retro, lato: latoIniziale, peggiore, titolo,
       </div>
 
       {url && vista === "angoli" && (
-        <div className="flex-1 grid grid-cols-2 gap-2 p-2 overflow-auto">
-          {ANGOLI.map(([nome, pos]) => (
-            <figure key={nome} className="relative min-h-[40vh]">
+        <div className="flex-1 overflow-auto p-2">
+          <div className="grid grid-cols-2 gap-2 mx-auto" style={{ maxWidth: "min(100%, 85vh)" }}>
+          {ANGOLI.map((nome) => (
+            <figure key={nome} className="relative aspect-square">
               <div
                 className={`absolute inset-0 rounded-lg bg-no-repeat ${lato === "retro" && peggiore === nome ? "ring-4 ring-pink-deep" : ""}`}
-                style={{ backgroundImage: `url(${url})`, backgroundSize: "500%", backgroundPosition: pos }}
+                style={stileAngolo(url, nome, riquadro)}
               />
               <figcaption className="absolute left-2 bottom-2 text-xs bg-black/60 text-white rounded px-2 py-0.5">
                 {NOME_ANGOLO[nome]}{lato === "retro" && peggiore === nome ? " · il peggiore misurato" : ""}
               </figcaption>
             </figure>
           ))}
+          </div>
         </div>
       )}
 

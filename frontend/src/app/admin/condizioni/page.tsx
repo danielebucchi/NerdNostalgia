@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { ZoomCarta } from "@/components/admin/ZoomCarta";
+import { stileAngolo, ZoomCarta, type Riquadro } from "@/components/admin/ZoomCarta";
 import { adminApi } from "@/lib/admin-api";
 
 /* Le carte la cui condizione e' lontana da quella misurata sulle scansioni
@@ -27,16 +27,14 @@ interface Riga {
   retro: string | null;
   article_id: number | null;
   prezzo: number | null;
+  carta_fronte?: Riquadro | null;
+  carta_retro?: Riquadro | null;
 }
 
 const CONDIZIONI: [string, string][] = [
   ["Near Mint", "NM"], ["Slightly Played", "EX"], ["Moderately Played", "MP"], ["Played", "PL"], ["Poor", "PO"],
 ];
 const NOME_EPOCA: Record<string, string> = { vintage: "old", medio: "medium", modern: "modern" };
-// Dove ingrandire: l'angolo peggiore del retro.
-const POSIZIONE: Record<string, string> = {
-  alto_sx: "0% 0%", alto_dx: "100% 0%", basso_sx: "0% 100%", basso_dx: "100% 100%",
-};
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -124,8 +122,7 @@ export default function ControlloCondizioniPage() {
                   title="angolo peggiore del retro, ingrandito: tocca per vedere tutti gli angoli"
                   onClick={() => setAperta({ riga: r, lato: "retro" })}
                   className="h-40 w-40 rounded ring-2 ring-pink-deep/60 bg-no-repeat cursor-zoom-in"
-                  style={{ backgroundImage: `url(${r.retro})`, backgroundSize: "450%",
-                           backgroundPosition: POSIZIONE[r.angolo_peggiore] }}
+                  style={stileAngolo(r.retro, r.angolo_peggiore, r.carta_retro)}
                 />
               )}
             </div>
@@ -162,6 +159,7 @@ export default function ControlloCondizioniPage() {
       </ul>
       {aperta && (
         <ZoomCarta fronte={aperta.riga.fronte} retro={aperta.riga.retro} lato={aperta.lato}
+          cartaFronte={aperta.riga.carta_fronte} cartaRetro={aperta.riga.carta_retro}
           peggiore={aperta.riga.angolo_peggiore} titolo={`${aperta.riga.nome} · ${aperta.riga.condizione} → ${aperta.riga.stimata}`}
           onClose={() => setAperta(null)} />
       )}
