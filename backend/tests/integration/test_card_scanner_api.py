@@ -1062,7 +1062,7 @@ def test_italian_card_uses_the_italian_names_in_titles(client, admin_headers, db
     assert (card.name_it, card.collection_it) == ("Durant-ex", "Scintille Folgoranti")
 
     art_id = client.post(f"/api/card-scanner/cards/{carta['id']}/site", headers=admin_headers).json()["article_id"]
-    assert "Durant-ex – 004/191 – Scintille Folgoranti" in db_session.get(Article, art_id).title
+    assert "Durant-ex · Scintille Folgoranti 004/191" in db_session.get(Article, art_id).title
     assert "Durant-ex 004/191" in cl.ebay_title(card) and "Scintille Folgoranti" in cl.ebay_title(card)
 
     card.language = "es"
@@ -1091,7 +1091,7 @@ def test_existing_cards_get_italian_names_and_site_titles(client, admin_headers,
     assert (esito["trovate"], esito["articoli"]) == (1, 1)
     db_session.expire_all()
     titolo = db_session.get(Article, art_id).title
-    assert "Durant-ex – 004/191 – Scintille Folgoranti" in titolo
+    assert "Durant-ex · Scintille Folgoranti" in titolo
     # Seconda passata: niente da rifare
     assert cl.aggiorna_nomi_italiani(db_session, pausa=0)["carte"] == 0
 
@@ -1148,7 +1148,7 @@ def test_wrong_card_is_corrected_and_its_listings_follow(client, admin_headers, 
     assert mondo_finto[-1]["blueprint_id"] == 11 and mondo_finto[-1]["condition"] == "Poor"
     art = db_session.get(Article, art_id)
     db_session.refresh(art)
-    assert "Pikachu ex" in art.title and art.title.endswith("– Poor")
+    assert "Pikachu ex" in art.title and "PO" in art.title
 
 
 def test_only_quantity_changes_the_cardtrader_listing_in_place(client, admin_headers, mondo_finto, monkeypatch):

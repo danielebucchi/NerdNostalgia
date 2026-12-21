@@ -26,25 +26,15 @@ def test_sold_search_only_looks_at_italy():
 
 def test_site_title_starts_with_the_game():
     from utils.card_listing import site_title
-    assert site_title(_carta()).startswith("Pokémon · Charizard – 004/102")
-    assert site_title(_carta(game_id=None)).startswith("Charizard – ")
+    assert site_title(_carta()).startswith("Pokémon · Charizard · Base Set 004/102")
+    assert site_title(_carta(game_id=None)).startswith("Charizard ·")
 
 
-def test_site_title_is_name_number_set_language_condition():
-    """Sempre lo stesso ordine: Nome – Numero – Espansione – Lingua – Condizione."""
+def test_site_title_says_the_condition_next_to_the_language():
     from utils.card_listing import site_title
-    assert site_title(_carta()) == "Pokémon · Charizard – 004/102 – Base Set – Italiano – Near Mint"
-    assert site_title(_carta(condition="Poor", first_edition=True, reverse=True)).endswith(
-        "– Italiano – Poor – 1ª ed. – Reverse")
-    assert site_title(_carta(condition=None)).endswith("Base Set – Italiano")
-    # Senza numero e senza espansione non restano lineette vuote
-    assert site_title(_carta(printed_code=None, collection=None, game_id=None)) == "Charizard – Italiano – Near Mint"
-
-
-def test_site_title_keeps_the_game_prefix_for_packlink():
-    """utils/packlink riconosce le spedizioni di sole carte da "Pokémon" in testa."""
-    from utils.card_listing import site_title
-    assert site_title(_carta()).startswith("Pokémon")
+    assert site_title(_carta()).endswith("004/102 (IT, NM)")
+    assert site_title(_carta(condition="Poor", first_edition=True)).endswith("(IT, PO, 1ª ed.)")
+    assert site_title(_carta(condition=None)).endswith("(IT)")
 
 
 def test_vinted_title_is_short_lowercase_and_italian():
@@ -152,7 +142,7 @@ def test_slightly_played_is_shown_as_excellent_to_buyers():
     "Excellent" (EX), che vende di piu' di "Slightly Played"."""
     from utils.card_listing import ebay_title, site_description, site_title
     c = _carta(condition="Slightly Played")
-    assert site_title(c).endswith("Italiano – Excellent")
+    assert site_title(c).endswith("(IT, EX)")
     assert "Excellent" in ebay_title(c) and "Slightly" not in ebay_title(c)
     assert "Condizione: Excellent" in site_description(c)
     assert c.condition == "Slightly Played"

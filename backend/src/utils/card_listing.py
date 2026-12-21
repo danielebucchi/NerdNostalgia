@@ -619,28 +619,21 @@ SIGLE_CONDIZIONE = {
 }
 
 
-# Separatore dei pezzi del titolo del sito (lineetta, non trattino: e' la
-# stessa che toglie titoloScheda in frontend/src/lib/titoli.ts).
-SEP_TITOLO = " – "
-
-
 def site_title(card: PersonalCard) -> str:
-    """Es. "Pokémon · Durant ex – 004/191 – Scintille Folgoranti – Italiano –
-    Near Mint": sempre nello stesso ordine (nome, numero, espansione, lingua,
-    condizione), come le schede dei negozi di carte, poi 1ª edizione e
-    Reverse. Il gioco resta in testa: nel catalogo si cerca anche per
-    quello, e packlink riconosce le carte da "Pokémon" all'inizio.
-
-    I titoli gia' pubblicati non si riscrivono da soli: cambiano quando la
-    carta si ripubblica (se il titolo non e' stato scritto a mano)."""
+    """Es. "Pokémon · Durant ex · Surging Sparks 004/191 (IT, NM)": il gioco
+    in testa, che nel catalogo del sito si cerca anche per quello.
+    (A dicembre 2026 si era provato "Nome – numero – set – lingua –
+    condizione": Daniele preferisce questo.)"""
     gioco = GIOCHI_VETRINA.get(card.game_id or 0)
-    lingua = LINGUE_EBAY.get((card.language or "").lower()) or (card.language or "").upper()
-    parti = [nome_vetrina(card), card.printed_code or card.card_number, set_vetrina(card),
-             lingua, condizione_vetrina(card.condition),
-             "1ª ed." if card.first_edition else None, "Reverse" if card.reverse else None]
-    titolo = SEP_TITOLO.join(p.strip() for p in parti if p and p.strip())
-    if gioco:
-        titolo = f"{gioco} · {titolo}"
+    parti = ([gioco, "·"] if gioco else []) + [
+        nome_vetrina(card), "·", set_vetrina(card) or "", card.printed_code or card.card_number or ""]
+    lingua = (card.language or "").upper()
+    condizione = SIGLE_CONDIZIONE.get(card.condition or "", "")
+    extra = [x for x in (lingua, condizione, "1ª ed." if card.first_edition else "",
+                         "Reverse" if card.reverse else "") if x]
+    titolo = " ".join(p for p in parti if p)
+    if extra:
+        titolo += f" ({', '.join(extra)})"
     return titolo[:255]
 
 
