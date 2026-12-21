@@ -27,7 +27,7 @@ def test_without_vinted_the_other_jobs_still_run(monkeypatch):
                     "cardtrader_link_products", "data_retention", "unpaid_orders_expiry", "channels_check",
                     "luca_monthly_sales", "incassi",
                     "sold_photos_cleanup", "packlink_tracking", "gift_card_programmate",
-                    "instagram_domenica_proposta", "telegram_admin"}
+                    "instagram_domenica_proposta", "telegram_admin", "condizioni_misure"}
 
 
 def test_everything_by_default(monkeypatch):

@@ -1245,6 +1245,10 @@ function RigaScan({
                   ` · retro ${(scan.features.condition.wear_back * 100).toFixed(1)}%`}
               </span>
             )}
+            {/* Pokémon col retro: la misura dice anche dove (angolo, bordo). */}
+            {scan.features.condition?.measures && scan.features.condition.reason && (
+              <span className="text-[11px]">{scan.features.condition.reason}</span>
+            )}
             {!scan.back_image_url && <span className="text-[11px]">senza retro la condizione è indicativa</span>}
           </div>
         )}

@@ -12,6 +12,7 @@ const ALL_NAV_ITEMS = [
   { href: "/admin/andamento", label: "Andamento", icon: "📈" },
   { href: "/admin/articles", label: "Articoli", icon: "🎮" },
   { href: "/admin/scanner-carte", label: "Scanner carte", icon: "🔍" },
+  { href: "/admin/condizioni", label: "Controllo condizioni", icon: "🔎" },
   { href: "/admin/ordini", label: "Ordini", icon: "📥", requiresPayments: true },
   { href: "/admin/incassi", label: "Incassi", icon: "🧾" },
   { href: "/admin/codici-sconto", label: "Codici sconto", icon: "🎟" },

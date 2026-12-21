@@ -480,6 +480,8 @@ CREATE TABLE IF NOT EXISTS personal_cards (
     cardtrader_error TEXT,
     ebay_error TEXT,
     vendite_contate JSON,
+    -- Misure dell'usura dalle scansioni (vedi 0060)
+    misure_condizione JSON,
     cardtrader_listed_at TIMESTAMP,
     ebay_listed_at TIMESTAMP,
     copia_di INTEGER,

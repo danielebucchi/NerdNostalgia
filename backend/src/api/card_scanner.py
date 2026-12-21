@@ -941,6 +941,71 @@ def correct_card(card_id: int, payload: CorrectRequest, db: Session = Depends(ge
     return CorrectResponse(card=_to_response(card), warnings=avvisi)
 
 
+# ── Collezione: controllo delle condizioni ───────────────────────
+
+class ControlloCondizione(BaseModel):
+    id: int
+    nome: str
+    set: Optional[str]
+    numero: Optional[str]
+    condizione: Optional[str]
+    stimata: str
+    distanza: int
+    motivo: str
+    epoca: str
+    angolo_peggiore: Optional[str]
+    fronte: Optional[str]
+    retro: Optional[str]
+    article_id: Optional[int]
+    prezzo: Optional[float]
+
+
+@router.get("/controllo-condizioni", response_model=List[ControlloCondizione])
+def controllo_condizioni(min_distanza: int = Query(2, ge=1, le=3), db: Session = Depends(get_db),
+                         _admin: User = Depends(require_admin)):
+    """Le carte non vendute la cui condizione e' lontana da quella misurata
+    sulle scansioni (utils/condizione_misure): da ricontrollare. Prima le
+    piu' lontane. Quelle confermate ("va bene cosi'") non tornano finche'
+    non cambiano condizione o scansioni."""
+    from utils import condizione_misure as cm
+    righe = []
+    for card in (db.query(PersonalCard)
+                 .filter(PersonalCard.status != PersonalCardStatus.SOLD,
+                         PersonalCard.misure_condizione.isnot(None)).all()):
+        m = card.misure_condizione or {}
+        st = m.get("stima") or {}
+        d = cm.distanza(card.condition, st.get("condizione"))
+        if d is None or d < min_distanza or m.get("ignorata_per") == card.condition:
+            continue
+        angoli = (m.get("retro") or {}).get("angoli") or {}
+        immagini = m.get("immagini") or [None, None]
+        righe.append(ControlloCondizione(
+            id=card.id, nome=card.name_it or card.name, set=card.collection_it or card.collection,
+            numero=card.printed_code or card.card_number, condizione=card.condition,
+            stimata=st["condizione"], distanza=d, motivo=st.get("motivo") or "", epoca=m.get("epoca") or "",
+            angolo_peggiore=max(angoli, key=angoli.get) if angoli else None,
+            fronte=immagini[0], retro=immagini[1], article_id=card.article_id,
+            prezzo=float(card.list_price) if card.list_price is not None else None))
+    righe.sort(key=lambda r: (-r.distanza, r.id))
+    return righe
+
+
+@router.post("/cards/{card_id}/condizione-ok", status_code=204)
+def condizione_ok(card_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """La condizione data resta quella, nonostante la misura: non si
+    ripropone piu' (finche' non cambiano condizione o scansioni)."""
+    card = _card_or_404(db, card_id)
+    card.misure_condizione = {**(card.misure_condizione or {}), "ignorata_per": card.condition}
+    db.commit()
+
+
+@router.post("/controllo-condizioni/misura")
+def misura_condizioni(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Misura subito le carte senza misure (di notte lo fa lo scheduler)."""
+    from utils import condizione_misure as cm
+    return {"misurate": cm.aggiorna(db, limite=1000)}
+
+
 # ── Collezione: prezzi ────────────────────────────────────────────
 
 class PricedResponse(BaseModel):

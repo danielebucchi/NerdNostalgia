@@ -123,6 +123,9 @@ class PersonalCard(BaseModel):
     # Vendite gia' applicate (vedi sales_sync): {"cardtrader": [id delle
     # righe d'ordine], "ebay": {"<offerId>": copie}}.
     vendite_contate = Column(JSON)
+    # Misure dell'usura dalle scansioni e condizione stimata
+    # (utils/condizione_misure.py).
+    misure_condizione = Column(JSON)
     # Copia venduta (vendita_parziale): la carta da cui viene.
     copia_di = Column(Integer)
     # Da quando e' su CardTrader / eBay con l'annuncio attuale (vedi

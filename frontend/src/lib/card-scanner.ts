@@ -46,6 +46,8 @@ export interface Analisi {
     wear_front?: number | null;
     wear_back?: number | null;
     reason?: string;
+    /** Pokémon col retro: le misure di condizione_misure (sbiancamento, centratura). */
+    measures?: Record<string, unknown>;
   };
   error?: string;
 }

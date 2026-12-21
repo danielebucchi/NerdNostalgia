@@ -339,6 +339,24 @@ def condition(fronte: Image.Image, retro: Optional[Image.Image] = None,
     return out
 
 
+def condizione_pokemon(fronte: Image.Image, retro: Image.Image) -> Dict[str, Any]:
+    """Pokémon col retro: la misura di utils/condizione_misure (bordo blu del
+    retro e bordo giallo del fronte), tarata sul catalogo. Sulle carte gia'
+    in collezione coincide con la condizione data a mano il 64% delle volte
+    contro il 41% di `condition` (dicembre 2026). Se il retro non si misura
+    (ritaglio dentro la carta) si torna a `condition`."""
+    from utils import condizione_misure as cm
+    m = cm.misura(fronte, retro, "medio")
+    st = cm.stima(m)
+    if st["condizione"] is None:
+        out = condition(fronte, retro)
+        out["reason"] = f"{st['motivo']}: stima dall'usura generica"
+        return out
+    retro_m = m.get("retro") or {}
+    return {"value": st["condizione"], "reason": st["motivo"], "measures": m, "calibrated": True,
+            "centering": {"lr": retro_m.get("centratura_lr"), "tb": retro_m.get("centratura_ab")}}
+
+
 # ── Tutto insieme ─────────────────────────────────────────────────
 
 def analyze(
@@ -360,7 +378,8 @@ def analyze(
 
     out: Dict[str, Any] = {
         "supports": {"reverse": ha_foil, "first_edition": ha_prima},
-        "condition": condition(scan, retro, tarate),
+        "condition": condizione_pokemon(scan, retro) if gioco == "pokemon" and retro is not None
+        else condition(scan, retro, tarate),
     }
     out["reverse"] = foil(scan, ref, gioco or "", tarate) if ha_foil else {"value": False, "reason": "non prevista"}
     out["first_edition"] = (

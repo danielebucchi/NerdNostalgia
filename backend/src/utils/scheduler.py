@@ -366,6 +366,18 @@ def _telegram_admin_job():
         db.close()
 
 
+def _condizioni_job():
+    """Ogni notte: le misure di usura delle carte nuove (o riscansionate)."""
+    from utils import condizione_misure
+    db = SessionLocal()
+    try:
+        condizione_misure.aggiorna(db, limite=500)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Misure delle condizioni non aggiornate: %s", exc)
+    finally:
+        db.close()
+
+
 def _pulizia_dati_job():
     from utils import pulizia
     db = SessionLocal()
@@ -477,6 +489,15 @@ def start_scheduler() -> None:
         _foto_vendute_job,
         CronTrigger(hour=3, minute=0),
         id="sold_photos_cleanup",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    # Alle 2:40: le misure di usura delle carte nuove (Controllo condizioni).
+    _scheduler.add_job(
+        _condizioni_job,
+        CronTrigger(hour=2, minute=40),
+        id="condizioni_misure",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
