@@ -15,7 +15,7 @@ import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { adminApi } from "@/lib/admin-api";
 import { formatPrice } from "@/lib/api";
 import { CT_CONDITIONS } from "@/lib/cardtrader-options";
-import type { Article, ArticleListResponse } from "@/lib/types";
+import type { Article, ArticleListResponse, CategoryNode, CategoryTreeResponse } from "@/lib/types";
 
 
 // "manual" e' l'ordine del catalogo, l'unico in cui si puo' trascinare.
@@ -77,6 +77,15 @@ function ArticlesListContent() {
   const [daSistemare, setDaSistemare] = useState<boolean>(search.get("da_sistemare") === "true");
   const [soloCarte, setSoloCarte] = useState<boolean>(search.get("solo_carte") === "true");
   const [espansione, setEspansione] = useState<string>(search.get("card_collection") ?? "");
+  // Categoria (con le sue sottocategorie): carte, videogiochi, console...
+  const [categoria, setCategoria] = useState<string>(search.get("category_id") ?? "");
+  const [categorie, setCategorie] = useState<CategoryNode[]>([]);
+  useEffect(() => {
+    adminApi
+      .get<CategoryTreeResponse>("/api/categories/tree")
+      .then((r) => setCategorie(r.items))
+      .catch(() => setCategorie([]));
+  }, []);
   // Le espansioni delle carte in catalogo, per il menu.
   const [espansioni, setEspansioni] = useState<{ name: string; count: number }[]>([]);
   useEffect(() => {
@@ -102,12 +111,13 @@ function ArticlesListContent() {
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
+    if (categoria) qs.set("category_id", categoria);
     if (daSistemare) qs.set("da_sistemare", "true");
     const url = `${window.location.pathname}?${qs}`;
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, daSistemare]);
+  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, categoria, daSistemare]);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -127,6 +137,7 @@ function ArticlesListContent() {
     if (reverse) qs.set("reverse", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
+    if (categoria) qs.set("category_id", categoria);
     if (daSistemare) qs.set("da_sistemare", "true");
     return qs;
   }
@@ -184,7 +195,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, daSistemare, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, categoria, daSistemare, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -223,7 +234,7 @@ function ArticlesListContent() {
   }, [reloadBump]);
 
   // Filtri meno usati in un pannello: in vista solo stato, ordine e ricerca.
-  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione]
+  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, categoria]
     .filter(Boolean).length;
   const [filtriAperti, setFiltriAperti] = useState(true); // aperti di default: si usano spesso
   function azzeraFiltri() {
@@ -235,6 +246,7 @@ function ArticlesListContent() {
     setReverse(false);
     setSoloCarte(false);
     setEspansione("");
+    setCategoria("");
   }
 
   // L'ordine della lista per "precedente / successivo" nella scheda
@@ -263,7 +275,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !fermoSu && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !daSistemare && !espansione && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !fermoSu && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !daSistemare && !espansione && !categoria && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -488,6 +500,25 @@ function ArticlesListContent() {
               <option value="ebay">Da +30 gg su eBay</option>
               <option value="cardtrader">Da +30 gg su CardTrader</option>
               <option value="cardmarket">Da +30 gg su Cardmarket</option>
+            </select>
+          </div>
+
+          <span className="text-xs text-ink-soft">Categoria</span>
+          <div className="flex gap-2 flex-wrap items-center">
+            <select
+              value={categoria}
+              onChange={(e) => setCategoria(e.target.value)}
+              className={`rounded-xl ring-1 px-2 py-1.5 text-sm max-w-[18rem] ${
+                categoria ? `${SCELTO} ring-ink` : "bg-white/70 ring-ink/10 text-ink-soft"}`}
+              aria-label="Categoria"
+            >
+              <option value="">Tutte le categorie</option>
+              {categorie.map((c) => [
+                <option key={c.id} value={String(c.id)}>{c.name}</option>,
+                ...c.children.map((f) => (
+                  <option key={f.id} value={String(f.id)}>— {f.name}</option>
+                )),
+              ])}
             </select>
           </div>
 
