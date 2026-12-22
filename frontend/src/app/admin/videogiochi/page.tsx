@@ -119,7 +119,7 @@ export default function VideogiochiPage() {
           Anche venduti e archiviati
         </label>
       </div>
-      <LetturaInBlocco onFinita={carica} />
+      <LetturaInBlocco onFinita={carica} senzaCodice={senzaCodice} />
       <SalvaProposte pezzi={pezzi ?? []} onFatto={carica} />
       {esito && <p className="text-sm text-pink-ink mb-3">{esito}</p>}
       {pezzi === null && <p className="text-ink-soft text-sm">Carico…</p>}
@@ -163,10 +163,12 @@ export default function VideogiochiPage() {
  * sottofondo (ogni pezzo fino a 45 secondi), qui si segue l'avanzamento.
  * Le letture finiscono nella proposta di ogni pezzo: la scheda la conferma
  * una persona. */
-function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
+function LetturaInBlocco({ onFinita, senzaCodice }: { onFinita: () => void; senzaCodice: boolean }) {
   const [stato, setStato] = useState<StatoBlocco | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const [quali, setQuali] = useState<QualiLeggere>("nuovi");
+  const [quali, setQuali] = useState<QualiLeggere>(senzaCodice ? "senza_codice" : "nuovi");
+  // Segue il filtro della lista: con "Salvati senza codice" si rileggono quelli.
+  useEffect(() => { setQuali(senzaCodice ? "senza_codice" : "nuovi"); }, [senzaCodice]);
   const inCorso = !!stato?.in_corso;
 
   useEffect(() => { videogiochi.blocco().then(setStato).catch(() => {}); }, []);
@@ -217,7 +219,9 @@ function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
             <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={avvia}>
               🔍 Leggi il codice dalle foto
             </button>
-            <select className="input w-auto" value={quali} onChange={(e) => setQuali(e.target.value as QualiLeggere)}>
+            {/* .input e' largo il 100%: qui accanto al pulsante */}
+            <select className="input" style={{ width: "auto" }} value={quali}
+              onChange={(e) => setQuali(e.target.value as QualiLeggere)}>
               <option value="nuovi">dei pezzi da completare non ancora letti</option>
               <option value="senza_codice">dei pezzi ancora senza codice (anche già salvati)</option>
               <option value="tutti">di tutti i pezzi da completare</option>
