@@ -96,7 +96,29 @@ def tabella_prezzi(prodotti: List[dict]) -> Dict[str, Dict[str, Dict[str, int]]]
                     tetto = righe[s]
             if righe:
                 tabella.setdefault(versione, {})[lingua] = righe
-    return tabella
+    return senza_anomalie(tabella)
+
+
+# Un prezzo oltre questo multiplo della mediana dei prezzi della stessa
+# versione e' un'inserzione anomala: un venditore che mette 10.000 € a una
+# carta da 10 per non venderla (dicembre 2026: tre Lugia "da 10.000 €" in un
+# Reel). Con meno di MINIMO_PREZZI prezzi non c'e' una mediana affidabile.
+ANOMALO = 8
+MINIMO_PREZZI = 3
+
+
+def senza_anomalie(tabella: Dict[str, Dict[str, Dict[str, int]]]) -> Dict[str, Dict[str, Dict[str, int]]]:
+    """La tabella senza i prezzi fuori scala, versione per versione."""
+    import statistics
+    pulita: Dict[str, Dict[str, Dict[str, int]]] = {}
+    for versione, lingue in (tabella or {}).items():
+        valori = [v for righe in lingue.values() for v in righe.values() if v]
+        tetto = statistics.median(valori) * ANOMALO if len(valori) >= MINIMO_PREZZI else None
+        for lingua, righe in lingue.items():
+            buone = {c: v for c, v in righe.items() if tetto is None or v <= tetto}
+            if buone:
+                pulita.setdefault(versione, {})[lingua] = buone
+    return pulita
 
 
 def per_versione(prezzi: Optional[dict]) -> Dict[str, Dict[str, Dict[str, int]]]:
