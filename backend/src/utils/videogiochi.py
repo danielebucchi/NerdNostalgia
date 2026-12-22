@@ -155,6 +155,7 @@ SUFFISSI_REGIONE = {
     "USA": "USA", "CAN": "USA", "JPN": "JPN",
     "EUR": "PAL", "ITA": "PAL", "NOE": "PAL", "UKV": "PAL", "FRA": "PAL", "FAH": "PAL",
     "ESP": "PAL", "HOL": "PAL", "SCN": "PAL", "AUS": "PAL", "FRG": "PAL", "EEC": "PAL",
+    "EUZ": "PAL",  # dischi Wii europei (RVL-SKYZ-EUZ)
 }
 LETTERA_REGIONE = {"J": "JPN", "E": "USA"}
 # Dal Game Boy Color in poi il codice del gioco ha sempre quattro caratteri

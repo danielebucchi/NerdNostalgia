@@ -161,7 +161,15 @@ def _radice(db: Session) -> Category:
 
 
 def _id_categorie(db: Session) -> List[int]:
-    return CategoryHelper(db).get_descendant_ids(_radice(db).id)
+    """Videogiochi e sottocategorie, tranne Accessori: controller, cavi e
+    caricatori non hanno una scheda da gioco, e qui non ci vanno."""
+    helper = CategoryHelper(db)
+    ids = helper.get_descendant_ids(_radice(db).id)
+    accessori = db.query(Category).filter(Category.slug == "accessori").first()
+    if accessori:
+        fuori = set(helper.get_descendant_ids(accessori.id))
+        ids = [i for i in ids if i not in fuori]
+    return ids
 
 
 def _categoria_per_tipo(db: Session, tipo: str) -> Optional[int]:

@@ -402,3 +402,18 @@ def test_lista_senza_codice(client, admin_headers, db_session, admin_user):
     db_session.commit()
     lista = client.get("/api/videogiochi/articoli?senza_codice=true", headers=admin_headers).json()
     assert [p["id"] for p in lista] == [senza.id]
+
+
+def test_accessori_fuori_dal_carico(client, admin_headers, db_session, admin_user):
+    gioco = _da_vinted(db_session, admin_user)
+    controller = Article(user_id=admin_user.id, title="Controller xbox 360", price=8,
+                         status=ArticleStatus.PUBLISHED, category_id=_cat(db_session, "accessori"),
+                         images=["https://example.com/x.webp"])
+    db_session.add(controller)
+    db_session.commit()
+    ids = [p["id"] for p in client.get("/api/videogiochi/articoli", headers=admin_headers).json()]
+    assert gioco.id in ids and controller.id not in ids
+    # Un gioco spostato in Accessori dalla scheda esce dalla pagina
+    client.put(f"/api/videogiochi/articoli/{gioco.id}/scheda", headers=admin_headers,
+               json={"tipo": "accessorio", "nome": "Cavo", "piattaforma": "Game Boy Color"})
+    assert client.get("/api/videogiochi/articoli", headers=admin_headers).json() == []

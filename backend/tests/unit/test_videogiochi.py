@@ -52,6 +52,8 @@ def test_piattaforma_dal_testo(testo, piattaforma):
     ("LNA-CTR-AEQP-EUR", "CTR-AEQP-EUR", "Nintendo 3DS", "PAL"),
     # GameCube: separatori sporchi dell'OCR sul testo curvo del disco
     ("DL-DOL-GDKP-EUR", "DOL-GDKP-EUR", "GameCube", "PAL"),
+    ("RVL-SKYZ-EUZ-B0", "RVL-SKYZ-EUZ", "Wii", "PAL"),
+    ("RVL-SSPP-EUR-B1", "RVL-SSPP-EUR", "Wii", "PAL"),
     ("DOL- -GDKP- EUR", "DOL-GDKP-EUR", "GameCube", "PAL"),
     ("L-DOL. GDKP EUR", "DOL-GDKP-EUR", "GameCube", "PAL"),
 ])

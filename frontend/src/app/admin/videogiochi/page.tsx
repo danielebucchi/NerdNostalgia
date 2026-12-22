@@ -459,11 +459,13 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
                 cerca gioco per gioco
               </span>
               {giochi.map((g, i) => (
-                <div key={i} className="flex gap-1">
+                // Griglia e non flex: .input e' largo il 100%, e in flex il nome
+                // finiva schiacciato a pochi pixel.
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] gap-1 items-center">
                   <input value={g.nome} onChange={(e) => cambiaGioco(i, "nome", e.target.value)}
-                    className={`input flex-1 ${!g.nome.trim() && (g.codice ?? "").trim() ? "ring-2 ring-pink-deep/60" : ""}`}
+                    className={`input ${!g.nome.trim() && (g.codice ?? "").trim() ? "ring-2 ring-pink-deep/60" : ""}`}
                     placeholder={g.codice ? `nome del gioco ${g.codice}` : `gioco ${i + 1}`} />
-                  <input className="input w-40" value={g.codice ?? ""} onChange={(e) => cambiaGioco(i, "codice", e.target.value)}
+                  <input className="input" value={g.codice ?? ""} onChange={(e) => cambiaGioco(i, "codice", e.target.value)}
                     placeholder="codice" />
                   <button type="button" className="btn btn-ghost text-xs" title="Togli"
                     onClick={() => setGiochi((gg) => (gg.length > 1 ? gg.filter((_, j) => j !== i) : [{ nome: "", codice: null }]))}>
