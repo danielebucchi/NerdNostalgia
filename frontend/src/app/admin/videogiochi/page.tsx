@@ -268,14 +268,18 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   const [manuale, setManuale] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [esito, setEsito] = useState<string | null>(null);
+  // Gli errori a parte, in rosso: sotto i pulsanti, nello stile degli esiti,
+  // "Manca il nome del gioco" passava inosservato.
+  const [errore, setErrore] = useState<string | null>(null);
 
   async function fai(cosa: string, fn: () => Promise<void>) {
     setBusy(cosa);
     setEsito(null);
+    setErrore(null);
     try {
       await fn();
     } catch (e) {
-      setEsito(msg(e));
+      setErrore(msg(e));
     } finally {
       setBusy(null);
     }
@@ -310,7 +314,17 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
     setEsito(r.letture.avviso ?? (primo ? null : "Nessun codice trovato nelle foto"));
   });
 
+  // Lotto: le righe col codice ma senza il nome del gioco (il backend le
+  // rifiuta: la descrizione direbbe solo un codice).
+  const senzaNome = tipo === "lotto" ? giochi.filter((g) => !g.nome.trim() && (g.codice ?? "").trim()) : [];
+
   const salva = (pubblica: boolean) => fai(pubblica ? "pubblica" : "salva", async () => {
+    if (senzaNome.length) {
+      throw new Error(`Scrivi il nome del gioco accanto a ${senzaNome.map((g) => g.codice).join(", ")}`);
+    }
+    if (tipo === "lotto" && !giochi.some((g) => g.nome.trim())) {
+      throw new Error("Scrivi i giochi del lotto, uno per riga");
+    }
     const valore = prezzo.trim() ? Number(prezzo.replace(",", ".")) : null;
     const p = await videogiochi.salva(pezzo.id, {
       tipo, nome: nome.trim(), piattaforma: piattaforma.trim() || null, regione: regione || null,
@@ -365,7 +379,8 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
               </span>
               {giochi.map((g, i) => (
                 <div key={i} className="flex gap-1">
-                  <input className="input flex-1" value={g.nome} onChange={(e) => cambiaGioco(i, "nome", e.target.value)}
+                  <input value={g.nome} onChange={(e) => cambiaGioco(i, "nome", e.target.value)}
+                    className={`input flex-1 ${!g.nome.trim() && (g.codice ?? "").trim() ? "ring-2 ring-pink-deep/60" : ""}`}
                     placeholder={g.codice ? `nome del gioco ${g.codice}` : `gioco ${i + 1}`} />
                   <input className="input w-40" value={g.codice ?? ""} onChange={(e) => cambiaGioco(i, "codice", e.target.value)}
                     placeholder="codice" />
@@ -464,6 +479,7 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
           )}
           <Link href={`/admin/articles/${pezzo.id}`} className="btn btn-ghost text-xs">articolo ↗</Link>
         </div>
+        {errore && <p className="text-sm font-semibold text-pink-ink" role="alert">⚠️ {errore}</p>}
         {esito && <p className="text-sm text-ink">{esito}</p>}
         {pezzo.description && (
           <details className="text-xs text-ink-soft">
