@@ -417,3 +417,32 @@ def test_accessori_fuori_dal_carico(client, admin_headers, db_session, admin_use
     client.put(f"/api/videogiochi/articoli/{gioco.id}/scheda", headers=admin_headers,
                json={"tipo": "accessorio", "nome": "Cavo", "piattaforma": "Game Boy Color"})
     assert client.get("/api/videogiochi/articoli", headers=admin_headers).json() == []
+
+
+def test_lettura_in_blocco_solo_senza_codice(client, admin_headers, db_session, admin_user, blocco_sincrono,
+                                             monkeypatch):
+    from utils import videogiochi as vg
+    letti = []
+
+    def finto(immagini, paralleli=None, tutti=False, piattaforma=None):
+        return {"codici": vg.codici_dal_testo("CUSA-05749"), "testo": ""}
+    monkeypatch.setattr(vg, "leggi_codici", lambda *a, **k: letti.append(1) or finto(*a, **k))
+    nessun_codice = _con_foto(db_session, admin_user, "Battlefront 2 ps4",
+                              article_metadata={"videogioco_lettura": {"codici": [], "avviso": "x"}})
+    salvato_senza = _con_foto(db_session, admin_user, "PlayStation 4 · Mafia 2", game_title="Mafia 2",
+                              game_platform="PlayStation 4")
+    con_codice = _con_foto(db_session, admin_user, "Zelda", game_title="Zelda", game_platform="Game Boy",
+                           game_code="DMG-ZL-ITA")
+    letto_con_codice = _con_foto(db_session, admin_user, "Mario gameboy", article_metadata={
+        "videogioco_lettura": {"codici": [{"codice": "DMG-ML-ITA", "piattaforma": "Game Boy", "regione": "PAL"}]}})
+    mai_letto = _con_foto(db_session, admin_user, "Sonic sega")
+
+    stato = client.post("/api/videogiochi/leggi-tutti?quali=senza_codice", headers=admin_headers).json()
+    assert stato["totale"] == 2 and len(letti) == 2
+    db_session.expire_all()
+    # La scheda salvata non cambia: il codice letto e' li', da confermare
+    p = client.get(f"/api/videogiochi/articoli/{salvato_senza.id}", headers=admin_headers).json()
+    assert p["scheda"]["codice"] is None and p["lettura"]["codici"][0]["codice"] == "CUSA-05749"
+    for a in (con_codice, letto_con_codice, mai_letto):
+        assert db_session.get(Article, a.id).article_metadata in (None, {}) or a.id == letto_con_codice.id
+    assert nessun_codice.id

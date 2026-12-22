@@ -571,14 +571,44 @@ _FERMA = threading.Event()
 _nuova_sessione = SessionLocal
 
 
-def _da_leggere(db: Session, rileggi: bool) -> List[int]:
+Quali = Literal["nuovi", "senza_codice", "tutti"]
+
+
+def _senza_codice(article: Article) -> bool:
+    """Nessun codice: ne' nella scheda ne' nell'ultima lettura (per un lotto,
+    nessuno dei suoi giochi)."""
+    giochi = vg.giochi_lotto(article)
+    if giochi:
+        if any(g["codice"] for g in giochi):
+            return False
+    elif article.game_code:
+        return False
+    lettura = (article.article_metadata or {}).get(CHIAVE_LETTURA) or {}
+    return not lettura.get("codici")
+
+
+def _da_leggere(db: Session, quali: str) -> List[int]:
+    """I pezzi da leggere, coi loro foto:
+    - nuovi: da completare e mai letti;
+    - senza_codice: letti senza trovare codici, e le schede salvate senza
+      codice (dopo un miglioramento della lettura, per non rifare tutto);
+    - tutti: tutti i pezzi da completare."""
     q = (db.query(Article)
          .filter(Article.category_id.in_(_id_categorie(db)),
-                 Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]),
-                 (Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
+                 Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]))
          .order_by(Article.id.desc()))
-    return [a.id for a in q.all()
-            if a.images and (rileggi or not (a.article_metadata or {}).get(CHIAVE_LETTURA))]
+    if quali != "senza_codice":
+        q = q.filter((Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
+    ids = []
+    for a in q.all():
+        if not a.images:
+            continue
+        letto = bool((a.article_metadata or {}).get(CHIAVE_LETTURA))
+        con_scheda = bool(a.game_title and a.game_platform)
+        if (quali == "tutti" or (quali == "nuovi" and not letto)
+                or (quali == "senza_codice" and (letto or con_scheda) and _senza_codice(a))):
+            ids.append(a.id)
+    return ids
 
 
 def _leggi_in_blocco(ids: List[int]) -> None:
@@ -622,18 +652,19 @@ def stato_lettura_in_blocco(_admin: User = Depends(require_admin)):
 
 @router.post("/leggi-tutti", response_model=StatoBlocco, status_code=202)
 def lettura_in_blocco(
-    rileggi: bool = Query(False, description="Anche i pezzi gia' letti"),
+    quali: Quali = Query("nuovi", description="nuovi / senza_codice / tutti (vedi _da_leggere)"),
+    rileggi: bool = Query(False, description="Vecchio nome di quali=tutti"),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
-    """Legge il codice dalle foto di tutti i pezzi da completare (che non
-    hanno ancora una lettura, o tutti con `rileggi`). Torna subito: lo stato
-    si segue con GET."""
+    """Legge il codice dalle foto dei pezzi scelti con `quali`. Torna
+    subito: lo stato si segue con GET. Le schede gia' salvate non cambiano:
+    il codice letto si conferma salvando la scheda."""
     global _STATO
     with _LOCK:
         if _STATO.in_corso:
             raise HTTPException(409, "Una lettura in blocco e' gia' in corso")
-        ids = _da_leggere(db, rileggi)
+        ids = _da_leggere(db, "tutti" if rileggi else quali)
         _FERMA.clear()
         _STATO = StatoBlocco(in_corso=bool(ids), totale=len(ids))
         if ids:

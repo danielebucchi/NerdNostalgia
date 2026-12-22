@@ -48,6 +48,8 @@ export interface LetturaSalvata {
   letta_il: string | null;
 }
 
+export type QualiLeggere = "nuovi" | "senza_codice" | "tutti";
+
 /** Lettura del codice su tutti i pezzi da completare, in sottofondo. */
 export interface StatoBlocco {
   in_corso: boolean;
@@ -139,7 +141,8 @@ export const videogiochi = {
     adminApi.post<{ pezzo: Pezzo; letture: Letture }>(`/api/videogiochi/articoli/${id}/leggi-codice?tutti=${tutti}`, {}),
   salva: (id: number, scheda: SchedaRequest) => adminApi.put<Pezzo>(`/api/videogiochi/articoli/${id}/scheda`, scheda),
   blocco: () => adminApi.get<StatoBlocco>("/api/videogiochi/leggi-tutti"),
-  avviaBlocco: (rileggi: boolean) => adminApi.post<StatoBlocco>(`/api/videogiochi/leggi-tutti?rileggi=${rileggi}`, {}),
+  /** nuovi: mai letti; senza_codice: letti senza codice e schede salvate senza; tutti. */
+  avviaBlocco: (quali: QualiLeggere) => adminApi.post<StatoBlocco>(`/api/videogiochi/leggi-tutti?quali=${quali}`, {}),
   fermaBlocco: () => adminApi.delete<StatoBlocco>("/api/videogiochi/leggi-tutti"),
   /** Salva la proposta di tutti i pezzi da completare che ne hanno una pronta. */
   salvaProposte: () => adminApi.post<EsitoSalvataggio>("/api/videogiochi/salva-proposte", {}),

@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
   type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type EsitoSalvataggio, type GiocoLotto, type StatoBlocco, type Tipo, videogiochi,
+  type EsitoSalvataggio, type GiocoLotto, type QualiLeggere, type StatoBlocco, type Tipo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
@@ -139,7 +139,7 @@ export default function VideogiochiPage() {
                 <p className="text-xs text-ink-soft">
                   {NOMI_TIPO[p.tipo]} · {STATO[p.status]}{p.price > 0 && ` · ${euro(p.price)}`}
                   {!p.completa && <span className="ml-2 chip chip-sky text-[11px]">da completare</span>}
-                  {!p.completa && p.lettura && (
+                  {(!p.completa || !p.scheda.codice) && p.tipo !== "lotto" && p.lettura && (
                     p.lettura.codici[0]
                       ? <span className="ml-2 chip chip-mint text-[11px]">codice {p.lettura.codici[0].codice}</span>
                       : <span className="ml-2 text-[11px]">· codice non trovato</span>
@@ -166,7 +166,7 @@ export default function VideogiochiPage() {
 function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
   const [stato, setStato] = useState<StatoBlocco | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const [rileggi, setRileggi] = useState(false);
+  const [quali, setQuali] = useState<QualiLeggere>("nuovi");
   const inCorso = !!stato?.in_corso;
 
   useEffect(() => { videogiochi.blocco().then(setStato).catch(() => {}); }, []);
@@ -187,9 +187,15 @@ function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
   async function avvia() {
     setErrore(null);
     try {
-      const s = await videogiochi.avviaBlocco(rileggi);
+      const s = await videogiochi.avviaBlocco(quali);
       setStato(s);
-      if (!s.totale) setErrore(rileggi ? "Nessun pezzo da completare con foto." : "Nessun pezzo da leggere: sono già stati letti tutti.");
+      if (!s.totale) {
+        setErrore({
+          nuovi: "Nessun pezzo da leggere: sono già stati letti tutti.",
+          senza_codice: "Nessun pezzo senza codice da rileggere.",
+          tutti: "Nessun pezzo da completare con foto.",
+        }[quali]);
+      }
     } catch (e) {
       setErrore(msg(e));
     }
@@ -209,13 +215,13 @@ function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
         {!inCorso && (
           <>
             <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={avvia}>
-              🔍 Leggi il codice di tutti i pezzi da completare
+              🔍 Leggi il codice dalle foto
             </button>
-            <label className="flex items-center gap-2 text-ink">
-              <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={rileggi}
-                onChange={(e) => setRileggi(e.target.checked)} />
-              anche quelli già letti
-            </label>
+            <select className="input w-auto" value={quali} onChange={(e) => setQuali(e.target.value as QualiLeggere)}>
+              <option value="nuovi">dei pezzi da completare non ancora letti</option>
+              <option value="senza_codice">dei pezzi ancora senza codice (anche già salvati)</option>
+              <option value="tutti">di tutti i pezzi da completare</option>
+            </select>
           </>
         )}
         {inCorso && (
@@ -238,7 +244,8 @@ function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
         <p className="text-ink-soft">
           Ultima lettura: {stato.fatti}/{stato.totale} pezzi, codice trovato su {stato.con_codice}
           {stato.fermato && " (fermata)"}{stato.errore && ` — errore: ${stato.errore}`}.
-          I codici sono nella proposta di ogni pezzo: apri il pezzo e salva la scheda.
+          I codici sono nella proposta di ogni pezzo (o nel campo codice delle schede già salvate): apri il
+          pezzo e salva la scheda.
         </p>
       )}
       <p className="text-xs text-ink-soft">
@@ -341,7 +348,8 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   const [piattaforma, setPiattaforma] = useState(base.piattaforma ?? "");
   const [regione, setRegione] = useState<Regione | "">(base.regione ?? "");
   const [completezza, setCompletezza] = useState<Completezza | "">(base.completezza ?? "");
-  const [codice, setCodice] = useState(base.codice ?? "");
+  // Scheda salvata senza codice: quello letto dopo dalle foto, da confermare.
+  const [codice, setCodice] = useState(base.codice ?? pezzo.lettura?.codici[0]?.codice ?? "");
   const [aggiornaTitolo, setAggiornaTitolo] = useState(true);
   // Sempre: le note della descrizione di prima restano in fondo (backend).
   const [aggiornaDescrizione, setAggiornaDescrizione] = useState(true);
