@@ -356,7 +356,10 @@ def test_rigenerare_la_descrizione_tiene_le_note(client, admin_headers, db_sessi
 
 
 def test_salva_proposte(client, admin_headers, db_session, admin_user):
-    pronto = _da_vinted(db_session, admin_user)  # "Tom e Jerry Mousehunt Game Boy Color"
+    pronto = _da_vinted(db_session, admin_user)  # "Tom e Jerry Mousehunt Game Boy Color", codice in descrizione
+    pronto.description = "Cartuccia originale\nCodice: CGB-BTJP-EUR\nSpedizione rapida"
+    senza_codice = Article(user_id=admin_user.id, title="Zelda gameboy", price=5, status=ArticleStatus.PUBLISHED,
+                           category_id=_cat(db_session, "giochi"), images=[])
     senza_piattaforma = Article(user_id=admin_user.id, title="Libro misterioso", price=5,
                                 status=ArticleStatus.PUBLISHED, category_id=_cat(db_session, "giochi"), images=[])
     lotto = Article(user_id=admin_user.id, title="Tre giochi skylanders nintendo wii", price=15,
@@ -364,7 +367,7 @@ def test_salva_proposte(client, admin_headers, db_session, admin_user):
     con_scheda = Article(user_id=admin_user.id, title="Gia' fatto", price=5, status=ArticleStatus.PUBLISHED,
                          category_id=_cat(db_session, "giochi"), images=[], game_title="Mario",
                          game_platform="Game Boy")
-    db_session.add_all([senza_piattaforma, lotto, con_scheda])
+    db_session.add_all([senza_piattaforma, lotto, con_scheda, senza_codice])
     db_session.commit()
 
     r = client.post("/api/videogiochi/salva-proposte", headers=admin_headers)
@@ -372,14 +375,30 @@ def test_salva_proposte(client, admin_headers, db_session, admin_user):
     esito = r.json()
     assert esito["salvati"] == 1
     motivi = {s["id"]: s["motivo"] for s in esito["saltati"]}
-    assert set(motivi) == {senza_piattaforma.id, lotto.id}
+    assert set(motivi) == {senza_piattaforma.id, lotto.id, senza_codice.id}
     assert "lotto" in motivi[lotto.id]
+    assert motivi[senza_codice.id] == "manca il codice"
 
     db_session.expire_all()
     a = db_session.get(Article, pronto.id)
     assert a.game_title == "Tom e Jerry Mousehunt" and a.game_platform == "Game Boy Color"
-    assert a.title == "Game Boy Color · Tom e Jerry Mousehunt"
+    assert a.title == "Game Boy Color · Tom e Jerry Mousehunt (PAL)"
+    assert a.game_code == "CGB-BTJP-EUR"
     assert a.category_id == _cat(db_session, "giochi")
     assert "Note:\n- Cartuccia originale" in a.description  # la descrizione Vinted non si perde
     assert a.status == ArticleStatus.PUBLISHED and float(a.price) == 10.0
     assert db_session.get(Article, con_scheda.id).title == "Gia' fatto"
+
+
+def test_lista_senza_codice(client, admin_headers, db_session, admin_user):
+    senza = _da_vinted(db_session, admin_user, game_title="Tom e Jerry", game_platform="Game Boy Color")
+    con = Article(user_id=admin_user.id, title="Zelda", price=5, status=ArticleStatus.PUBLISHED,
+                  category_id=_cat(db_session, "giochi"), images=[], game_title="Zelda",
+                  game_platform="Game Boy", game_code="DMG-ZL-ITA")
+    lotto = Article(user_id=admin_user.id, title="Lotto", price=5, status=ArticleStatus.PUBLISHED,
+                    category_id=_cat(db_session, "giochi"), images=[], game_title="Skylanders", game_platform="Wii",
+                    article_metadata={"videogioco_lotto": [{"nome": "Giants", "codice": None}]})
+    db_session.add_all([con, lotto])
+    db_session.commit()
+    lista = client.get("/api/videogiochi/articoli?senza_codice=true", headers=admin_headers).json()
+    assert [p["id"] for p in lista] == [senza.id]

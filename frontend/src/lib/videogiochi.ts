@@ -126,8 +126,9 @@ export const NOMI_TIPO: Record<Tipo, string> = {
 
 export const videogiochi = {
   opzioni: () => adminApi.get<Opzioni>("/api/videogiochi/opzioni"),
-  lista: (daCompletare: boolean, venduti: boolean) =>
-    adminApi.get<Pezzo[]>(`/api/videogiochi/articoli?da_completare=${daCompletare}&includi_venduti=${venduti}`),
+  lista: (daCompletare: boolean, venduti: boolean, senzaCodice = false) =>
+    adminApi.get<Pezzo[]>(
+      `/api/videogiochi/articoli?da_completare=${daCompletare}&includi_venduti=${venduti}&senza_codice=${senzaCodice}`),
   nuovo: (foto: File[]) => {
     const fd = new FormData();
     foto.forEach((f) => fd.append("files", f));

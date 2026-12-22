@@ -261,6 +261,7 @@ def opzioni(_admin: User = Depends(require_admin)):
 @router.get("/articoli", response_model=List[Pezzo])
 def articoli(
     da_completare: bool = Query(False, description="Solo i pezzi senza scheda"),
+    senza_codice: bool = Query(False, description="Solo i pezzi con la scheda ma senza codice (lotti esclusi)"),
     includi_venduti: bool = Query(False),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
@@ -272,7 +273,10 @@ def articoli(
         q = q.filter(Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]))
     if da_completare:
         q = q.filter((Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
-    return [_to_pezzo(a) for a in q.order_by(Article.id.desc()).all()]
+    if senza_codice:
+        q = q.filter(Article.game_title.isnot(None), Article.game_platform.isnot(None), Article.game_code.is_(None))
+    pezzi = [_to_pezzo(a) for a in q.order_by(Article.id.desc()).all()]
+    return [p for p in pezzi if not senza_codice or p.tipo != "lotto"]
 
 
 @router.get("/articoli/{article_id}", response_model=Pezzo)
@@ -439,9 +443,11 @@ class EsitoSalvataggio(BaseModel):
 @router.post("/salva-proposte", response_model=EsitoSalvataggio)
 def salva_proposte(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
     """Salva in un colpo la proposta di tutti i pezzi da completare che ne
-    hanno una pronta (almeno nome e piattaforma): titolo e descrizione
-    rigenerati con le note, categoria dal tipo. Non pubblica e non tocca i
-    prezzi. I lotti no: i nomi dei giochi li scrive una persona."""
+    hanno una pronta: nome, piattaforma e il codice letto dalle foto (senza
+    codice nome e piattaforma vengono solo dal titolo, e nessuno li ha
+    guardati: quelli si salvano a mano). Titolo e descrizione rigenerati con
+    le note, categoria dal tipo. Non pubblica e non tocca i prezzi. I lotti
+    no: i nomi dei giochi li scrive una persona."""
     q = (db.query(Article)
          .filter(Article.category_id.in_(_id_categorie(db)),
                  Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]),
@@ -459,6 +465,8 @@ def salva_proposte(db: Session = Depends(get_db), _admin: User = Depends(require
             motivo = "manca il nome del gioco"
         elif not p.piattaforma:
             motivo = "manca la piattaforma"
+        elif not p.codice:
+            motivo = "manca il codice"
         if motivo:
             saltati.append(Saltato(id=article.id, title=article.title, motivo=motivo))
             continue

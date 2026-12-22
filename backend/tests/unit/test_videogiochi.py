@@ -365,3 +365,16 @@ def test_note_restano_rigenerando():
     assert vg.note_dalla_descrizione(d, "Game Boy · Zelda") == ["Manca la vite"]
     # Le nostre descrizioni senza note: niente note (non le righe generate)
     assert vg.note_dalla_descrizione(vg.site_description("Zelda", "Game Boy", None, None, None), "x") == []
+
+
+def test_note_con_righe_tipo_scheda_nella_descrizione_vinted():
+    """Gli annunci Vinted hanno spesso "Piattaforma:" e "Codice:": non vuol
+    dire che la descrizione sia nostra, le altre righe sono note."""
+    d = "Cartuccia originale\nPiattaforma: Game Boy Color\nCodice: CGB-BTJP-EUR\nSpedizione rapida"
+    assert vg.note_dalla_descrizione(d, "Tom e Jerry Mousehunt Game Boy Color") == ["Cartuccia originale"]
+
+
+def test_note_di_un_lotto_nostro():
+    d = vg.site_description("Skylanders", "Wii", None, None, None, "lotto",
+                            [{"nome": "Skylanders Giants", "codice": "RVL-SSPP-EUR"}], note=["Custodie sporche"])
+    assert vg.note_dalla_descrizione(d, "Wii · Lotto 1 giochi Skylanders") == ["Custodie sporche"]

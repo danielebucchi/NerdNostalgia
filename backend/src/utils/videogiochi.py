@@ -568,43 +568,52 @@ NOMI_REGIONE = {"PAL": "PAL (europea)", "USA": "NTSC-U (americana)", "JPN": "NTS
 _RE_RIGA_DI_RITO = re.compile(
     r"^(spedizion[ei]\b.*|invio\b.*|testat[oaie]( e)? funzionant[ei].*|funzionant[ei]|perfettamente funzionant[ei]|"
     r"piattaforma:.*|regione:.*|confezione:.*|codice( gioco)?:.*|nel lotto:|note:)$", re.I)
-# Le righe che scrive site_description (prima riga a parte).
-_RE_RIGA_GENERATA = re.compile(r"^(piattaforma|regione|confezione|codice):", re.I)
 
 
 def note_dalla_descrizione(descrizione: Optional[str], titolo: Optional[str] = None) -> List[str]:
     """Le righe della descrizione che dicono qualcosa sul pezzo ("Manca la
     vite", "Scatola sporca e un po' rovinata"), da tenere quando la si
-    rigenera dalla scheda. Via le righe di rito, il titolo ripetuto (gli
-    annunci Vinted iniziano con "Titolo - ...") e le righe che sono solo la
-    piattaforma. Se la descrizione e' gia' una delle nostre, le note sono
-    quelle sotto "Note:"."""
-    righe = [r.strip() for r in (descrizione or "").splitlines()]
-    if any(_RE_RIGA_GENERATA.match(r) for r in righe):
-        if not any(r.lower() == "note:" for r in righe):
-            return []
-        dopo = righe[[r.lower() for r in righe].index("note:") + 1:]
-        return [r.lstrip("- ").strip() for r in dopo if r.startswith("- ")]
+    rigenera dalla scheda. Via le righe di rito (anche "Piattaforma: ...",
+    "Codice: ...", che le descrizioni Vinted spesso hanno gia'), il titolo
+    ripetuto (gli annunci Vinted iniziano con "Titolo - ...") e le righe che
+    sono solo la piattaforma. Una descrizione nostra: le note sono le righe
+    sotto "Note:", e i giochi sotto "Nel lotto:" non sono note."""
     titolo_l = (titolo or "").strip().lower()
 
     def compatto(testo: str) -> str:
         return re.sub(r"[^a-z0-9]", "", testo.lower())
     titolo_c = compatto(titolo_l)
-    note = []
-    for r in righe:
-        if not r or _RE_RIGA_DI_RITO.match(r):
+    note: List[str] = []
+    sezione = None
+    for r in (riga.strip() for riga in (descrizione or "").splitlines()):
+        if r.lower() in ("note:", "nel lotto:"):
+            sezione = r.lower()
             continue
-        if titolo_l and r.lower().startswith(titolo_l):
-            r = r[len(titolo_l):].strip(" -–:·")  # "Titolo - ..." degli annunci Vinted
-            if not r:
+        if not r:
+            sezione = None if sezione == "nel lotto:" else sezione
+            continue
+        if sezione == "nel lotto:" and r.startswith("- "):
+            continue
+        if sezione == "note:" and r.startswith("- "):
+            r = r[2:].strip()
+        elif _RE_RIGA_DI_RITO.match(r):
+            continue
+        else:
+            if titolo_l and r.lower().startswith(titolo_l):
+                r = r[len(titolo_l):].strip(" -–:·")  # "Titolo - ..." degli annunci Vinted
+                if not r:
+                    continue
+            # La prima riga delle nostre descrizioni: "Nome — Piattaforma"
+            if " — " in r and piattaforma_dal_testo(r.rsplit(" — ", 1)[1]):
                 continue
-        nome_riga = compatto(nome_dal_titolo(r))
-        # Il titolo ripetuto con altre parole ("Watchdogs 2 ps4", "Console Nintendo 2DS")
-        if nome_riga and titolo_c and nome_riga in titolo_c:
-            continue
-        if piattaforma_dal_testo(r) and not nome_riga:
-            continue
-        if r not in note:
+            nome_riga = compatto(nome_dal_titolo(r))
+            # Il titolo ripetuto con altre parole ("Watchdogs 2 ps4", "Console
+            # Nintendo 2DS", la prima riga delle nostre "Nome — Piattaforma")
+            if nome_riga and titolo_c and nome_riga in titolo_c:
+                continue
+            if piattaforma_dal_testo(r) and not nome_riga:
+                continue
+        if r and r not in note:
             note.append(r)
     return note
 

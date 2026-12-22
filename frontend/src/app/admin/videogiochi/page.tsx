@@ -28,6 +28,8 @@ export default function VideogiochiPage() {
   const [opzioni, setOpzioni] = useState<Opzioni | null>(null);
   const [pezzi, setPezzi] = useState<Pezzo[] | null>(null);
   const [daCompletare, setDaCompletare] = useState(true);
+  // Le schede salvate senza codice: da ricontrollare e completare.
+  const [senzaCodice, setSenzaCodice] = useState(false);
   const [venduti, setVenduti] = useState(false);
   const [aperto, setAperto] = useState<number | null>(null);
   const [letture, setLetture] = useState<Record<number, Letture>>({});
@@ -38,12 +40,12 @@ export default function VideogiochiPage() {
 
   const carica = useCallback(async () => {
     try {
-      setPezzi(await videogiochi.lista(daCompletare, venduti));
+      setPezzi(await videogiochi.lista(daCompletare, venduti, senzaCodice));
     } catch (e) {
       setEsito(msg(e));
       setPezzi([]);
     }
-  }, [daCompletare, venduti]);
+  }, [daCompletare, venduti, senzaCodice]);
   useEffect(() => { carica(); }, [carica]);
   useEffect(() => { videogiochi.opzioni().then(setOpzioni).catch((e) => setEsito(msg(e))); }, []);
 
@@ -103,8 +105,13 @@ export default function VideogiochiPage() {
       <div className="flex flex-wrap gap-4 mb-3 text-sm text-ink">
         <label className="flex items-center gap-2">
           <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={daCompletare}
-            onChange={(e) => setDaCompletare(e.target.checked)} />
+            onChange={(e) => { setDaCompletare(e.target.checked); if (e.target.checked) setSenzaCodice(false); }} />
           Solo da completare
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={senzaCodice}
+            onChange={(e) => { setSenzaCodice(e.target.checked); if (e.target.checked) setDaCompletare(false); }} />
+          Salvati senza codice
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={venduti}
@@ -251,7 +258,8 @@ function SalvaProposte({ pezzi, onFatto }: { pezzi: Pezzo[]; onFatto: () => void
   const [busy, setBusy] = useState(false);
   const [esito, setEsito] = useState<EsitoSalvataggio | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const pronti = pezzi.filter((p) => !p.completa && p.proposta.nome && p.proposta.piattaforma
+  // Come il backend: nome, piattaforma e il codice letto dalle foto.
+  const pronti = pezzi.filter((p) => !p.completa && p.proposta.nome && p.proposta.piattaforma && p.proposta.codice
     && (p.tipo_proposto ?? p.tipo) !== "lotto").length;
 
   async function salva() {
@@ -273,14 +281,14 @@ function SalvaProposte({ pezzi, onFatto }: { pezzi: Pezzo[]; onFatto: () => void
     <div className="card p-3 mb-4 text-sm space-y-2">
       {pronti > 0 && !conferma && (
         <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={() => setConferma(true)}>
-          💾 Salva tutte le proposte pronte ({pronti})
+          💾 Salva le proposte col codice ({pronti})
         </button>
       )}
       {conferma && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-ink">
-            Riscrive titolo e descrizione di {pronti} pezzi dalla proposta (le note restano in fondo). Non pubblica e
-            non cambia i prezzi.
+            Riscrive titolo e descrizione di {pronti} pezzi col codice letto dalle foto (le note restano in fondo).
+            Non pubblica e non cambia i prezzi; quelli senza codice restano da fare a mano.
           </span>
           <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={salva}>
             {busy ? "Salvo…" : "Sì, salva"}
