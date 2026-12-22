@@ -84,8 +84,16 @@ TIPO_DA_SLUG = {"console": "console", "accessori": "accessorio"}
 CHIAVE_LOTTO = "videogioco_lotto"
 
 
-def giochi_lotto(article) -> List[str]:
-    return list((article.article_metadata or {}).get(CHIAVE_LOTTO) or [])
+def voce_lotto(gioco) -> Dict[str, Optional[str]]:
+    """Un gioco del lotto: {nome, codice}. Le prime schede salvavano solo il
+    nome (una stringa)."""
+    if isinstance(gioco, str):
+        return {"nome": gioco, "codice": None}
+    return {"nome": gioco.get("nome") or "", "codice": gioco.get("codice") or None}
+
+
+def giochi_lotto(article) -> List[Dict[str, Optional[str]]]:
+    return [voce_lotto(g) for g in (article.article_metadata or {}).get(CHIAVE_LOTTO) or []]
 
 
 def tipo_articolo(article) -> str:
@@ -434,7 +442,8 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
     return sorted(unici, key=lambda c: (-_forza(c), -conta[c["codice"]]))
 
 
-def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None) -> Dict[str, object]:
+def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
+                 tutti: bool = False) -> Dict[str, object]:
     """Tesseract sulle foto, a riquadri (vedi sopra), fermandosi al primo
     codice credibile (non un pezzo di lettura come "DMG-RI"). Per arrivarci
     presto:
@@ -446,6 +455,8 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None) -> 
     - dentro il passaggio, prima i riquadri con piu' dettaglio (vedi
       _dettaglio), a gruppi di uno per core: il codice e' fra quelli, e lo
       sfondo non si legge nemmeno.
+    `tutti`: un lotto, piu' dischi o cartucce nelle foto: non ci si ferma al
+    primo codice, si raccolgono tutti quelli che escono fino al tetto.
     `paralleli`: quante letture insieme (default una per core; la lettura
     in blocco ne usa meno, per lasciare il server al sito).
     Ritorna i codici trovati (il primo il migliore) e il testo letto, per
@@ -492,7 +503,7 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None) -> 
                 testi.extend(letture)
                 # Il rumore ("CTR-005") non conta: ne' come codice ne' per fermarsi.
                 letti.extend(c for t in letture for c in codici_dal_testo(t) if _plausibile(c))
-                if any(_forza(c) >= 1 for c in letti):
+                if not tutti and any(_forza(c) >= 1 for c in letti):
                     trovato = True
                     break
             if interrotta or trovato:
@@ -501,6 +512,9 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None) -> 
     risposta: Dict[str, object] = {"codici": ordina_codici(letti), "testo": testo[:4000]}
     if interrotta and not letti:
         risposta["avviso"] = f"Nessun codice in {OCR_SECONDI} secondi: scrivilo a mano"
+    if tutti:
+        # Un codice credibile per disco: i pezzi di lettura ("DMG-RI") no.
+        risposta["codici"] = [c for c in risposta["codici"] if _forza(c) >= 1]
     return risposta
 
 
@@ -518,7 +532,7 @@ def etichetta_completezza(completezza: Optional[str], piattaforma: Optional[str]
             "senza-manuale": "senza manuale", "sigillato": "sigillato"}.get(completezza or "", "")
 
 
-def nome_vetrina(nome: str, tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
+def nome_vetrina(nome: str, tipo: str = "gioco", giochi: Optional[list] = None) -> str:
     """Il nome del pezzo; per un lotto "Lotto 3 giochi Skylanders"."""
     if tipo != "lotto":
         return nome
@@ -527,7 +541,7 @@ def nome_vetrina(nome: str, tipo: str = "gioco", giochi: Optional[List[str]] = N
 
 
 def site_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
-               completezza: Optional[str], tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
+               completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None) -> str:
     """Es. "Game Boy Color · Tom e Jerry Mousehunt (PAL, solo cartuccia)":
     la piattaforma in testa come il gioco nei titoli delle carte. Un lotto:
     "Wii · Lotto 3 giochi Skylanders (PAL, completi)"."""
@@ -543,11 +557,15 @@ NOMI_REGIONE = {"PAL": "PAL (europea)", "USA": "NTSC-U (americana)", "JPN": "NTS
 
 def site_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
                      completezza: Optional[str], codice: Optional[str], tipo: str = "gioco",
-                     giochi: Optional[List[str]] = None) -> str:
+                     giochi: Optional[list] = None, con_codici: bool = True) -> str:
+    """Un lotto elenca i suoi giochi, col codice di ognuno se c'e' (e se
+    `con_codici`: su Vinted no, come per i giochi singoli)."""
     righe = [" — ".join(p for p in (nome_vetrina(nome, tipo, giochi), piattaforma) if p), ""]
     if tipo == "lotto" and giochi:
         righe.append("Nel lotto:")
-        righe += [f"- {g}" for g in giochi]
+        for g in map(voce_lotto, giochi):
+            codice_gioco = f" ({g['codice']})" if con_codici and g["codice"] else ""
+            righe.append(f"- {g['nome']}{codice_gioco}")
         righe.append("")
     if piattaforma:
         righe.append(f"Piattaforma: {piattaforma}")
@@ -563,14 +581,14 @@ def site_description(nome: str, piattaforma: Optional[str], regione: Optional[st
 
 
 def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                       completezza: Optional[str], tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
+                       completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None) -> str:
     """La descrizione del sito senza il codice stampato: su Vinted non serve
     a chi compra, e chi copia l'annuncio non deve trovarlo pronto."""
-    return site_description(nome, piattaforma, regione, completezza, None, tipo, giochi)
+    return site_description(nome, piattaforma, regione, completezza, None, tipo, giochi, con_codici=False)
 
 
 def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                 completezza: Optional[str], tipo: str = "gioco", giochi: Optional[List[str]] = None) -> str:
+                 completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None) -> str:
     """Le parole che si scrivono nella ricerca di Vinted: "Tom e Jerry
     Mousehunt game boy color pal completo", "lotto 3 giochi skylanders wii pal"."""
     nome = nome_vetrina(nome, tipo, giochi)
@@ -684,14 +702,14 @@ def adesso_iso() -> str:
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0).isoformat()
 
 
-def venduti_lotto(giochi: List[str], piattaforma: Optional[str], regione: Optional[str],
+def venduti_lotto(giochi: list, piattaforma: Optional[str], regione: Optional[str],
                   completezza: Optional[str]) -> Optional[dict]:
     """Un lotto su eBay non si confronta (ognuno e' diverso): si cercano i
     venduti di ogni gioco, e il riferimento e' la somma delle mediane. Chi
     compra un lotto si aspetta di pagarlo un po' meno: il prezzo lo decide
     una persona. Ogni voce di `per_gioco`: {gioco, mediana, quante}."""
     per_gioco, vendite = [], []
-    for gioco in giochi:
+    for gioco in (voce_lotto(g)["nome"] for g in giochi):
         r = venduti_ebay(gioco, piattaforma, regione, completezza)
         per_gioco.append({"gioco": gioco, "mediana": r["median"] if r else None, "quante": r["count"] if r else 0})
         if r:

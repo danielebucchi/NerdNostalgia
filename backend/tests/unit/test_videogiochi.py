@@ -314,3 +314,29 @@ def test_venduti_lotto_somma_le_mediane(monkeypatch):
     assert r["median"] == 14.0
     assert [g["mediana"] for g in r["per_gioco"]] == [6.0, 8.0, None]
     assert r["sales"][0]["gioco"] == "Skylanders Giants"
+
+
+def test_lotto_giochi_vecchi_solo_nome():
+    class A:
+        article_metadata = {"videogioco_lotto": ["Zelda", {"nome": "Mario", "codice": "DMG-ML-ITA"}]}
+    assert vg.giochi_lotto(A()) == [{"nome": "Zelda", "codice": None}, {"nome": "Mario", "codice": "DMG-ML-ITA"}]
+
+
+def test_leggi_codici_tutti_non_si_ferma(monkeypatch):
+    """Lotto: due dischi in due foto, si leggono tutti e due."""
+    import io
+    from PIL import Image
+    from utils import card_ocr
+
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(card_ocr, "_tesseract", lambda img, psm, whitelist=None:
+                        "RVL-SSPP-EUR" if img.getpixel((0, 0)) < 100 else "RVL-SVEP-EUR")
+
+    def foto(colore):
+        buf = io.BytesIO()
+        Image.new("RGB", (300, 400), colore).save(buf, format="PNG")
+        return buf.getvalue()
+    r = vg.leggi_codici([foto("black"), foto("white")], tutti=True)
+    assert sorted(c["codice"] for c in r["codici"]) == ["RVL-SSPP-EUR", "RVL-SVEP-EUR"]
+    r = vg.leggi_codici([foto("black"), foto("white")])
+    assert len(r["codici"]) == 1

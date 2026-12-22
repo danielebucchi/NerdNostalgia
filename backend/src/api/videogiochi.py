@@ -21,7 +21,7 @@ import io
 import logging
 import threading
 from decimal import Decimal
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -51,14 +51,20 @@ Tipo = Literal["gioco", "console", "accessorio", "lotto"]
 
 # ── Modelli ───────────────────────────────────────────────────────
 
+class GiocoLotto(BaseModel):
+    nome: str = Field("", max_length=200)
+    # Il codice stampato sul disco o sulla cartuccia di questo gioco.
+    codice: Optional[str] = Field(None, max_length=40)
+
+
 class Scheda(BaseModel):
     nome: Optional[str] = None
     piattaforma: Optional[str] = None
     regione: Optional[str] = None
     completezza: Optional[str] = None
     codice: Optional[str] = None
-    # Lotto: i giochi che contiene.
-    giochi: Optional[List[str]] = None
+    # Lotto: i giochi che contiene, ognuno col suo codice.
+    giochi: Optional[List[GiocoLotto]] = None
 
 
 class Venduti(BaseModel):
@@ -129,8 +135,9 @@ class SchedaRequest(BaseModel):
     regione: Optional[Literal["PAL", "USA", "JPN"]] = None
     completezza: Optional[Literal["sciolto", "completo", "senza-manuale", "sigillato"]] = None
     codice: Optional[str] = Field(None, max_length=40)
-    # Lotto: i giochi che contiene (obbligatori col tipo lotto).
-    giochi: Optional[List[str]] = Field(None, max_length=30)
+    # Lotto: i giochi che contiene (obbligatori col tipo lotto); anche solo
+    # i nomi, come stringhe.
+    giochi: Optional[List[Union[GiocoLotto, str]]] = Field(None, max_length=30)
     aggiorna_titolo: bool = True
     # None = si rigenera solo se e' vuota o e' una bozza di qui: la
     # descrizione degli annunci Vinted e' scritta a mano e si tiene.
@@ -168,7 +175,7 @@ def _categoria_per_tipo(db: Session, tipo: str) -> Optional[int]:
 def _scheda(article: Article) -> Scheda:
     return Scheda(nome=article.game_title, piattaforma=article.game_platform, regione=article.game_region,
                   completezza=article.game_completeness, codice=article.game_code,
-                  giochi=vg.giochi_lotto(article) or None)
+                  giochi=[GiocoLotto(**g) for g in vg.giochi_lotto(article)] or None)
 
 
 def _venduti(article: Article) -> Optional[Venduti]:
@@ -274,11 +281,18 @@ def pezzo(article_id: int, db: Session = Depends(get_db), _admin: User = Depends
 
 
 @router.post("/articoli/{article_id}/leggi-codice", response_model=PezzoConLetture)
-def leggi_codice(article_id: int, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+def leggi_codice(
+    article_id: int,
+    tutti: bool = Query(False, description="Lotto: tutti i codici delle foto, non solo il primo"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
     """OCR delle foto dell'articolo: il codice stampato e quello che ne
-    viene (piattaforma, regione). Qualche secondo a foto."""
+    viene (piattaforma, regione). Qualche secondo a foto; per un lotto
+    (`tutti`, o se l'articolo e' gia' un lotto) fino al tetto dei 45."""
     article = _pezzo_or_404(db, article_id)
-    letture = vg.leggi_codici(_leggi_foto(article))
+    tutti = tutti or vg.tipo_articolo(article) == "lotto"
+    letture = vg.leggi_codici(_leggi_foto(article), tutti=tutti)
     _salva_lettura(db, article, letture)
     risposta = _to_pezzo(article)
     return PezzoConLetture(pezzo=risposta, letture=Letture(**letture))
@@ -336,7 +350,15 @@ def salva_scheda(
     nome = payload.nome.strip()
     codice = (payload.codice or "").strip().upper() or None
     piattaforma = (payload.piattaforma or "").strip() or None
-    giochi = [g.strip()[:200] for g in (payload.giochi or []) if g.strip()] if payload.tipo == "lotto" else []
+    giochi = []
+    for g in (payload.giochi or []) if payload.tipo == "lotto" else []:
+        voce = GiocoLotto(nome=g) if isinstance(g, str) else g
+        nome_gioco = voce.nome.strip()[:200]
+        codice_gioco = (voce.codice or "").strip().upper() or None
+        if not nome_gioco and codice_gioco:
+            raise HTTPException(400, f"Manca il nome del gioco col codice {codice_gioco}")
+        if nome_gioco:
+            giochi.append({"nome": nome_gioco, "codice": codice_gioco})
     if payload.tipo == "lotto" and not giochi:
         raise HTTPException(400, "Un lotto ha bisogno dell'elenco dei giochi")
     metadati = dict(article.article_metadata or {})
@@ -402,7 +424,8 @@ def prezzi(
     if not nome:
         raise HTTPException(400, "Prima la scheda: serve almeno il nome del gioco")
     giochi = vg.giochi_lotto(article)
-    query = ", ".join(giochi) if giochi else vg.ebay_query(nome, article.game_platform, article.game_region)
+    query = (", ".join(g["nome"] for g in giochi) if giochi
+             else vg.ebay_query(nome, article.game_platform, article.game_region))
     if payload.manuale and payload.manuale.strip():
         riepilogo = vg.riepilogo_manuale(cp.parse_manual_prices(payload.manuale))
         fonte = "manuale"
@@ -484,7 +507,9 @@ def _leggi_in_blocco(ids: List[int]) -> None:
                 if article is None:
                     continue
                 _STATO.attuale = article.title
-                letture = vg.leggi_codici(_leggi_foto(article), paralleli=paralleli)
+                # Un lotto ("Tre giochi ..."): tutti i codici, uno per disco.
+                letture = vg.leggi_codici(_leggi_foto(article), paralleli=paralleli,
+                                          tutti=vg.e_un_lotto(article.title))
                 _salva_lettura(db, article, letture)
                 if letture.get("codici"):
                     _STATO.con_codice += 1

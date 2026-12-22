@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
   type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type StatoBlocco, type Tipo, videogiochi,
+  type GiocoLotto, type StatoBlocco, type Tipo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
@@ -251,8 +251,11 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   // Il form parte dalla scheda salvata, se c'e'; se no dalla proposta.
   const base = pezzo.completa ? pezzo.scheda : pezzo.proposta;
   const [tipo, setTipo] = useState<Tipo>(pezzo.completa ? pezzo.tipo : (pezzo.tipo_proposto ?? pezzo.tipo));
-  // Lotto: un gioco per riga.
-  const [giochi, setGiochi] = useState((base.giochi ?? []).join("\n"));
+  // Lotto: una riga per gioco, col suo codice.
+  const [giochi, setGiochi] = useState<GiocoLotto[]>(
+    base.giochi?.length ? base.giochi : [{ nome: "", codice: null }]);
+  const cambiaGioco = (i: number, campo: keyof GiocoLotto, valore: string) =>
+    setGiochi((gg) => gg.map((g, j) => (j === i ? { ...g, [campo]: valore } : g)));
   const [nome, setNome] = useState(base.nome ?? "");
   const [piattaforma, setPiattaforma] = useState(base.piattaforma ?? "");
   const [regione, setRegione] = useState<Regione | "">(base.regione ?? "");
@@ -279,9 +282,26 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   }
 
   const leggi = () => fai("leggi", async () => {
-    const r = await videogiochi.leggiCodice(pezzo.id);
+    const lotto = tipo === "lotto";
+    const r = await videogiochi.leggiCodice(pezzo.id, lotto);
     onLetture(r.letture);
     const primo = r.letture.codici[0];
+    if (lotto) {
+      // Una riga per ogni codice nuovo: il nome lo scrive una persona.
+      setGiochi((gg) => {
+        const presenti = new Set(gg.map((g) => (g.codice ?? "").toUpperCase()));
+        const nuovi = r.letture.codici.filter((c) => !presenti.has(c.codice)).map((c) => ({ nome: "", codice: c.codice }));
+        const piene = gg.filter((g) => g.nome.trim() || g.codice);
+        return [...piene, ...nuovi].length ? [...piene, ...nuovi] : gg;
+      });
+      const regioni = new Set(r.letture.codici.map((c) => c.regione).filter(Boolean));
+      if (regioni.size === 1) setRegione((x) => x || ([...regioni][0] as Regione));
+      if (primo?.piattaforma) setPiattaforma((x) => x || primo.piattaforma!);
+      setEsito(r.letture.avviso ?? (primo
+        ? `${r.letture.codici.length} codic${r.letture.codici.length === 1 ? "e" : "i"} trovat${r.letture.codici.length === 1 ? "o" : "i"}: scrivi il nome accanto a ognuno.`
+        : "Nessun codice trovato nelle foto"));
+      return;
+    }
     if (primo) {
       setCodice((c) => c || primo.codice);
       if (primo.piattaforma) setPiattaforma((x) => x || primo.piattaforma!);
@@ -294,8 +314,11 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
     const valore = prezzo.trim() ? Number(prezzo.replace(",", ".")) : null;
     const p = await videogiochi.salva(pezzo.id, {
       tipo, nome: nome.trim(), piattaforma: piattaforma.trim() || null, regione: regione || null,
-      completezza: completezza || null, codice: codice.trim() || null,
-      giochi: tipo === "lotto" ? giochi.split("\n").map((g) => g.trim()).filter(Boolean) : null,
+      completezza: completezza || null, codice: tipo === "lotto" ? null : codice.trim() || null,
+      giochi: tipo === "lotto"
+        ? giochi.map((g) => ({ nome: g.nome.trim(), codice: (g.codice ?? "").trim() || null }))
+          .filter((g) => g.nome || g.codice)
+        : null,
       aggiorna_titolo: aggiornaTitolo,
       aggiorna_descrizione: aggiornaDescrizione, prezzo: valore && valore > 0 ? valore : null, pubblica,
     });
@@ -332,16 +355,37 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
           <label className="block">
             <span className="text-xs text-ink-soft">{tipo === "lotto" ? "Nome del lotto" : "Nome"}</span>
             <input className="input" value={nome} onChange={(e) => setNome(e.target.value)}
-              placeholder={tipo === "lotto" ? "Skylanders" : "Tom e Jerry Mousehunt"} />
+              placeholder={tipo === "lotto" ? "es. Mario, Pokemon…" : "Tom e Jerry Mousehunt"} />
           </label>
           {tipo === "lotto" && (
-            <label className="block sm:col-span-2">
+            <div className="sm:col-span-2 space-y-1.5">
               <span className="text-xs text-ink-soft">
-                Giochi nel lotto, uno per riga: finiscono nella descrizione, e il prezzo si cerca gioco per gioco
+                Giochi nel lotto, col codice di ognuno se c&apos;è: finiscono nella descrizione, e il prezzo si
+                cerca gioco per gioco
               </span>
-              <textarea className="input h-24" value={giochi} onChange={(e) => setGiochi(e.target.value)}
-                placeholder={"Skylanders Giants\nSkylanders Swap Force\nSkylanders Spyro's Adventure"} />
-            </label>
+              {giochi.map((g, i) => (
+                <div key={i} className="flex gap-1">
+                  <input className="input flex-1" value={g.nome} onChange={(e) => cambiaGioco(i, "nome", e.target.value)}
+                    placeholder={g.codice ? `nome del gioco ${g.codice}` : `gioco ${i + 1}`} />
+                  <input className="input w-40" value={g.codice ?? ""} onChange={(e) => cambiaGioco(i, "codice", e.target.value)}
+                    placeholder="codice" />
+                  <button type="button" className="btn btn-ghost text-xs" title="Togli"
+                    onClick={() => setGiochi((gg) => (gg.length > 1 ? gg.filter((_, j) => j !== i) : [{ nome: "", codice: null }]))}>
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs"
+                  onClick={() => setGiochi((gg) => [...gg, { nome: "", codice: null }])}>
+                  + aggiungi gioco
+                </button>
+                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy} onClick={leggi}
+                  title="Legge i codici di tutti i dischi o le cartucce nelle foto (fino a 45 secondi)">
+                  {busy === "leggi" ? "Leggo…" : "🔍 Codici dalle foto"}
+                </button>
+              </div>
+            </div>
           )}
           <label className="block">
             <span className="text-xs text-ink-soft">Piattaforma</span>
@@ -366,17 +410,20 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
               {opzioni.completezze.map((c) => <option key={c} value={c}>{NOMI_COMPLETEZZA[c]}</option>)}
             </select>
           </label>
-          <label className="block">
-            <span className="text-xs text-ink-soft">Codice stampato</span>
-            <div className="flex gap-1">
-              <input className="input flex-1" value={codice} onChange={(e) => setCodice(e.target.value)}
-                placeholder="CGB-BTJP-EUR" />
-              <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy}
-                onClick={leggi} title="Legge il codice dalle foto (qualche secondo a foto)">
-                {busy === "leggi" ? "Leggo…" : "🔍 Dalle foto"}
-              </button>
-            </div>
-          </label>
+          {/* Il lotto ha un codice per gioco, nelle righe sopra. */}
+          {tipo !== "lotto" && (
+            <label className="block">
+              <span className="text-xs text-ink-soft">Codice stampato</span>
+              <div className="flex gap-1">
+                <input className="input flex-1" value={codice} onChange={(e) => setCodice(e.target.value)}
+                  placeholder="CGB-BTJP-EUR" />
+                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy}
+                  onClick={leggi} title="Legge il codice dalle foto (qualche secondo a foto)">
+                  {busy === "leggi" ? "Leggo…" : "🔍 Dalle foto"}
+                </button>
+              </div>
+            </label>
+          )}
         </div>
         {letture && letture.codici.length > 1 && (
           <p className="text-xs text-ink-soft">

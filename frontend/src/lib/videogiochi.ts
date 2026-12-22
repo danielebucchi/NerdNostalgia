@@ -8,14 +8,19 @@ export type Tipo = "gioco" | "console" | "accessorio" | "lotto";
 export type Regione = "PAL" | "USA" | "JPN";
 export type Completezza = "sciolto" | "completo" | "senza-manuale" | "sigillato";
 
+export interface GiocoLotto {
+  nome: string;
+  codice: string | null;
+}
+
 export interface Scheda {
   nome: string | null;
   piattaforma: string | null;
   regione: Regione | null;
   completezza: Completezza | null;
   codice: string | null;
-  /** Lotto: i giochi che contiene. */
-  giochi?: string[] | null;
+  /** Lotto: i giochi che contiene, ognuno col suo codice. */
+  giochi?: GiocoLotto[] | null;
 }
 
 export interface Vendita {
@@ -96,7 +101,7 @@ export interface SchedaRequest {
   regione: Regione | null;
   completezza: Completezza | null;
   codice: string | null;
-  giochi: string[] | null;
+  giochi: GiocoLotto[] | null;
   aggiorna_titolo: boolean;
   aggiorna_descrizione: boolean;
   prezzo: number | null;
@@ -123,8 +128,9 @@ export const videogiochi = {
     foto.forEach((f) => fd.append("files", f));
     return adminApi.postForm<{ pezzo: Pezzo; letture: Letture }>("/api/videogiochi/nuovo", fd);
   },
-  leggiCodice: (id: number) =>
-    adminApi.post<{ pezzo: Pezzo; letture: Letture }>(`/api/videogiochi/articoli/${id}/leggi-codice`, {}),
+  /** `tutti`: lotto, tutti i codici delle foto e non solo il primo. */
+  leggiCodice: (id: number, tutti = false) =>
+    adminApi.post<{ pezzo: Pezzo; letture: Letture }>(`/api/videogiochi/articoli/${id}/leggi-codice?tutti=${tutti}`, {}),
   salva: (id: number, scheda: SchedaRequest) => adminApi.put<Pezzo>(`/api/videogiochi/articoli/${id}/scheda`, scheda),
   blocco: () => adminApi.get<StatoBlocco>("/api/videogiochi/leggi-tutti"),
   avviaBlocco: (rileggi: boolean) => adminApi.post<StatoBlocco>(`/api/videogiochi/leggi-tutti?rileggi=${rileggi}`, {}),

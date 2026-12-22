@@ -196,7 +196,7 @@ def test_lettura_in_blocco(client, admin_headers, db_session, admin_user, blocco
     from utils import videogiochi as vg
     letti = []
 
-    def finto(immagini, paralleli=None):
+    def finto(immagini, paralleli=None, tutti=False):
         letti.append(paralleli)
         return {"codici": vg.codici_dal_testo("CGB-BTJP-EUR"), "testo": ""}
     monkeypatch.setattr(vg, "leggi_codici", finto)
@@ -230,7 +230,7 @@ def test_lettura_in_blocco(client, admin_headers, db_session, admin_user, blocco
 
 def test_lettura_in_blocco_rileggi(client, admin_headers, db_session, admin_user, blocco_sincrono, monkeypatch):
     from utils import videogiochi as vg
-    monkeypatch.setattr(vg, "leggi_codici", lambda immagini, paralleli=None: {"codici": [], "avviso": "x"})
+    monkeypatch.setattr(vg, "leggi_codici", lambda immagini, paralleli=None, tutti=False: {"codici": [], "avviso": "x"})
     _con_foto(db_session, admin_user, "Zelda gameboy",
               article_metadata={"videogioco_lettura": {"codici": [], "avviso": None}})
     r = client.post("/api/videogiochi/leggi-tutti?rileggi=true", headers=admin_headers).json()
@@ -246,7 +246,7 @@ def test_lettura_in_blocco_si_ferma(client, admin_headers, db_session, admin_use
     from utils import videogiochi as vg
     chiamate = []
 
-    def finto(immagini, paralleli=None):
+    def finto(immagini, paralleli=None, tutti=False):
         chiamate.append(1)
         blocco_sincrono._FERMA.set()  # come se si premesse "ferma" durante il primo
         return {"codici": [], "testo": ""}
@@ -269,15 +269,22 @@ def test_lotto(client, admin_headers, db_session, admin_user, monkeypatch):
     p = client.get(f"/api/videogiochi/articoli/{a.id}", headers=admin_headers).json()
     assert p["tipo_proposto"] == "lotto" and p["proposta"]["nome"] == "Skylanders"
 
-    giochi = ["Skylanders Giants", "Skylanders Swap Force", "Skylanders Spyro's Adventure"]
+    giochi = [{"nome": "Skylanders Giants", "codice": "rvl-sspp-eur"},
+              {"nome": "Skylanders Swap Force", "codice": None},
+              "Skylanders Spyro's Adventure"]  # anche solo il nome
     r = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
         "tipo": "lotto", "nome": "Skylanders", "piattaforma": "Wii", "regione": "PAL",
-        "completezza": "completo", "giochi": giochi + ["  "]})
+        "completezza": "completo", "giochi": giochi + [{"nome": "  ", "codice": None}]})
     assert r.status_code == 200, r.text
     p = r.json()
     assert p["tipo"] == "lotto" and p["tipo_proposto"] is None
     assert p["title"] == "Wii · Lotto 3 giochi Skylanders (PAL, completi)"
-    assert p["scheda"]["giochi"] == giochi
+    assert p["scheda"]["giochi"] == [
+        {"nome": "Skylanders Giants", "codice": "RVL-SSPP-EUR"},
+        {"nome": "Skylanders Swap Force", "codice": None},
+        {"nome": "Skylanders Spyro's Adventure", "codice": None},
+    ]
+    assert "- Skylanders Giants (RVL-SSPP-EUR)" in p["description"]
     assert p["vinted_title"] == "lotto 3 giochi skylanders wii pal completi"
     db_session.refresh(a)
     assert a.category_id == _cat(db_session, "giochi")
@@ -291,6 +298,7 @@ def test_lotto(client, admin_headers, db_session, admin_user, monkeypatch):
     # Dettaglio articolo: testi per Vinted del lotto
     d = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
     assert "Nel lotto:" in d["vinted_description"]
+    assert "RVL-SSPP-EUR" not in d["vinted_description"]  # i codici su Vinted no
 
     # Tornare a gioco singolo toglie la lista
     p = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
@@ -303,3 +311,25 @@ def test_lotto_senza_giochi_no(client, admin_headers, db_session, admin_user):
     r = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers,
                    json={"tipo": "lotto", "nome": "Skylanders", "piattaforma": "Wii", "giochi": []})
     assert r.status_code == 400
+
+
+def test_lotto_codice_senza_nome_no(client, admin_headers, db_session, admin_user):
+    a = _da_vinted(db_session, admin_user)
+    r = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "tipo": "lotto", "nome": "Skylanders", "piattaforma": "Wii",
+        "giochi": [{"nome": "Skylanders Giants"}, {"nome": "", "codice": "RVL-SVEP-EUR"}]})
+    assert r.status_code == 400 and "RVL-SVEP-EUR" in r.json()["detail"]
+
+
+def test_lotto_legge_tutti_i_codici(client, admin_headers, db_session, admin_user, monkeypatch):
+    from utils import videogiochi as vg
+    chiesto = {}
+
+    def finto(immagini, paralleli=None, tutti=False):
+        chiesto["tutti"] = tutti
+        return {"codici": vg.codici_dal_testo("RVL-SSPP-EUR RVL-SVEP-EUR"), "testo": ""}
+    monkeypatch.setattr(vg, "leggi_codici", finto)
+    a = _con_foto(db_session, admin_user, "Tre giochi skylanders nintendo wii")
+    r = client.post(f"/api/videogiochi/articoli/{a.id}/leggi-codice?tutti=true", headers=admin_headers).json()
+    assert chiesto["tutti"] is True
+    assert [c["codice"] for c in r["letture"]["codici"]] == ["RVL-SSPP-EUR", "RVL-SVEP-EUR"]
