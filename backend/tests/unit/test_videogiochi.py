@@ -380,3 +380,11 @@ def test_note_di_un_lotto_nostro():
     d = vg.site_description("Skylanders", "Wii", None, None, None, "lotto",
                             [{"nome": "Skylanders Giants", "codice": "RVL-SSPP-EUR"}], note=["Custodie sporche"])
     assert vg.note_dalla_descrizione(d, "Wii · Lotto 1 giochi Skylanders") == ["Custodie sporche"]
+
+
+def test_passaggi_dischi_sony_prima_le_rotazioni_curve():
+    ps4 = vg._passaggi("PlayStation 4")
+    assert ps4[:3] == (("L", 0), ("L", -30), ("L", 30))
+    assert sorted(ps4) == sorted(vg.PASSAGGI)  # gli stessi passaggi, in un altro ordine
+    assert vg._passaggi("Game Boy") == vg.PASSAGGI
+    assert vg._passaggi(None) == vg.PASSAGGI

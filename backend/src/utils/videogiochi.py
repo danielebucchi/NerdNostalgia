@@ -376,7 +376,19 @@ def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None)
 # e GameCube, cartucce Game Boy/Color/DS/3DS/Switch), a parita' di codici.
 LATO_OCR = 2400
 RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
-PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("L", 7), ("L", -7), ("R", 0), ("L", 270), ("B", 270))
+PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("L", 7), ("L", -7), ("L", -30), ("L", 30),
+            ("R", 0), ("L", 270), ("B", 270))
+# Sui dischi Sony recenti il codice (CUSA-05749) e' stampato lungo il bordo,
+# inclinato di una trentina di gradi: se la piattaforma e' gia' nota quei
+# passaggi vengono subito, prima che il tetto dei secondi li tagli.
+PIATTAFORME_CODICE_CURVO = {"PlayStation 3", "PlayStation 4", "PlayStation 5"}
+
+
+def _passaggi(piattaforma: Optional[str]) -> tuple:
+    if piattaforma not in PIATTAFORME_CODICE_CURVO:
+        return PASSAGGI
+    curvi = (("L", -30), ("L", 30))
+    return (("L", 0),) + curvi + tuple(p for p in PASSAGGI if p not in curvi and p != ("L", 0))
 # Una lettura di Tesseract per core (il server ne ha 4, un Mac 8 o piu').
 OCR_PARALLELI = min(8, os.cpu_count() or 4)
 # Oltre, ci si ferma con quello che si e' trovato: il codice si scrive a mano.
@@ -452,7 +464,7 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
 
 
 def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
-                 tutti: bool = False) -> Dict[str, object]:
+                 tutti: bool = False, piattaforma: Optional[str] = None) -> Dict[str, object]:
     """Tesseract sulle foto, a riquadri (vedi sopra), fermandosi al primo
     codice credibile (non un pezzo di lettura come "DMG-RI"). Per arrivarci
     presto:
@@ -464,6 +476,8 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
     - dentro il passaggio, prima i riquadri con piu' dettaglio (vedi
       _dettaglio), a gruppi di uno per core: il codice e' fra quelli, e lo
       sfondo non si legge nemmeno.
+    `piattaforma`: se gia' nota (dal titolo), l'ordine dei passaggi si adatta
+    (vedi _passaggi).
     `tutti`: un lotto, piu' dischi o cartucce nelle foto: non ci si ferma al
     primo codice, si raccolgono tutti quelli che escono fino al tetto.
     `paralleli`: quante letture insieme (default una per core; la lettura
@@ -494,7 +508,7 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
     interrotta = trovato = False
     paralleli = paralleli or OCR_PARALLELI
     with ThreadPoolExecutor(paralleli) as ex:
-        for canale, rotazione in PASSAGGI:
+        for canale, rotazione in _passaggi(piattaforma):
             if time.monotonic() > fine:
                 interrotta = True
                 break

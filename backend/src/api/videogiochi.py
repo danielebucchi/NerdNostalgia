@@ -304,7 +304,8 @@ def leggi_codice(
     (`tutti`, o se l'articolo e' gia' un lotto) fino al tetto dei 45."""
     article = _pezzo_or_404(db, article_id)
     tutti = tutti or vg.tipo_articolo(article) == "lotto"
-    letture = vg.leggi_codici(_leggi_foto(article), tutti=tutti)
+    piattaforma = article.game_platform or vg.piattaforma_dal_testo(article.title)
+    letture = vg.leggi_codici(_leggi_foto(article), tutti=tutti, piattaforma=piattaforma)
     _salva_lettura(db, article, letture)
     risposta = _to_pezzo(article)
     return PezzoConLetture(pezzo=risposta, letture=Letture(**letture))
@@ -595,7 +596,8 @@ def _leggi_in_blocco(ids: List[int]) -> None:
                 _STATO.attuale = article.title
                 # Un lotto ("Tre giochi ..."): tutti i codici, uno per disco.
                 letture = vg.leggi_codici(_leggi_foto(article), paralleli=paralleli,
-                                          tutti=vg.e_un_lotto(article.title))
+                                          tutti=vg.e_un_lotto(article.title),
+                                          piattaforma=article.game_platform or vg.piattaforma_dal_testo(article.title))
                 _salva_lettura(db, article, letture)
                 if letture.get("codici"):
                     _STATO.con_codice += 1
