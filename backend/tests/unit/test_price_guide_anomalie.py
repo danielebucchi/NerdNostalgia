@@ -22,5 +22,6 @@ def test_i_prezzi_veri_restano():
                        "en": {"NM": 95064, "MP": 30064, "PL": 19064, "PO": 14565}},
            "1ed": {"it": {"MP": 89964, "PL": 89964}}}
     assert senza_anomalie(neo) == neo
-    # Con meno di 3 prezzi non si giudica.
-    assert senza_anomalie({"normale": {"it": {"NM": 900000, "PO": 500}}}) == {"normale": {"it": {"NM": 900000, "PO": 500}}}
+    # Con meno di 3 prezzi niente mediana: si scarta solo da 1.000 € in su.
+    assert senza_anomalie({"normale": {"it": {"NM": 90000, "PO": 500}}}) == {"normale": {"it": {"NM": 90000, "PO": 500}}}
+    assert senza_anomalie({"normale": {"en": {"NM": 1000000}}}) == {}

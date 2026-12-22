@@ -105,17 +105,30 @@ def tabella_prezzi(prodotti: List[dict]) -> Dict[str, Dict[str, Dict[str, int]]]
 # Reel). Con meno di MINIMO_PREZZI prezzi non c'e' una mediana affidabile.
 ANOMALO = 8
 MINIMO_PREZZI = 3
+# Senza una mediana (meno di MINIMO_PREZZI prezzi), un prezzo da qui in su
+# non si prende per buono: sono quasi sempre segnaposto (10.000,00 € con una
+# sola inserzione). Le carte che valgono davvero tanto hanno piu' offerte.
+TETTO_SENZA_MEDIANA = 100_000   # centesimi = 1.000 €
+ANOMALO_FRA_VERSIONI = 30
 
 
 def senza_anomalie(tabella: Dict[str, Dict[str, Dict[str, int]]]) -> Dict[str, Dict[str, Dict[str, int]]]:
     """La tabella senza i prezzi fuori scala, versione per versione."""
     import statistics
     pulita: Dict[str, Dict[str, Dict[str, int]]] = {}
+    tutti = [v for lingue in (tabella or {}).values() for righe in lingue.values() for v in righe.values() if v]
     for versione, lingue in (tabella or {}).items():
         valori = [v for righe in lingue.values() for v in righe.values() if v]
-        tetto = statistics.median(valori) * ANOMALO if len(valori) >= MINIMO_PREZZI else None
+        if len(valori) >= MINIMO_PREZZI:
+            tetto = statistics.median(valori) * ANOMALO
+        elif len(tutti) >= MINIMO_PREZZI:
+            # Versione con pochi prezzi (una 1ª edizione): si confronta con
+            # tutta la carta, con margine largo (la 1ª ed. vale anche 15 volte).
+            tetto = statistics.median(tutti) * ANOMALO_FRA_VERSIONI
+        else:
+            tetto = TETTO_SENZA_MEDIANA
         for lingua, righe in lingue.items():
-            buone = {c: v for c, v in righe.items() if tetto is None or v <= tetto}
+            buone = {c: v for c, v in righe.items() if v <= tetto}
             if buone:
                 pulita.setdefault(versione, {})[lingua] = buone
     return pulita

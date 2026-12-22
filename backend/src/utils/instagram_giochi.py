@@ -227,10 +227,17 @@ class Voce:
         return (self.carta.min_price_cents or 0) / 100
 
 
+# Nei Reel solo carte fino a 1.500 €: sopra, i prezzi della guida sono i
+# meno affidabili (pochi venditori, inserzioni segnaposto da 10.000 €), e un
+# prezzo sbagliato in un Reel si nota (dicembre 2026, i Lugia "da 10.000 €").
+PREZZO_MASSIMO_CENT = 150_000
+
+
 def _guida(db: Session, minimo_cent: int = 0, offerte: int = 2) -> List[Voce]:
     righe = (db.query(PriceGuideCard, PriceGuideSet).join(PriceGuideSet, PriceGuideSet.id == PriceGuideCard.set_id)
              .filter(PriceGuideCard.image_url.isnot(None), PriceGuideCard.min_price_cents.isnot(None),
                      PriceGuideCard.min_price_cents >= max(minimo_cent, 1), PriceGuideCard.offers >= offerte,
+                     PriceGuideCard.min_price_cents <= PREZZO_MASSIMO_CENT,
                      PriceGuideSet.release_date.isnot(None))
              .all())
     return [Voce(c, s) for c, s in righe]
