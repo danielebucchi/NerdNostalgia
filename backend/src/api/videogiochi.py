@@ -335,16 +335,11 @@ def nuovo(
     return PezzoConLetture(pezzo=risposta, letture=Letture(**letture))
 
 
-@router.put("/articoli/{article_id}/scheda", response_model=Pezzo)
-def salva_scheda(
-    article_id: int,
-    payload: SchedaRequest,
-    db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
-):
-    """Salva la scheda e ne rigenera titolo e descrizione del sito; la
-    categoria segue il tipo di pezzo. Con `pubblica` va anche in vetrina."""
-    article = _pezzo_or_404(db, article_id)
+def _applica_scheda(db: Session, article: Article, payload: SchedaRequest) -> bool:
+    """La scheda sull'articolo: campi, categoria, titolo e descrizione
+    rigenerati (con le note di prima, vedi vg.note_dalla_descrizione),
+    prezzo, pubblicazione. Non fa commit. Ritorna se e' appena stato
+    pubblicato. HTTPException se la scheda non va."""
     if article.status == ArticleStatus.SOLD and payload.pubblica:
         raise HTTPException(409, "L'articolo risulta gia' venduto")
     nome = payload.nome.strip()
@@ -361,11 +356,21 @@ def salva_scheda(
             giochi.append({"nome": nome_gioco, "codice": codice_gioco})
     if payload.tipo == "lotto" and not giochi:
         raise HTTPException(400, "Un lotto ha bisogno dell'elenco dei giochi")
+
+    bozza = article.title == TITOLO_BOZZA
+    aggiorna_descrizione = payload.aggiorna_descrizione
+    if aggiorna_descrizione is None:
+        aggiorna_descrizione = bozza or not article.description
     metadati = dict(article.article_metadata or {})
     if giochi:
         metadati[vg.CHIAVE_LOTTO] = giochi
     else:
         metadati.pop(vg.CHIAVE_LOTTO, None)
+    note = vg.note_articolo(article)
+    if aggiorna_descrizione and not bozza:
+        # Prima di toccare il titolo: serve a riconoscerlo ripetuto.
+        note = vg.note_dalla_descrizione(article.description, article.title)
+        metadati[vg.CHIAVE_NOTE] = note
     article.article_metadata = metadati
     article.game_title = nome
     article.game_platform = piattaforma
@@ -374,38 +379,103 @@ def salva_scheda(
     article.game_code = codice
     article.category_id = _categoria_per_tipo(db, payload.tipo)
 
-    bozza = article.title == TITOLO_BOZZA
     if payload.aggiorna_titolo or bozza:
         article.title = vg.site_title(nome, piattaforma, payload.regione, payload.completezza, payload.tipo, giochi)
         article.titolo_a_mano = False
-    aggiorna_descrizione = payload.aggiorna_descrizione
-    if aggiorna_descrizione is None:
-        aggiorna_descrizione = bozza or not article.description
     if aggiorna_descrizione:
         article.description = vg.site_description(nome, piattaforma, payload.regione, payload.completezza,
-                                                  codice, payload.tipo, giochi)
+                                                  codice, payload.tipo, giochi, note=note)
     if payload.prezzo is not None:
         article.price = payload.prezzo
 
-    appena_pubblicato = False
     if payload.pubblica and article.status != ArticleStatus.PUBLISHED:
         if not article.price or article.price <= 0:
             raise HTTPException(400, "Manca il prezzo per pubblicare")
         if not article.images:
             raise HTTPException(400, "Mancano le foto per pubblicare")
         article.mark_as_published()
-        appena_pubblicato = True
+        return True
+    return False
+
+
+def _avvisa_nuovo(db: Session, article: Article) -> None:
+    """Come una pubblicazione normale: avvisi a chi segue la categoria."""
+    try:
+        from utils.category_alerts import notify_new_article
+        notify_new_article(db, article)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.info("Avvisi categoria non inviati per articolo %s: %s", article.id, exc)
+
+
+@router.put("/articoli/{article_id}/scheda", response_model=Pezzo)
+def salva_scheda(
+    article_id: int,
+    payload: SchedaRequest,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    """Salva la scheda e ne rigenera titolo e descrizione del sito; la
+    categoria segue il tipo di pezzo. Con `pubblica` va anche in vetrina."""
+    article = _pezzo_or_404(db, article_id)
+    appena_pubblicato = _applica_scheda(db, article, payload)
     db.commit()
     db.refresh(article)
-
     if appena_pubblicato:
-        # Come una pubblicazione normale: avvisi a chi segue la categoria.
-        try:
-            from utils.category_alerts import notify_new_article
-            notify_new_article(db, article)
-        except Exception as exc:  # noqa: BLE001
-            LOGGER.info("Avvisi categoria non inviati per articolo %s: %s", article.id, exc)
+        _avvisa_nuovo(db, article)
     return _to_pezzo(article)
+
+
+class Saltato(BaseModel):
+    id: int
+    title: str
+    motivo: str
+
+
+class EsitoSalvataggio(BaseModel):
+    salvati: int
+    saltati: List[Saltato]
+
+
+@router.post("/salva-proposte", response_model=EsitoSalvataggio)
+def salva_proposte(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """Salva in un colpo la proposta di tutti i pezzi da completare che ne
+    hanno una pronta (almeno nome e piattaforma): titolo e descrizione
+    rigenerati con le note, categoria dal tipo. Non pubblica e non tocca i
+    prezzi. I lotti no: i nomi dei giochi li scrive una persona."""
+    q = (db.query(Article)
+         .filter(Article.category_id.in_(_id_categorie(db)),
+                 Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]),
+                 (Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
+         .order_by(Article.id.desc()))
+    salvati, saltati = 0, []
+    for article in q.all():
+        pezzo = _to_pezzo(article)
+        p = pezzo.proposta
+        tipo = pezzo.tipo_proposto or pezzo.tipo
+        motivo = None
+        if tipo == "lotto":
+            motivo = "lotto: i nomi dei giochi vanno scritti a mano"
+        elif not p.nome:
+            motivo = "manca il nome del gioco"
+        elif not p.piattaforma:
+            motivo = "manca la piattaforma"
+        if motivo:
+            saltati.append(Saltato(id=article.id, title=article.title, motivo=motivo))
+            continue
+        try:
+            _applica_scheda(db, article, SchedaRequest(
+                tipo=tipo, nome=p.nome, piattaforma=p.piattaforma, regione=p.regione,
+                completezza=p.completezza, codice=p.codice, aggiorna_titolo=True, aggiorna_descrizione=True))
+            db.commit()
+            salvati += 1
+        except HTTPException as exc:
+            db.rollback()
+            saltati.append(Saltato(id=article.id, title=article.title, motivo=str(exc.detail)))
+        except Exception as exc:  # noqa: BLE001 — un pezzo non ferma gli altri
+            db.rollback()
+            LOGGER.exception("Proposta dell'articolo %s non salvata", article.id)
+            saltati.append(Saltato(id=article.id, title=article.title, motivo=str(exc)))
+    return EsitoSalvataggio(salvati=salvati, saltati=saltati)
 
 
 @router.post("/articoli/{article_id}/prezzi", response_model=Pezzo)

@@ -59,6 +59,11 @@ export interface StatoBlocco {
   errore: string | null;
 }
 
+export interface EsitoSalvataggio {
+  salvati: number;
+  saltati: { id: number; title: string; motivo: string }[];
+}
+
 export interface Pezzo {
   id: number;
   title: string;
@@ -135,6 +140,8 @@ export const videogiochi = {
   blocco: () => adminApi.get<StatoBlocco>("/api/videogiochi/leggi-tutti"),
   avviaBlocco: (rileggi: boolean) => adminApi.post<StatoBlocco>(`/api/videogiochi/leggi-tutti?rileggi=${rileggi}`, {}),
   fermaBlocco: () => adminApi.delete<StatoBlocco>("/api/videogiochi/leggi-tutti"),
+  /** Salva la proposta di tutti i pezzi da completare che ne hanno una pronta. */
+  salvaProposte: () => adminApi.post<EsitoSalvataggio>("/api/videogiochi/salva-proposte", {}),
   prezzi: (id: number, manuale?: string) =>
     adminApi.post<Pezzo>(`/api/videogiochi/articoli/${id}/prezzi`, { manuale: manuale ?? null }),
 };

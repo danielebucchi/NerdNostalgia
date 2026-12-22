@@ -340,3 +340,28 @@ def test_leggi_codici_tutti_non_si_ferma(monkeypatch):
     assert sorted(c["codice"] for c in r["codici"]) == ["RVL-SSPP-EUR", "RVL-SVEP-EUR"]
     r = vg.leggi_codici([foto("black"), foto("white")])
     assert len(r["codici"]) == 1
+
+
+# ── Note dalla descrizione di prima ───────────────────────────────
+
+@pytest.mark.parametrize("titolo, descrizione, note", [
+    ("Prince of persia e hook nintendo gameboy",
+     "Prince of persia e hook nintendo gameboy - Prince of persia e hook\nNintendo gameboy\n"
+     "Testato e funzionante\nOriginale\nManca la vite", ["Originale", "Manca la vite"]),
+    ("Watchdogs2 ps4", "Watchdogs2 ps4 - Watchdogs 2 ps4\nSpedizione rapida\nScatola sporca e un po' rovinata",
+     ["Scatola sporca e un po' rovinata"]),
+    ("Nintendo 2DS console", "Console Nintendo 2DS\nFunzionante, con pennino, caricatore e custodia originale\n"
+     "Spedizione rapida", ["Funzionante, con pennino, caricatore e custodia originale"]),
+    ("Uncharted ps4", "Uncharted ps4 - Uncharted\nSpedizione rapida\nTestato e funzionante", []),
+    ("x", None, []),
+])
+def test_note_dalla_descrizione(titolo, descrizione, note):
+    assert vg.note_dalla_descrizione(descrizione, titolo) == note
+
+
+def test_note_restano_rigenerando():
+    d = vg.site_description("Zelda", "Game Boy", None, None, "DMG-ZL-ITA", note=["Manca la vite"])
+    assert d.endswith("Note:\n- Manca la vite")
+    assert vg.note_dalla_descrizione(d, "Game Boy · Zelda") == ["Manca la vite"]
+    # Le nostre descrizioni senza note: niente note (non le righe generate)
+    assert vg.note_dalla_descrizione(vg.site_description("Zelda", "Game Boy", None, None, None), "x") == []

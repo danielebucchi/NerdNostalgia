@@ -92,6 +92,14 @@ def voce_lotto(gioco) -> Dict[str, Optional[str]]:
     return {"nome": gioco.get("nome") or "", "codice": gioco.get("codice") or None}
 
 
+# Le note sul pezzo tenute dalla descrizione di prima (note_dalla_descrizione).
+CHIAVE_NOTE = "videogioco_note"
+
+
+def note_articolo(article) -> List[str]:
+    return list((article.article_metadata or {}).get(CHIAVE_NOTE) or [])
+
+
 def giochi_lotto(article) -> List[Dict[str, Optional[str]]]:
     return [voce_lotto(g) for g in (article.article_metadata or {}).get(CHIAVE_LOTTO) or []]
 
@@ -555,11 +563,59 @@ def site_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
 NOMI_REGIONE = {"PAL": "PAL (europea)", "USA": "NTSC-U (americana)", "JPN": "NTSC-J (giapponese)"}
 
 
+# Le righe di rito delle descrizioni (quelle di Vinted ne hanno sempre):
+# non sono note sul pezzo.
+_RE_RIGA_DI_RITO = re.compile(
+    r"^(spedizion[ei]\b.*|invio\b.*|testat[oaie]( e)? funzionant[ei].*|funzionant[ei]|perfettamente funzionant[ei]|"
+    r"piattaforma:.*|regione:.*|confezione:.*|codice( gioco)?:.*|nel lotto:|note:)$", re.I)
+# Le righe che scrive site_description (prima riga a parte).
+_RE_RIGA_GENERATA = re.compile(r"^(piattaforma|regione|confezione|codice):", re.I)
+
+
+def note_dalla_descrizione(descrizione: Optional[str], titolo: Optional[str] = None) -> List[str]:
+    """Le righe della descrizione che dicono qualcosa sul pezzo ("Manca la
+    vite", "Scatola sporca e un po' rovinata"), da tenere quando la si
+    rigenera dalla scheda. Via le righe di rito, il titolo ripetuto (gli
+    annunci Vinted iniziano con "Titolo - ...") e le righe che sono solo la
+    piattaforma. Se la descrizione e' gia' una delle nostre, le note sono
+    quelle sotto "Note:"."""
+    righe = [r.strip() for r in (descrizione or "").splitlines()]
+    if any(_RE_RIGA_GENERATA.match(r) for r in righe):
+        if not any(r.lower() == "note:" for r in righe):
+            return []
+        dopo = righe[[r.lower() for r in righe].index("note:") + 1:]
+        return [r.lstrip("- ").strip() for r in dopo if r.startswith("- ")]
+    titolo_l = (titolo or "").strip().lower()
+
+    def compatto(testo: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", testo.lower())
+    titolo_c = compatto(titolo_l)
+    note = []
+    for r in righe:
+        if not r or _RE_RIGA_DI_RITO.match(r):
+            continue
+        if titolo_l and r.lower().startswith(titolo_l):
+            r = r[len(titolo_l):].strip(" -–:·")  # "Titolo - ..." degli annunci Vinted
+            if not r:
+                continue
+        nome_riga = compatto(nome_dal_titolo(r))
+        # Il titolo ripetuto con altre parole ("Watchdogs 2 ps4", "Console Nintendo 2DS")
+        if nome_riga and titolo_c and nome_riga in titolo_c:
+            continue
+        if piattaforma_dal_testo(r) and not nome_riga:
+            continue
+        if r not in note:
+            note.append(r)
+    return note
+
+
 def site_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
                      completezza: Optional[str], codice: Optional[str], tipo: str = "gioco",
-                     giochi: Optional[list] = None, con_codici: bool = True) -> str:
+                     giochi: Optional[list] = None, con_codici: bool = True,
+                     note: Optional[List[str]] = None) -> str:
     """Un lotto elenca i suoi giochi, col codice di ognuno se c'e' (e se
-    `con_codici`: su Vinted no, come per i giochi singoli)."""
+    `con_codici`: su Vinted no, come per i giochi singoli). Le `note` (vedi
+    note_dalla_descrizione) vanno in fondo."""
     righe = [" — ".join(p for p in (nome_vetrina(nome, tipo, giochi), piattaforma) if p), ""]
     if tipo == "lotto" and giochi:
         righe.append("Nel lotto:")
@@ -577,14 +633,18 @@ def site_description(nome: str, piattaforma: Optional[str], regione: Optional[st
     if codice:
         righe.append(f"Codice: {codice}")
     righe.append("Testato e funzionante")
+    if note:
+        righe += ["", "Note:"] + [f"- {n}" for n in note]
     return "\n".join(righe)
 
 
 def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                       completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None) -> str:
+                       completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None,
+                       note: Optional[List[str]] = None) -> str:
     """La descrizione del sito senza il codice stampato: su Vinted non serve
     a chi compra, e chi copia l'annuncio non deve trovarlo pronto."""
-    return site_description(nome, piattaforma, regione, completezza, None, tipo, giochi, con_codici=False)
+    return site_description(nome, piattaforma, regione, completezza, None, tipo, giochi, con_codici=False,
+                            note=note)
 
 
 def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],

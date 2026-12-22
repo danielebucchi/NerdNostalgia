@@ -333,3 +333,53 @@ def test_lotto_legge_tutti_i_codici(client, admin_headers, db_session, admin_use
     r = client.post(f"/api/videogiochi/articoli/{a.id}/leggi-codice?tutti=true", headers=admin_headers).json()
     assert chiesto["tutti"] is True
     assert [c["codice"] for c in r["letture"]["codici"]] == ["RVL-SSPP-EUR", "RVL-SVEP-EUR"]
+
+
+# ── Note e salvataggio globale ────────────────────────────────────
+
+def test_rigenerare_la_descrizione_tiene_le_note(client, admin_headers, db_session, admin_user):
+    a = Article(user_id=admin_user.id, title="Watchdogs2 ps4", price=10, status=ArticleStatus.PUBLISHED,
+                description="Watchdogs2 ps4 - Watchdogs 2 ps4\nSpedizione rapida\nScatola sporca e un po' rovinata",
+                category_id=_cat(db_session, "giochi"), images=[])
+    db_session.add(a)
+    db_session.commit()
+    p = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "nome": "Watch Dogs 2", "piattaforma": "PlayStation 4", "aggiorna_descrizione": True}).json()
+    assert p["description"].endswith("Note:\n- Scatola sporca e un po' rovinata")
+    # Risalvando le note non si perdono ne' si duplicano
+    p = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "nome": "Watch Dogs 2", "piattaforma": "PlayStation 4", "completezza": "completo",
+        "aggiorna_descrizione": True}).json()
+    assert p["description"].count("Scatola sporca") == 1
+    d = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
+    assert "Scatola sporca" in d["vinted_description"]
+
+
+def test_salva_proposte(client, admin_headers, db_session, admin_user):
+    pronto = _da_vinted(db_session, admin_user)  # "Tom e Jerry Mousehunt Game Boy Color"
+    senza_piattaforma = Article(user_id=admin_user.id, title="Libro misterioso", price=5,
+                                status=ArticleStatus.PUBLISHED, category_id=_cat(db_session, "giochi"), images=[])
+    lotto = Article(user_id=admin_user.id, title="Tre giochi skylanders nintendo wii", price=15,
+                    status=ArticleStatus.PUBLISHED, category_id=_cat(db_session, "giochi"), images=[])
+    con_scheda = Article(user_id=admin_user.id, title="Gia' fatto", price=5, status=ArticleStatus.PUBLISHED,
+                         category_id=_cat(db_session, "giochi"), images=[], game_title="Mario",
+                         game_platform="Game Boy")
+    db_session.add_all([senza_piattaforma, lotto, con_scheda])
+    db_session.commit()
+
+    r = client.post("/api/videogiochi/salva-proposte", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    esito = r.json()
+    assert esito["salvati"] == 1
+    motivi = {s["id"]: s["motivo"] for s in esito["saltati"]}
+    assert set(motivi) == {senza_piattaforma.id, lotto.id}
+    assert "lotto" in motivi[lotto.id]
+
+    db_session.expire_all()
+    a = db_session.get(Article, pronto.id)
+    assert a.game_title == "Tom e Jerry Mousehunt" and a.game_platform == "Game Boy Color"
+    assert a.title == "Game Boy Color · Tom e Jerry Mousehunt"
+    assert a.category_id == _cat(db_session, "giochi")
+    assert "Note:\n- Cartuccia originale" in a.description  # la descrizione Vinted non si perde
+    assert a.status == ArticleStatus.PUBLISHED and float(a.price) == 10.0
+    assert db_session.get(Article, con_scheda.id).title == "Gia' fatto"

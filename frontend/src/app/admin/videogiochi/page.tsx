@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
   type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type GiocoLotto, type StatoBlocco, type Tipo, videogiochi,
+  type EsitoSalvataggio, type GiocoLotto, type StatoBlocco, type Tipo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
@@ -113,6 +113,7 @@ export default function VideogiochiPage() {
         </label>
       </div>
       <LetturaInBlocco onFinita={carica} />
+      <SalvaProposte pezzi={pezzi ?? []} onFatto={carica} />
       {esito && <p className="text-sm text-pink-ink mb-3">{esito}</p>}
       {pezzi === null && <p className="text-ink-soft text-sm">Carico…</p>}
       {pezzi !== null && pezzi.length === 0 && (
@@ -241,6 +242,75 @@ function LetturaInBlocco({ onFinita }: { onFinita: () => void }) {
   );
 }
 
+/* Salvataggio globale: la proposta di tutti i pezzi da completare che ne
+ * hanno una pronta (nome e piattaforma), come premere "Salva scheda" su
+ * ognuno con titolo e descrizione rigenerati. Non pubblica e non tocca i
+ * prezzi; i lotti restano da fare a mano. Due clic: riscrive molti titoli. */
+function SalvaProposte({ pezzi, onFatto }: { pezzi: Pezzo[]; onFatto: () => void }) {
+  const [conferma, setConferma] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [esito, setEsito] = useState<EsitoSalvataggio | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const pronti = pezzi.filter((p) => !p.completa && p.proposta.nome && p.proposta.piattaforma
+    && (p.tipo_proposto ?? p.tipo) !== "lotto").length;
+
+  async function salva() {
+    setBusy(true);
+    setErrore(null);
+    try {
+      setEsito(await videogiochi.salvaProposte());
+      setConferma(false);
+      onFatto();
+    } catch (e) {
+      setErrore(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!pronti && !esito) return null;
+  return (
+    <div className="card p-3 mb-4 text-sm space-y-2">
+      {pronti > 0 && !conferma && (
+        <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={() => setConferma(true)}>
+          💾 Salva tutte le proposte pronte ({pronti})
+        </button>
+      )}
+      {conferma && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-ink">
+            Riscrive titolo e descrizione di {pronti} pezzi dalla proposta (le note restano in fondo). Non pubblica e
+            non cambia i prezzi.
+          </span>
+          <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={salva}>
+            {busy ? "Salvo…" : "Sì, salva"}
+          </button>
+          <button type="button" className="btn btn-ghost text-xs" disabled={busy} onClick={() => setConferma(false)}>
+            Annulla
+          </button>
+        </div>
+      )}
+      {esito && (
+        <div className="text-ink-soft">
+          <p>
+            Salvate {esito.salvati} schede
+            {esito.saltati.length > 0 && `, ${esito.saltati.length} da fare a mano`}.
+          </p>
+          {esito.saltati.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-xs">Quali e perché</summary>
+              <ul className="text-xs mt-1 space-y-0.5">
+                {esito.saltati.map((x) => <li key={x.id}>{x.title}: {x.motivo}</li>)}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+      {errore && <p className="font-semibold text-pink-ink" role="alert">⚠️ {errore}</p>}
+    </div>
+  );
+}
+
 function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   pezzo: Pezzo;
   opzioni: Opzioni;
@@ -253,7 +323,10 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   const [tipo, setTipo] = useState<Tipo>(pezzo.completa ? pezzo.tipo : (pezzo.tipo_proposto ?? pezzo.tipo));
   // Lotto: una riga per gioco, col suo codice.
   const [giochi, setGiochi] = useState<GiocoLotto[]>(
-    base.giochi?.length ? base.giochi : [{ nome: "", codice: null }]);
+    base.giochi?.length ? base.giochi
+      // Lotto non ancora salvato: una riga per ogni codice letto dalle foto.
+      : pezzo.lettura?.codici.length ? pezzo.lettura.codici.map((c) => ({ nome: "", codice: c.codice }))
+        : [{ nome: "", codice: null }]);
   const cambiaGioco = (i: number, campo: keyof GiocoLotto, valore: string) =>
     setGiochi((gg) => gg.map((g, j) => (j === i ? { ...g, [campo]: valore } : g)));
   const [nome, setNome] = useState(base.nome ?? "");
@@ -261,9 +334,9 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   const [regione, setRegione] = useState<Regione | "">(base.regione ?? "");
   const [completezza, setCompletezza] = useState<Completezza | "">(base.completezza ?? "");
   const [codice, setCodice] = useState(base.codice ?? "");
-  const bozza = pezzo.status === "DRAFT" && !pezzo.completa;
   const [aggiornaTitolo, setAggiornaTitolo] = useState(true);
-  const [aggiornaDescrizione, setAggiornaDescrizione] = useState(bozza || !pezzo.description);
+  // Sempre: le note della descrizione di prima restano in fondo (backend).
+  const [aggiornaDescrizione, setAggiornaDescrizione] = useState(true);
   const [prezzo, setPrezzo] = useState(pezzo.price > 0 ? String(pezzo.price) : "");
   const [manuale, setManuale] = useState("");
   const [busy, setBusy] = useState<string | null>(null);

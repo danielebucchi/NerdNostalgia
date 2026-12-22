@@ -713,7 +713,8 @@ def get_article(
         risposta.vinted_title = vg.vinted_title(article.game_title, article.game_platform, article.game_region,
                                                 article.game_completeness, tipo, giochi)
         risposta.vinted_description = vg.vinted_description(
-            article.game_title, article.game_platform, article.game_region, article.game_completeness, tipo, giochi)
+            article.game_title, article.game_platform, article.game_region, article.game_completeness, tipo, giochi,
+            note=vg.note_articolo(article))
     if carta is None and article.price is not None and float(article.price) > 0:
         # Videogiochi e il resto: la stessa regola delle carte sul prezzo del
         # sito. Su Vinted si tratta allo stesso modo, e partire dal prezzo
