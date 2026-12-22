@@ -196,7 +196,7 @@ def test_lettura_in_blocco(client, admin_headers, db_session, admin_user, blocco
     from utils import videogiochi as vg
     letti = []
 
-    def finto(immagini, paralleli=None, tutti=False, piattaforma=None):
+    def finto(immagini, paralleli=None, tutti=False, piattaforma=None, secondi=None):
         letti.append(paralleli)
         return {"codici": vg.codici_dal_testo("CGB-BTJP-EUR"), "testo": ""}
     monkeypatch.setattr(vg, "leggi_codici", finto)
@@ -230,7 +230,7 @@ def test_lettura_in_blocco(client, admin_headers, db_session, admin_user, blocco
 
 def test_lettura_in_blocco_rileggi(client, admin_headers, db_session, admin_user, blocco_sincrono, monkeypatch):
     from utils import videogiochi as vg
-    monkeypatch.setattr(vg, "leggi_codici", lambda immagini, paralleli=None, tutti=False, piattaforma=None: {"codici": [], "avviso": "x"})
+    monkeypatch.setattr(vg, "leggi_codici", lambda immagini, paralleli=None, tutti=False, piattaforma=None, secondi=None: {"codici": [], "avviso": "x"})
     _con_foto(db_session, admin_user, "Zelda gameboy",
               article_metadata={"videogioco_lettura": {"codici": [], "avviso": None}})
     r = client.post("/api/videogiochi/leggi-tutti?rileggi=true", headers=admin_headers).json()
@@ -246,7 +246,7 @@ def test_lettura_in_blocco_si_ferma(client, admin_headers, db_session, admin_use
     from utils import videogiochi as vg
     chiamate = []
 
-    def finto(immagini, paralleli=None, tutti=False, piattaforma=None):
+    def finto(immagini, paralleli=None, tutti=False, piattaforma=None, secondi=None):
         chiamate.append(1)
         blocco_sincrono._FERMA.set()  # come se si premesse "ferma" durante il primo
         return {"codici": [], "testo": ""}
@@ -325,7 +325,7 @@ def test_lotto_legge_tutti_i_codici(client, admin_headers, db_session, admin_use
     from utils import videogiochi as vg
     chiesto = {}
 
-    def finto(immagini, paralleli=None, tutti=False, piattaforma=None):
+    def finto(immagini, paralleli=None, tutti=False, piattaforma=None, secondi=None):
         chiesto["tutti"] = tutti
         return {"codici": vg.codici_dal_testo("RVL-SSPP-EUR RVL-SVEP-EUR"), "testo": ""}
     monkeypatch.setattr(vg, "leggi_codici", finto)
@@ -424,7 +424,7 @@ def test_lettura_in_blocco_solo_senza_codice(client, admin_headers, db_session, 
     from utils import videogiochi as vg
     letti = []
 
-    def finto(immagini, paralleli=None, tutti=False, piattaforma=None):
+    def finto(immagini, paralleli=None, tutti=False, piattaforma=None, secondi=None):
         return {"codici": vg.codici_dal_testo("CUSA-05749"), "testo": ""}
     monkeypatch.setattr(vg, "leggi_codici", lambda *a, **k: letti.append(1) or finto(*a, **k))
     nessun_codice = _con_foto(db_session, admin_user, "Battlefront 2 ps4",

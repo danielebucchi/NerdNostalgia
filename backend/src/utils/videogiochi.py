@@ -387,7 +387,10 @@ PIATTAFORME_CODICE_CURVO = {"PlayStation 3", "PlayStation 4", "PlayStation 5"}
 def _passaggi(piattaforma: Optional[str]) -> tuple:
     if piattaforma not in PIATTAFORME_CODICE_CURVO:
         return PASSAGGI
-    curvi = (("L", -30), ("L", 30))
+    # L'inclinazione dipende da dove sta il codice sul bordo: prima le
+    # piccole (CUSA-00135 su Batman Arkham Knight esce solo a -7), poi le
+    # grandi (CUSA-05749 su Battlefront II a -30).
+    curvi = (("L", -7), ("L", 7), ("L", -30), ("L", 30))
     return (("L", 0),) + curvi + tuple(p for p in PASSAGGI if p not in curvi and p != ("L", 0))
 # Una lettura di Tesseract per core (il server ne ha 4, un Mac 8 o piu').
 OCR_PARALLELI = min(8, os.cpu_count() or 4)
@@ -464,7 +467,8 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
 
 
 def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
-                 tutti: bool = False, piattaforma: Optional[str] = None) -> Dict[str, object]:
+                 tutti: bool = False, piattaforma: Optional[str] = None,
+                 secondi: Optional[int] = None) -> Dict[str, object]:
     """Tesseract sulle foto, a riquadri (vedi sopra), fermandosi al primo
     codice credibile (non un pezzo di lettura come "DMG-RI"). Per arrivarci
     presto:
@@ -480,6 +484,8 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
     (vedi _passaggi).
     `tutti`: un lotto, piu' dischi o cartucce nelle foto: non ci si ferma al
     primo codice, si raccolgono tutti quelli che escono fino al tetto.
+    `secondi`: il tetto (default OCR_SECONDI; la lettura in blocco, che non
+    ha nessuno che aspetta, ne concede di piu').
     `paralleli`: quante letture insieme (default una per core; la lettura
     in blocco ne usa meno, per lasciare il server al sito).
     Ritorna i codici trovati (il primo il migliore) e il testo letto, per
@@ -504,7 +510,8 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
         foto.append(img)
     letti: List[Dict[str, Optional[str]]] = []
     testi: List[str] = []
-    fine = time.monotonic() + OCR_SECONDI
+    secondi = secondi or OCR_SECONDI
+    fine = time.monotonic() + secondi
     interrotta = trovato = False
     paralleli = paralleli or OCR_PARALLELI
     with ThreadPoolExecutor(paralleli) as ex:
@@ -534,7 +541,7 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
     testo = "\n".join(t.strip() for t in testi if t.strip())
     risposta: Dict[str, object] = {"codici": ordina_codici(letti), "testo": testo[:4000]}
     if interrotta and not letti:
-        risposta["avviso"] = f"Nessun codice in {OCR_SECONDI} secondi: scrivilo a mano"
+        risposta["avviso"] = f"Nessun codice in {secondi} secondi: scrivilo a mano"
     if tutti:
         # Un codice credibile per disco: i pezzi di lettura ("DMG-RI") no.
         risposta["codici"] = [c for c in risposta["codici"] if _forza(c) >= 1]

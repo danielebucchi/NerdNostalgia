@@ -253,7 +253,7 @@ function LetturaInBlocco({ onFinita, senzaCodice }: { onFinita: () => void; senz
         </p>
       )}
       <p className="text-xs text-ink-soft">
-        Gira sul server anche chiudendo la pagina: fino a 45 secondi a pezzo, su metà dei core così il sito resta veloce.
+        Gira sul server anche chiudendo la pagina: fino a un minuto e mezzo a pezzo, su metà dei core così il sito resta veloce.
       </p>
       {errore && <p className="text-pink-ink">{errore}</p>}
     </div>

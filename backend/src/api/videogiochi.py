@@ -564,6 +564,10 @@ class StatoBlocco(BaseModel):
     errore: Optional[str] = None
 
 
+# In sottofondo nessuno aspetta, e con meta' dei core ogni pezzo costa il
+# doppio: il tetto e' piu' alto di quello della lettura dal pulsante.
+SECONDI_BLOCCO = 90
+
 _STATO = StatoBlocco()
 _LOCK = threading.Lock()
 _FERMA = threading.Event()
@@ -627,7 +631,8 @@ def _leggi_in_blocco(ids: List[int]) -> None:
                 # Un lotto ("Tre giochi ..."): tutti i codici, uno per disco.
                 letture = vg.leggi_codici(_leggi_foto(article), paralleli=paralleli,
                                           tutti=vg.e_un_lotto(article.title),
-                                          piattaforma=article.game_platform or vg.piattaforma_dal_testo(article.title))
+                                          piattaforma=article.game_platform or vg.piattaforma_dal_testo(article.title),
+                                          secondi=SECONDI_BLOCCO)
                 _salva_lettura(db, article, letture)
                 if letture.get("codici"):
                     _STATO.con_codice += 1
