@@ -59,8 +59,16 @@ def _risposta(r: Incasso) -> IncassoResponse:
         atteso_il=inc.stima_incasso(r) if r.incassato_il is None else None)
 
 
-def _righe(db: Session, stato: str) -> List[Incasso]:
+# Di chi: tutte, solo le carte di Luca (contovendita), o solo le nostre.
+Luca = Literal["tutte", "solo", "escluse"]
+
+
+def _righe(db: Session, stato: str, luca: str = "tutte") -> List[Incasso]:
     q = db.query(Incasso)
+    if luca == "solo":
+        q = q.filter(Incasso.di_luca.is_(True))
+    elif luca == "escluse":
+        q = q.filter(Incasso.di_luca.is_(False))
     if stato == "attesa":
         q = q.filter(Incasso.incassato_il.is_(None)).order_by(Incasso.data_vendita, Incasso.id)
     elif stato == "incassati":
@@ -127,7 +135,7 @@ def _euro(v) -> str:
 
 
 @router.get("/csv")
-def esporta(stato: Stato = Query("incassati"), db: Session = Depends(get_db),
+def esporta(stato: Stato = Query("incassati"), luca: Luca = Query("tutte"), db: Session = Depends(get_db),
             _admin: User = Depends(require_admin)):
     """Una riga per oggetto, nell'ordine in cui si inseriscono su Fiscozen."""
     inc.sincronizza(db)
@@ -135,7 +143,7 @@ def esporta(stato: Stato = Query("incassati"), db: Session = Depends(get_db),
     w = csv.writer(buf, delimiter=";")
     w.writerow(["Data incasso", "Descrizione", "Piattaforma", "Quantita", "Importo", "Costo acquisto",
                 "Data vendita", "Di Luca", "Prezzo da confermare"])
-    for r in _righe(db, stato):
+    for r in _righe(db, stato, luca):
         w.writerow([r.incassato_il.strftime("%d/%m/%Y") if r.incassato_il else "", r.titolo, r.piattaforma or "",
                     r.quantita or 1, _euro(r.prezzo), _euro(r.costo),
                     r.data_vendita.strftime("%d/%m/%Y") if r.data_vendita else "", "si" if r.di_luca else "",
@@ -148,12 +156,12 @@ TITOLI_FOGLIO = {"attesa": "In attesa", "incassati": "Da registrare", "registrat
 
 
 @router.get("/xlsx")
-def esporta_excel(stato: Stato = Query("incassati"), db: Session = Depends(get_db),
+def esporta_excel(stato: Stato = Query("incassati"), luca: Luca = Query("tutte"), db: Session = Depends(get_db),
                   _admin: User = Depends(require_admin)):
     """Lo stesso del CSV in Excel: date e importi veri (si sommano e si
     ordinano), la riga del totale in fondo."""
     inc.sincronizza(db)
-    righe = _righe(db, stato)
+    righe = _righe(db, stato, luca)
     dati = [[r.incassato_il, r.titolo, r.piattaforma or "", r.quantita or 1,
              float(r.prezzo) if r.prezzo is not None else None, float(r.costo or 0), r.data_vendita,
              "si" if r.di_luca else "", "" if r.prezzo_confermato else "si", r.registrato_il]

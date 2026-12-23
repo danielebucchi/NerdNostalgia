@@ -142,3 +142,18 @@ def test_the_cash_date_of_a_single_line_can_be_changed(client, admin_headers, db
     client.post("/api/incassi/registra", json={"ids": [rid]}, headers=admin_headers)
     r = client.patch(f"/api/incassi/{rid}", json={"incassato_il": "2026-12-24"}, headers=admin_headers)
     assert r.status_code == 400
+
+
+def test_export_only_luca_or_without_luca(client, admin_headers, db_session):
+    _carta(db_session, name="Mew", sold_date=date(2026, 12, 3), sold_platform="vinted", sale_price=5, owned_by="Luca")
+    _carta(db_session, name="Pikachu", sold_date=date(2026, 12, 3), sold_platform="vinted", sale_price=3)
+    righe = client.get("/api/incassi?stato=attesa", headers=admin_headers).json()
+    assert {r["titolo"].split(" · ")[0]: r["di_luca"] for r in righe} == {"Mew": True, "Pikachu": False}
+
+    solo = client.get("/api/incassi/csv?stato=attesa&luca=solo", headers=admin_headers).text
+    assert "Mew" in solo and "Pikachu" not in solo
+    senza = client.get("/api/incassi/csv?stato=attesa&luca=escluse", headers=admin_headers).text
+    assert "Pikachu" in senza and "Mew" not in senza
+    tutte = client.get("/api/incassi/csv?stato=attesa", headers=admin_headers).text
+    assert "Mew" in tutte and "Pikachu" in tutte
+    assert client.get("/api/incassi/xlsx?stato=attesa&luca=solo", headers=admin_headers).status_code == 200

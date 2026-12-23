@@ -5,6 +5,8 @@ import { adminApi } from "@/lib/admin-api";
 
 export type StatoIncassi = "attesa" | "incassati" | "registrati";
 export type PiattaformaIncasso = "sito" | "vinted" | "cardtrader" | "ebay" | "altro";
+/** Di chi: tutte, solo le carte di Luca (contovendita), o solo le nostre. */
+export type LucaIncassi = "tutte" | "solo" | "escluse";
 
 export interface Incasso {
   id: number;
@@ -40,18 +42,19 @@ export const segnaIncassate = (ids: number[], giorno: string | null, annulla = f
 export const segnaRegistrate = (ids: number[], giorno: string | null, annulla = false) =>
   adminApi.post<{ aggiornate: number }>(`${B}/registra`, { ids, giorno, annulla });
 
-async function scarica(formato: "csv" | "xlsx", stato: StatoIncassi): Promise<void> {
-  const blob = await adminApi.getBlob(`${B}/${formato}?stato=${stato}`);
+async function scarica(formato: "csv" | "xlsx", stato: StatoIncassi, luca: LucaIncassi = "tutte"): Promise<void> {
+  const blob = await adminApi.getBlob(`${B}/${formato}?stato=${stato}&luca=${luca}`);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `incassi-${stato}-${new Date().toISOString().slice(0, 10)}.${formato}`;
+  const chi = luca === "solo" ? "-luca" : luca === "escluse" ? "-senza-luca" : "";
+  a.download = `incassi-${stato}${chi}-${new Date().toISOString().slice(0, 10)}.${formato}`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
 
-export const scaricaCsvIncassi = (stato: StatoIncassi) => scarica("csv", stato);
+export const scaricaCsvIncassi = (stato: StatoIncassi, luca?: LucaIncassi) => scarica("csv", stato, luca);
 /** Excel: date e importi veri, il totale in fondo. */
-export const scaricaExcelIncassi = (stato: StatoIncassi) => scarica("xlsx", stato);
+export const scaricaExcelIncassi = (stato: StatoIncassi, luca?: LucaIncassi) => scarica("xlsx", stato, luca);
 
 /** "2026-12-20" → "20/12/2026". */
 export const dataIt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");

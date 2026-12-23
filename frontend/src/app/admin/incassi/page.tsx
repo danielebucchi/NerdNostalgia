@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import {
   correggiIncasso, dataIt, elencoIncassi, euro, scaricaCsvIncassi, scaricaExcelIncassi, segnaIncassate, segnaRegistrate,
-  type Incasso, type PiattaformaIncasso, type StatoIncassi,
+  type Incasso, type LucaIncassi, type PiattaformaIncasso, type StatoIncassi,
 } from "@/lib/incassi";
 
 const SCHEDE: { id: StatoIncassi; nome: string; spiegazione: string }[] = [
@@ -27,6 +27,7 @@ export default function IncassiPage() {
   const [giorno, setGiorno] = useState(oggi());
   const [cerca, setCerca] = useState("");
   const [piattaforma, setPiattaforma] = useState("");
+  const [luca, setLuca] = useState<LucaIncassi>("tutte");
   const [esito, setEsito] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,7 +45,10 @@ export default function IncassiPage() {
 
   const visibili = useMemo(() => (righe ?? []).filter((r) =>
     (!piattaforma || r.piattaforma === piattaforma)
-    && (!cerca.trim() || r.titolo.toLowerCase().includes(cerca.trim().toLowerCase()))), [righe, piattaforma, cerca]);
+    && (luca === "tutte" || r.di_luca === (luca === "solo"))
+    && (!cerca.trim() || r.titolo.toLowerCase().includes(cerca.trim().toLowerCase()))), [righe, piattaforma, luca, cerca]);
+  // Le carte di Luca sono in contovendita: il costo della riga e' quanto va a lui.
+  const aLuca = visibili.reduce((t, r) => t + (r.costo ?? 0), 0);
   const scelte = visibili.filter((r) => selezione.has(r.id));
   const totale = (rr: Incasso[]) => rr.reduce((t, r) => t + (r.prezzo ?? 0), 0);
 
@@ -107,13 +111,29 @@ export default function IncassiPage() {
           <option value="">Tutte le piattaforme</option>
           {PIATTAFORME.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
+        <select className="input !w-44 py-1" aria-label="Di chi" value={luca}
+          onChange={(e) => setLuca(e.target.value as LucaIncassi)}>
+          <option value="tutte">Tutte</option>
+          <option value="solo">🃏 Solo di Luca</option>
+          <option value="escluse">Senza quelle di Luca</option>
+        </select>
         <button type="button" className="btn btn-ghost text-xs"
-          onClick={() => scaricaExcelIncassi(scheda).catch((e) => setEsito(msg(e)))}>⬇ Excel</button>
+          onClick={() => scaricaExcelIncassi(scheda, luca).catch((e) => setEsito(msg(e)))}>⬇ Excel</button>
         {scheda !== "attesa" && (
           <button type="button" className="btn btn-ghost text-xs"
-            onClick={() => scaricaCsvIncassi(scheda).catch((e) => setEsito(msg(e)))}>⬇ CSV</button>
+            onClick={() => scaricaCsvIncassi(scheda, luca).catch((e) => setEsito(msg(e)))}>⬇ CSV</button>
         )}
       </div>
+
+      {luca === "solo" && righe && (
+        <p className="text-sm text-ink mb-3">
+          🃏 {visibili.length} vendite di Luca · incassato <strong>{euro(totale(visibili))}</strong> · a Luca{" "}
+          <strong>{euro(aLuca)}</strong>
+          {visibili.some((r) => !r.costo) && (
+            <span className="text-pink-ink"> · {visibili.filter((r) => !r.costo).length} senza la quota di Luca</span>
+          )}
+        </p>
+      )}
 
       <div className="sticky top-14 z-20 bg-white/95 backdrop-blur rounded-xl ring-1 ring-ink/10 px-3 py-2 mb-3 flex flex-wrap items-center gap-2 text-sm">
         <label className="flex items-center gap-2">
