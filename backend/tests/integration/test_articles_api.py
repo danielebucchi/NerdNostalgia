@@ -432,3 +432,44 @@ def test_vinted_price_rule_applies_to_video_games_too(client, db_session, admin_
     db_session.add(a)
     db_session.commit()
     assert client.get(f"/api/articles/{a.id}").json()["vinted_price_suggested"] == 46.0
+
+
+def test_migliore_per_carta(client, admin_headers, admin_user, db_session):
+    """Di ogni carta (espansione + numero, a parita' di prima edizione e
+    reverse) solo quella in vendita nella condizione migliore; con gli altri
+    filtri insieme."""
+    from models.db import Article, ArticleStatus
+
+    def carta(titolo, condizione, prezzo, stato=ArticleStatus.PUBLISHED, **kw):
+        a = Article(user_id=admin_user.id, title=titolo, price=prezzo, status=stato, images=[],
+                    card_collection=kw.pop("collezione", "Set Base"), card_number=kw.pop("numero", "43/102"),
+                    card_condition=condizione, **kw)
+        db_session.add(a)
+        db_session.commit()
+        return a.id
+
+    abra_nm = carta("Abra NM", "Near Mint", 3)
+    abra_ex = carta("Abra EX", "Slightly Played", 2)
+    carta("Abra PO", "Poor", 1)
+    carta("Abra Mint venduta", "Mint", 5, stato=ArticleStatus.SOLD)      # venduta: non vince
+    abra_1ed = carta("Abra 1ª ed PO", "Poor", 9, card_first_edition=True)  # un'altra carta
+    abra_en = carta("Abra EN PL", "Played", 4, card_language="EN")       # un'altra lingua: un'altra carta
+    kadabra = carta("Kadabra", "Played", 2, numero="32/102")
+    gioco = Article(user_id=admin_user.id, title="Zelda", price=10, status=ArticleStatus.PUBLISHED, images=[])
+    db_session.add(gioco)
+    db_session.commit()
+
+    def ids(**params):
+        r = client.get("/api/articles/", headers=admin_headers,
+                       params={"migliore_per_carta": True, "limit": 100, **params})
+        assert r.status_code == 200, r.text
+        return {a["id"] for a in r.json()["items"]}, r.json()["total"]
+
+    tutti, totale = ids()
+    assert tutti == {abra_nm, abra_1ed, abra_en, kadabra, gioco.id} and totale == 5
+    # La condizione non vale: la migliore si cerca fra tutte
+    assert ids(card_condition="Slightly Played")[0] == tutti
+    assert abra_ex not in tutti
+    # Gli altri filtri si', insieme
+    assert ids(status="PUBLISHED", first_edition=False)[0] == {abra_nm, abra_en, kadabra, gioco.id}
+    assert ids(search="Abra")[0] == {abra_nm, abra_1ed, abra_en, kadabra}  # "Kadabra" contiene "abra"

@@ -74,6 +74,10 @@ function ArticlesListContent() {
   // da togliere e ricaricare (Vinted) o da ritoccare.
   const [fermoSu, setFermoSu] = useState<string>(search.get("fermo_su") ?? "");
   const [reverse, setReverse] = useState<boolean>(search.get("reverse") === "true");
+  // Di ogni carta solo l'articolo in vendita nella condizione migliore.
+  const [migliore, setMigliore] = useState<boolean>(search.get("migliore_per_carta") === "true");
+  // Anche da un indirizzo salvato: con la migliore per carta niente condizione.
+  useEffect(() => { if (migliore && cardCondition) setCardCondition(""); }, [migliore, cardCondition]);
   const [daSistemare, setDaSistemare] = useState<boolean>(search.get("da_sistemare") === "true");
   const [soloCarte, setSoloCarte] = useState<boolean>(search.get("solo_carte") === "true");
   const [espansione, setEspansione] = useState<string>(search.get("card_collection") ?? "");
@@ -117,6 +121,7 @@ function ArticlesListContent() {
     if (cartaLuca) qs.set("carta_luca", "true");
     if (fermoSu) qs.set("fermo_su", fermoSu);
     if (reverse) qs.set("reverse", "true");
+    if (migliore) qs.set("migliore_per_carta", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
     if (categoria) qs.set("category_id", categoria);
@@ -125,7 +130,7 @@ function ArticlesListContent() {
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, categoria, daSistemare]);
+  }, [status, sort, debouncedQuery, unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, migliore, soloCarte, espansione, categoria, daSistemare]);
   const [items, setItems] = useState<Article[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -143,6 +148,7 @@ function ArticlesListContent() {
     if (cartaLuca) qs.set("carta_luca", "true");
     if (fermoSu) qs.set("fermo_su", fermoSu);
     if (reverse) qs.set("reverse", "true");
+    if (migliore) qs.set("migliore_per_carta", "true");
     if (soloCarte) qs.set("solo_carte", "true");
     if (espansione) qs.set("card_collection", espansione);
     // "Carte" intera: anche le carte della collezione rimaste senza
@@ -206,7 +212,7 @@ function ArticlesListContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, categoria, daSistemare, reloadBump]);
+  }, [status, debouncedQuery, unlinked, sort, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, migliore, soloCarte, espansione, categoria, daSistemare, reloadBump]);
 
   // Filtro ulteriore client-side sui campi che il backend non cerca
   // (brand, model, sku, category name): l'utente può digitare anche queste.
@@ -245,7 +251,7 @@ function ArticlesListContent() {
   }, [reloadBump]);
 
   // Filtri meno usati in un pannello: in vista solo stato, ordine e ricerca.
-  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, soloCarte, espansione, categoria]
+  const filtriAttivi = [unlinked, cardCondition, firstEdition, cartaLuca, fermoSu, reverse, migliore, soloCarte, espansione, categoria]
     .filter(Boolean).length;
   const [filtriAperti, setFiltriAperti] = useState(true); // aperti di default: si usano spesso
   function azzeraFiltri() {
@@ -255,6 +261,7 @@ function ArticlesListContent() {
     setFirstEdition(false);
     setCartaLuca(false);
     setReverse(false);
+    setMigliore(false);
     setSoloCarte(false);
     setEspansione("");
     setCategoria("");
@@ -286,7 +293,7 @@ function ArticlesListContent() {
   }, [items, extraFiltered, scelti]);
   // Si riordina anche sui soli pubblicati: e' proprio l'ordine della vetrina.
   const reorderEnabled =
-    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !fermoSu && !cardCondition && !firstEdition && !cartaLuca && !reverse && !soloCarte && !daSistemare && !espansione && !categoria && !seleziona && sort === "manual";
+    !debouncedQuery && (!status || status === "PUBLISHED") && !unlinked && !fermoSu && !cardCondition && !firstEdition && !cartaLuca && !reverse && !migliore && !soloCarte && !daSistemare && !espansione && !categoria && !seleziona && sort === "manual";
   function scegli(id: number, si: boolean) {
     setScelti((s) => {
       const n = new Set(s);
@@ -527,6 +534,7 @@ function ArticlesListContent() {
                   setCardCondition("");
                   setFirstEdition(false);
                   setReverse(false);
+                  setMigliore(false);
                   setCartaLuca(false);
                 }
               }}
@@ -572,6 +580,8 @@ function ArticlesListContent() {
           <Schede
             valore={cardCondition}
             onCambia={setCardCondition}
+            disattivo={migliore}
+            titolo={migliore ? "Con «Solo la migliore per carta» si guarda fra tutte le condizioni" : undefined}
             opzioni={[{ valore: "", nome: "Tutte" },
               ...CT_CONDITIONS.map((c) => ({ valore: c, nome: SIGLE_CONDIZIONE[c], titolo: c }))]}
           />
@@ -581,6 +591,13 @@ function ArticlesListContent() {
             <Interruttore attivo={firstEdition} onCambia={setFirstEdition}>1ª edizione</Interruttore>
             <Interruttore attivo={reverse} onCambia={setReverse}>Reverse</Interruttore>
             <Interruttore attivo={cartaLuca} onCambia={setCartaLuca}>🃏 Carte di Luca</Interruttore>
+            {/* Stessa espansione, numero e lingua (a parita' di 1ª edizione e
+                reverse): solo quella in vendita nella condizione migliore. */}
+            <Interruttore attivo={migliore} onCambia={(v) => {
+              setMigliore(v);
+              // La migliore si cerca fra tutte le condizioni.
+              if (v) setCardCondition("");
+            }}>⭐ Solo la migliore per carta</Interruttore>
           </div>
             </>
           )}
@@ -723,17 +740,22 @@ const SCELTO = "bg-ink text-white font-semibold shadow-soft";
 const NON_SCELTO = "text-ink-soft hover:text-ink hover:bg-white/70";
 
 /** Una scelta fra alternative, a schede (come lo stato in alto). */
-function Schede({ valore, onCambia, opzioni }: {
+function Schede({ valore, onCambia, opzioni, disattivo = false, titolo }: {
   valore: string;
   onCambia: (v: string) => void;
   opzioni: { valore: string; nome: string; titolo?: string }[];
+  disattivo?: boolean;
+  titolo?: string;
 }) {
   return (
-    <div className="flex gap-1 flex-wrap rounded-xl bg-white/50 ring-1 ring-ink/8 p-0.5 w-fit max-w-full">
+    <div title={titolo}
+      className={`flex gap-1 flex-wrap rounded-xl bg-white/50 ring-1 ring-ink/8 p-0.5 w-fit max-w-full ${
+        disattivo ? "opacity-40 pointer-events-none" : ""}`}>
       {opzioni.map((o) => (
         <button
           key={o.valore || "tutti"}
           type="button"
+          disabled={disattivo}
           onClick={() => onCambia(o.valore)}
           aria-pressed={valore === o.valore}
           title={o.titolo}

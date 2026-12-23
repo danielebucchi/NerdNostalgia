@@ -442,6 +442,10 @@ def list_articles(
     da_sistemare: bool = Query(False, description="Solo gli articoli con qualcosa che non va (foto, "
                                                   "prezzo, categoria, condizione/lingua, rifiuti dei marketplace)."),
     card_collection: Optional[str] = Query(None, max_length=100, description="Solo le carte di questa espansione."),
+    migliore_per_carta: bool = Query(False, description="Di ogni carta (espansione, numero e lingua, a parita' "
+                                                        "di prima edizione e reverse) solo l'articolo in vendita "
+                                                        "nella condizione migliore, fra tutte le condizioni "
+                                                        "(card_condition non vale)."),
     article_helper: ArticleHelper = Depends(get_article_helper),
     category_helper: CategoryHelper = Depends(get_category_helper),
 ):
@@ -476,6 +480,7 @@ def list_articles(
         solo_carte=solo_carte,
         da_sistemare=da_sistemare,
         card_collection=card_collection,
+        migliore_per_carta=migliore_per_carta,
     )
 
     return ArticleListResponse(
