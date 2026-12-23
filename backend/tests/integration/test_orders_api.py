@@ -64,6 +64,15 @@ def test_create_returns_public_token(client, published_article):
     assert token and len(token) >= 16
 
 
+def test_admin_list_has_public_token(client, admin_headers, published_article):
+    """Il pannello compone col token il link della recensione da mandare a
+    mano (quello dell'email di invito)."""
+    created = client.post("/api/orders/", json=_payload(published_article["id"])).json()
+    lista = client.get("/api/orders/", headers=admin_headers).json()
+    ordine = next(o for o in lista if o["id"] == created["id"])
+    assert ordine["public_token"] == created["public_token"]
+
+
 def test_status_endpoint_requires_matching_token(client, published_article):
     created = client.post("/api/orders/", json=_payload(published_article["id"])).json()
     oid, token = created["id"], created["public_token"]

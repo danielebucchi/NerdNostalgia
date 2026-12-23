@@ -8,6 +8,7 @@ import { RegalaCodice } from "@/components/admin/RegalaCodice";
 import { SwipeRow } from "@/components/admin/SwipeRow";
 import { useUndo } from "@/components/admin/useUndo";
 import { adminApi } from "@/lib/admin-api";
+import { SITE_URL } from "@/lib/seo";
 
 interface OrderItem {
   id: number;
@@ -40,6 +41,8 @@ interface Order {
   notes: string | null;
   hand_exchange?: boolean;
   status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELLED";
+  // Per il link della recensione (lo stesso dell'email di invito).
+  public_token?: string | null;
   tracking_carrier?: string | null;
   packlink_reference?: string | null;
   codice_sconto?: string | null;
@@ -108,6 +111,7 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [linkCopiato, setLinkCopiato] = useState<number | null>(null);
   // Bozza del tracking per ordine: senza codice non si puo' spedire, quindi
   // il campo vive accanto al bottone invece che in una schermata a parte.
   const [tracking, setTracking] = useState<
@@ -700,6 +704,22 @@ export default function AdminOrdersPage() {
                           <span className="text-sm text-ink-soft self-center">
                             ✓ Pratica chiusa
                           </span>
+                        )}
+                        {/* Il link dell'email di invito, da mandare a mano a chi non
+                            l'ha ricevuta (spam, email spente quando si e' chiuso). */}
+                        {o.status === "COMPLETED" && o.public_token && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(
+                                `${SITE_URL}/recensione?order=${o.id}&t=${o.public_token}`);
+                              setLinkCopiato(o.id);
+                            }}
+                            className="btn btn-ghost text-sm ring-1 ring-ink/10"
+                            title="Il link per lasciare una recensione su questo ordine, da mandare al cliente"
+                          >
+                            {linkCopiato === o.id ? "✓ Link copiato" : "📋 Link recensione"}
+                          </button>
                         )}
                         {o.status === "SHIPPED" && (
                           <button
