@@ -388,3 +388,58 @@ def test_passaggi_dischi_sony_prima_le_rotazioni_curve():
     assert sorted(ps4) == sorted(vg.PASSAGGI)  # gli stessi passaggi, in un altro ordine
     assert vg._passaggi("Game Boy") == vg.PASSAGGI
     assert vg._passaggi(None) == vg.PASSAGGI
+
+
+# ── Codice a barre EAN ────────────────────────────────────────────
+
+def _foto_con_ean(cifre, lato=(900, 1200)):
+    """Una foto bianca col codice a barre in basso, come il retro di una
+    custodia."""
+    import io
+    import numpy as np
+    import zxingcpp
+    from PIL import Image
+
+    barre = Image.fromarray(np.array(zxingcpp.create_barcode(cifre, zxingcpp.BarcodeFormat.EAN13).to_image(scale=2)))
+    foto = Image.new("RGB", lato, "white")
+    foto.paste(barre.convert("RGB"), (100, lato[1] - barre.height - 100))
+    buf = io.BytesIO()
+    foto.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("cifre, valido", [
+    ("5051891114920", True), ("3307215941775", True), ("5051891114921", False), ("12345", False),
+])
+def test_ean_valido(cifre, valido):
+    assert vg._ean_valido(cifre) is valido
+
+
+def test_leggi_ean_dalla_foto():
+    from utils import card_ocr
+    img = card_ocr.load_image(_foto_con_ean("5051891114920"))
+    assert vg.leggi_ean([img, img]) == [{"codice": "EAN 5051891114920", "piattaforma": None, "regione": None}]
+
+
+def test_leggi_codici_ean_se_manca_il_codice_del_gioco(monkeypatch):
+    """Nessun codice di gioco leggibile: resta l'EAN, e la ricerca del codice
+    del gioco dura meno."""
+    from utils import card_ocr
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(card_ocr, "_tesseract", lambda img, psm, whitelist=None: "rumore")
+    monkeypatch.setattr(vg, "OCR_SECONDI_CON_EAN", 0)
+    r = vg.leggi_codici([_foto_con_ean("3307215941775")])
+    assert [c["codice"] for c in r["codici"]] == ["EAN 3307215941775"]
+    assert not r.get("avviso")
+
+
+def test_leggi_codici_codice_del_gioco_prima_dell_ean(monkeypatch):
+    from utils import card_ocr
+    monkeypatch.setattr(card_ocr, "is_available", lambda: True)
+    monkeypatch.setattr(card_ocr, "_tesseract", lambda img, psm, whitelist=None: "CUSA-00135")
+    r = vg.leggi_codici([_foto_con_ean("5051891114920")])
+    assert [c["codice"] for c in r["codici"]] == ["CUSA-00135", "EAN 5051891114920"]
+
+
+def test_e_un_ean():
+    assert vg.e_un_ean("EAN 5051891114920") and not vg.e_un_ean("CUSA-00135") and not vg.e_un_ean(None)

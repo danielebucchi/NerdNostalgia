@@ -466,6 +466,54 @@ def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optio
     return sorted(unici, key=lambda c: (-_forza(c), -conta[c["codice"]]))
 
 
+# ── Codice a barre EAN ────────────────────────────────────────────
+#
+# Sul retro di quasi tutte le custodie c'e' il codice a barre EAN-13, grande
+# e nitido anche dove il codice del gioco (CUSA-..., stampato minuscolo sul
+# disco) non si legge. Non dice piattaforma ne' regione, ma identifica il
+# prodotto esatto (edizione compresa). Lo decodifica zxing-cpp dalle barre,
+# non dalle cifre: centesimi di secondo a foto.
+PREFISSO_EAN = "EAN "
+# Col codice a barre gia' in mano, il codice del gioco si cerca meno a lungo.
+OCR_SECONDI_CON_EAN = 20
+
+
+def e_un_ean(codice: Optional[str]) -> bool:
+    return (codice or "").startswith(PREFISSO_EAN)
+
+
+def _ean_valido(cifre: str) -> bool:
+    if not re.fullmatch(r"\d{13}", cifre):
+        return False
+    somma = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(cifre[:12]))
+    return (10 - somma % 10) % 10 == int(cifre[12])
+
+
+def leggi_ean(foto: list) -> List[Dict[str, Optional[str]]]:
+    """I codici EAN-13 (o UPC-A, portati a 13 cifre) decodificati nelle
+    foto, senza ripetizioni. Senza zxing-cpp: nessuno."""
+    try:
+        import zxingcpp
+    except ImportError:
+        LOGGER.info("zxing-cpp non installato: niente codici a barre")
+        return []
+    trovati: List[Dict[str, Optional[str]]] = []
+    for img in foto:
+        try:
+            letti = zxingcpp.read_barcodes(img.convert("L"))
+        except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
+            LOGGER.info("Codice a barre non leggibile: %s", exc)
+            continue
+        for b in letti:
+            cifre = b.text.strip()
+            if b.format.name in ("UPCA", "UPC_A") and len(cifre) == 12:
+                cifre = "0" + cifre
+            codice = PREFISSO_EAN + cifre
+            if _ean_valido(cifre) and all(t["codice"] != codice for t in trovati):
+                trovati.append({"codice": codice, "piattaforma": None, "regione": None})
+    return trovati
+
+
 def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
                  tutti: bool = False, piattaforma: Optional[str] = None,
                  secondi: Optional[int] = None) -> Dict[str, object]:
@@ -488,6 +536,9 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
     ha nessuno che aspetta, ne concede di piu').
     `paralleli`: quante letture insieme (default una per core; la lettura
     in blocco ne usa meno, per lasciare il server al sito).
+    Prima di tutto il codice a barre EAN (vedi leggi_ean): se c'e', il codice
+    del gioco si cerca solo per OCR_SECONDI_CON_EAN secondi, e se non esce
+    resta l'EAN (sempre dopo i codici del gioco).
     Ritorna i codici trovati (il primo il migliore) e il testo letto, per
     controllo. Senza Tesseract: niente codici e un avviso, il resto della
     scheda funziona lo stesso."""
@@ -508,9 +559,12 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
             continue
         img.thumbnail((LATO_OCR, LATO_OCR))
         foto.append(img)
+    ean = leggi_ean(foto)
     letti: List[Dict[str, Optional[str]]] = []
     testi: List[str] = []
     secondi = secondi or OCR_SECONDI
+    if ean and not tutti:
+        secondi = min(secondi, OCR_SECONDI_CON_EAN)
     fine = time.monotonic() + secondi
     interrotta = trovato = False
     paralleli = paralleli or OCR_PARALLELI
@@ -539,12 +593,13 @@ def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
             if interrotta or trovato:
                 break
     testo = "\n".join(t.strip() for t in testi if t.strip())
-    risposta: Dict[str, object] = {"codici": ordina_codici(letti), "testo": testo[:4000]}
-    if interrotta and not letti:
-        risposta["avviso"] = f"Nessun codice in {secondi} secondi: scrivilo a mano"
+    codici = ordina_codici(letti)
     if tutti:
         # Un codice credibile per disco: i pezzi di lettura ("DMG-RI") no.
-        risposta["codici"] = [c for c in risposta["codici"] if _forza(c) >= 1]
+        codici = [c for c in codici if _forza(c) >= 1]
+    risposta: Dict[str, object] = {"codici": codici + ean, "testo": testo[:4000]}
+    if interrotta and not letti and not ean:
+        risposta["avviso"] = f"Nessun codice in {secondi} secondi: scrivilo a mano"
     return risposta
 
 

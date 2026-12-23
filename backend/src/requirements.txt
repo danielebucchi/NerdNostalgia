@@ -9,6 +9,8 @@ PyJWT>=2.10
 python-multipart==0.0.32
 Pillow>=12.2.0
 numpy>=2.2
+# Codici a barre EAN sul retro delle custodie (utils/videogiochi.leggi_ean)
+zxing-cpp>=3.2
 requests>=2.31
 APScheduler>=3.11.2
 playwright>=1.45
