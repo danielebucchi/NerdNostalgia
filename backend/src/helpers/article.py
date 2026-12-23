@@ -189,7 +189,7 @@ class ArticleHelper(BaseHelper):
         if card_collection:
             query = query.filter(Article.card_collection == card_collection)
         if migliore_per_carta:
-            query = self._migliore_per_carta(query)
+            query = self._migliore_per_carta(query, unlinked)
 
         total = query.count()
         items = (
@@ -203,32 +203,39 @@ class ArticleHelper(BaseHelper):
     # Dalla migliore alla peggiore (le condizioni di CardTrader).
     ORDINE_CONDIZIONI = ("Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Poor")
 
-    def _migliore_per_carta(self, query):
+    def _migliore_per_carta(self, query, unlinked: Optional[str] = None):
         """Di ogni carta (stessa espansione, numero e lingua, a parita' di
         prima edizione e reverse; la condizione no) resta un articolo solo:
-        prima quello in vendita, poi la condizione migliore, poi il prezzo
-        piu' basso. Insieme agli altri filtri, tranne la condizione (vedi
-        gets). Gli articoli che non sono carte (senza espansione o numero)
-        restano tutti."""
-        sub = query.with_entities(
-            Article.id, Article.card_collection, Article.card_number, Article.card_language, Article.card_first_edition,
-            Article.card_reverse, Article.status, Article.card_condition, Article.price,
-        ).subquery()
-        rango_condizione = case(
-            *[(sub.c.card_condition == c, i) for i, c in enumerate(self.ORDINE_CONDIZIONI)],
-            else_=len(self.ORDINE_CONDIZIONI),
-        )
-        posto = func.row_number().over(
-            partition_by=[func.lower(sub.c.card_collection), func.lower(sub.c.card_number),
-                          func.lower(func.coalesce(sub.c.card_language, "")),
-                          sub.c.card_first_edition, sub.c.card_reverse],
-            order_by=[case((sub.c.status == ArticleStatus.PUBLISHED, 0), else_=1), rango_condizione,
-                      sub.c.price, sub.c.id],
-        )
-        classifica = select(sub.c.id, posto.label("posto"), sub.c.card_collection, sub.c.card_number).subquery()
-        tenuti = select(classifica.c.id).where(
-            or_(classifica.c.posto == 1, classifica.c.card_collection.is_(None), classifica.c.card_number.is_(None)))
-        return query.filter(Article.id.in_(tenuti))
+        il migliore fra TUTTE le copie in vendita (condizione migliore, poi
+        prezzo piu' basso), scelto prima degli altri filtri, che poi valgono
+        per lui. Cosi' "Senza Vinted" non propone il secondo Porygon quando il
+        primo e' gia' su Vinted: con un filtro "senza marketplace" la carta
+        sparisce se una qualsiasi sua copia e' gia' li'. Il filtro della
+        condizione non vale (vedi gets). Gli articoli che non sono carte
+        (senza espansione o numero) restano come sono."""
+        collegato = (case((or_(*_collegato_a(unlinked)), 1), else_=0) if unlinked else None)
+        colonne = [Article.id, Article.card_collection, Article.card_number, Article.card_language,
+                   Article.card_first_edition, Article.card_reverse, Article.card_condition, Article.price]
+        if collegato is not None:
+            colonne.append(collegato)
+        copie = (self.db.query(*colonne)
+                 .filter(Article.status == ArticleStatus.PUBLISHED,
+                         Article.card_collection.isnot(None), Article.card_number.isnot(None))
+                 .all())
+        rango = {c: i for i, c in enumerate(self.ORDINE_CONDIZIONI)}
+        migliore: dict = {}
+        gia_su: set = set()
+        for riga in copie:
+            chiave = (riga.card_collection.lower(), riga.card_number.lower(), (riga.card_language or "").lower(),
+                      bool(riga.card_first_edition), bool(riga.card_reverse))
+            if collegato is not None and riga[-1]:
+                gia_su.add(chiave)
+            ordine = (rango.get(riga.card_condition, len(rango)), float(riga.price or 0), riga.id)
+            if chiave not in migliore or ordine < migliore[chiave][0]:
+                migliore[chiave] = (ordine, riga.id)
+        tenuti = [i for chiave, (_, i) in migliore.items() if chiave not in gia_su]
+        return query.filter(or_(Article.card_collection.is_(None), Article.card_number.is_(None),
+                                Article.id.in_(tenuti)))
 
     def _da_sistemare(self):
         """Gli articoli con qualcosa che non va: senza foto, prezzo o

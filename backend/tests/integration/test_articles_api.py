@@ -473,3 +473,33 @@ def test_migliore_per_carta(client, admin_headers, admin_user, db_session):
     # Gli altri filtri si', insieme
     assert ids(status="PUBLISHED", first_edition=False)[0] == {abra_nm, abra_en, kadabra, gioco.id}
     assert ids(search="Abra")[0] == {abra_nm, abra_1ed, abra_en, kadabra}  # "Kadabra" contiene "abra"
+
+
+def test_migliore_per_carta_senza_doppioni_su_vinted(client, admin_headers, admin_user, db_session):
+    """Per non mettere su Vinted una carta che c'e' gia': la migliore si
+    sceglie fra tutte le copie in vendita, e con "Senza Vinted" la carta
+    sparisce se una qualsiasi copia e' gia' su Vinted."""
+    from models.db import Article, ArticleStatus
+
+    def carta(titolo, numero, condizione, prezzo, **kw):
+        a = Article(user_id=admin_user.id, title=titolo, price=prezzo, status=ArticleStatus.PUBLISHED, images=[],
+                    card_collection="Team Rocket", card_number=numero, card_language="IT",
+                    card_condition=condizione, **kw)
+        db_session.add(a)
+        db_session.commit()
+        return a.id
+
+    # Porygon: la copia peggiore e' gia' su Vinted
+    carta("Porygon PL", "48/82", "Played", 1, vinted_item_id=111, vinted_url="https://vinted.it/items/111")
+    carta("Porygon NM", "48/82", "Near Mint", 3)
+    # Grimer: la copia migliore e' gia' su Vinted
+    carta("Grimer NM", "57/82", "Near Mint", 2, vinted_item_id=222, vinted_url="https://vinted.it/items/222")
+    carta("Grimer PO", "57/82", "Poor", 1)
+    # Squirtle: nessuna copia su Vinted, la migliore e' la EX
+    squirtle_ex = carta("Squirtle EX", "68/82", "Slightly Played", 2)
+    carta("Squirtle PL", "68/82", "Played", 1)
+
+    r = client.get("/api/articles/", headers=admin_headers,
+                   params={"migliore_per_carta": True, "unlinked": "vinted", "limit": 100})
+    assert [a["id"] for a in r.json()["items"]] == [squirtle_ex]
+    assert r.json()["total"] == 1
