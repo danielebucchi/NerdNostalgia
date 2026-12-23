@@ -59,7 +59,26 @@ describe("Incassi", () => {
     render(<IncassiPage />);
     await screen.findByText("Charizard");
     fireEvent.click(screen.getByRole("button", { name: "⬇ Excel" }));
-    expect(api.scaricaExcelIncassi).toHaveBeenCalledWith("attesa");
+    expect(api.scaricaExcelIncassi).toHaveBeenCalledWith("attesa", "tutte");
+  });
+
+  it("solo le vendite di Luca: la lista, quanto va a lui e l'Excel filtrati", async () => {
+    api.elencoIncassi.mockResolvedValue([
+      { ...riga(1, "Charizard", 5), di_luca: true, costo: 3 },
+      { ...riga(2, "Mew", 8), di_luca: true, costo: 0 },
+      riga(3, "Pikachu", 2),
+    ]);
+    api.scaricaExcelIncassi.mockResolvedValue(undefined);
+    render(<IncassiPage />);
+    await screen.findByText("Pikachu");
+    fireEvent.change(screen.getByLabelText("Di chi"), { target: { value: "solo" } });
+    expect(screen.queryByText("Pikachu")).not.toBeInTheDocument();
+    expect(screen.getByText(/2 vendite di Luca/)).toBeInTheDocument();
+    expect(screen.getByText("13,00 €")).toBeInTheDocument();   // incassato
+    expect(screen.getByText("3,00 €")).toBeInTheDocument();    // a Luca
+    expect(screen.getByText(/1 senza la quota di Luca/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "⬇ Excel" }));
+    expect(api.scaricaExcelIncassi).toHaveBeenCalledWith("attesa", "solo");
   });
 
   it("il prezzo esposto va confermato: avviso e ✓", async () => {
