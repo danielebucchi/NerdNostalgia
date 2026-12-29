@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ArticleForm } from "@/components/admin/ArticleForm";
+import { BottoneScatta } from "@/components/admin/BottoneScatta";
 import { CardTraderBox } from "@/components/admin/CardTraderBox";
 import { EbayPublishBox } from "@/components/admin/EbayPublishBox";
 import { MarketplaceSyncBox } from "@/components/admin/MarketplaceSyncBox";
@@ -99,7 +100,15 @@ export default function AdminArticleEditPage({ params }: PageProps) {
   // Piu' foto insieme, una dopo l'altra: compresse lato client (le foto del
   // telefono superano i 5 MB, e su iPhone escono in HEIC).
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
+    try {
+      await caricaFoto(Array.from(e.target.files ?? []));
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  // Dalla galleria (piu' foto) o dalla fotocamera (una alla volta).
+  async function caricaFoto(files: File[]) {
     if (files.length === 0) return;
     setError(null);
     // Tutte in compressione subito (due alla volta): mentre una sale, la
@@ -116,7 +125,6 @@ export default function AdminArticleEditPage({ params }: PageProps) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setUploading(null);
-      e.target.value = "";
     }
   }
 
@@ -340,10 +348,13 @@ export default function AdminArticleEditPage({ params }: PageProps) {
                 }}
               />
             )}
-            <label className="btn btn-ghost text-sm inline-flex cursor-pointer">
-              {uploading ?? "📷 Carica foto"}
-              <input type="file" accept="image/*" multiple hidden onChange={handleUpload} disabled={!!uploading} />
-            </label>
+            <div className="flex flex-wrap gap-2">
+              <label className="btn btn-ghost text-sm inline-flex cursor-pointer">
+                {uploading ?? "📷 Carica foto"}
+                <input type="file" accept="image/*" multiple hidden onChange={handleUpload} disabled={!!uploading} />
+              </label>
+              <BottoneScatta onFoto={(f) => void caricaFoto(f)} disabled={!!uploading} />
+            </div>
             <p className="text-xs text-ink-soft mt-2">
               Puoi sceglierne più di una insieme. Formati: JPEG / PNG / WebP / GIF.
             </p>

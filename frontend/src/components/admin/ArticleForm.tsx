@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { compressInAnticipo } from "@/lib/image-compress";
 import { uploadWithRetry } from "@/lib/upload-retry";
 import { adminApi } from "@/lib/admin-api";
+import { BottoneScatta } from "@/components/admin/BottoneScatta";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { Sortable } from "@/components/admin/Sortable";
 import { useCategories } from "@/lib/useCategories";
@@ -194,7 +195,7 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
     setState((s) => ({ ...s, [key]: value }));
   }
 
-  function addPendingFiles(files: FileList | null) {
+  function addPendingFiles(files: FileList | File[] | null) {
     if (!files || files.length === 0) return;
     // Copia subito: la FileList e' "viva" e si svuota quando il campo viene
     // azzerato; l'aggiornamento qui sotto non deve dipendere da quando gira.
@@ -675,19 +676,22 @@ export function ArticleForm({ initial, onSaved, onCancel }: Props) {
                 JPEG / PNG / WebP / GIF.
               </p>
             </div>
-            <label className="btn btn-ghost text-sm cursor-pointer flex-shrink-0">
-              📷 Aggiungi
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                onChange={(e) => {
-                  addPendingFiles(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </label>
+            <div className="flex gap-2 flex-shrink-0">
+              <label className="btn btn-ghost text-sm cursor-pointer">
+                📷 Aggiungi
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    addPendingFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <BottoneScatta onFoto={(f) => addPendingFiles(f)} />
+            </div>
           </div>
 
           {pendingFiles.length === 0 ? (
