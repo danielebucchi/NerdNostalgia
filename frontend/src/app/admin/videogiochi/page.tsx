@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
   type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type EsitoSalvataggio, type GiocoLotto, type QualiLeggere, type StatoBlocco, type Tipo, videogiochi,
+  type EsitoSalvataggio, type GiocoLotto, type LottoAcquisto, type QualiLeggere, type StatoBlocco, type Tipo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
@@ -30,6 +30,9 @@ export default function VideogiochiPage() {
   const [daCompletare, setDaCompletare] = useState(true);
   // Le schede salvate senza codice: da ricontrollare e completare.
   const [senzaCodice, setSenzaCodice] = useState(false);
+  // Un lotto d'acquisto alla volta (vale anche per lettura e salvataggio in blocco).
+  const [lotto, setLotto] = useState("");
+  const [lotti, setLotti] = useState<LottoAcquisto[]>([]);
   const [venduti, setVenduti] = useState(false);
   const [aperto, setAperto] = useState<number | null>(null);
   const [letture, setLetture] = useState<Record<number, Letture>>({});
@@ -40,12 +43,13 @@ export default function VideogiochiPage() {
 
   const carica = useCallback(async () => {
     try {
-      setPezzi(await videogiochi.lista(daCompletare, venduti, senzaCodice));
+      setPezzi(await videogiochi.lista(daCompletare, venduti, senzaCodice, lotto));
     } catch (e) {
       setEsito(msg(e));
       setPezzi([]);
     }
-  }, [daCompletare, venduti, senzaCodice]);
+  }, [daCompletare, venduti, senzaCodice, lotto]);
+  useEffect(() => { videogiochi.lotti().then(setLotti).catch(() => {}); }, []);
   useEffect(() => { carica(); }, [carica]);
   useEffect(() => { videogiochi.opzioni().then(setOpzioni).catch((e) => setEsito(msg(e))); }, []);
 
@@ -118,9 +122,20 @@ export default function VideogiochiPage() {
             onChange={(e) => setVenduti(e.target.checked)} />
           Anche venduti e archiviati
         </label>
+        {lotti.length > 0 && (
+          <select className="input py-1" style={{ width: "auto" }} aria-label="Lotto" value={lotto}
+            onChange={(e) => setLotto(e.target.value)}>
+            <option value="">📦 Tutti i lotti</option>
+            {lotti.map((l) => (
+              <option key={l.codice} value={l.codice}>
+                {l.codice}{l.titolo ? ` · ${l.titolo}` : ""} ({l.pezzi})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
-      <LetturaInBlocco onFinita={carica} senzaCodice={senzaCodice} />
-      <SalvaProposte pezzi={pezzi ?? []} onFatto={carica} />
+      <LetturaInBlocco onFinita={carica} senzaCodice={senzaCodice} lotto={lotto} />
+      <SalvaProposte pezzi={pezzi ?? []} onFatto={carica} lotto={lotto} />
       {esito && <p className="text-sm text-pink-ink mb-3">{esito}</p>}
       {pezzi === null && <p className="text-ink-soft text-sm">Carico…</p>}
       {pezzi !== null && pezzi.length === 0 && (
@@ -138,6 +153,7 @@ export default function VideogiochiPage() {
                 <p className="font-semibold text-ink truncate">{p.title}</p>
                 <p className="text-xs text-ink-soft">
                   {NOMI_TIPO[p.tipo]} · {STATO[p.status]}{p.price > 0 && ` · ${euro(p.price)}`}
+                  {p.lotto && <span className="ml-2" title="Lotto d'acquisto">📦 {p.lotto}</span>}
                   {!p.completa && <span className="ml-2 chip chip-sky text-[11px]">da completare</span>}
                   {(!p.completa || !p.scheda.codice) && p.tipo !== "lotto" && p.lettura && (
                     p.lettura.codici[0]
@@ -163,7 +179,7 @@ export default function VideogiochiPage() {
  * sottofondo (ogni pezzo fino a 45 secondi), qui si segue l'avanzamento.
  * Le letture finiscono nella proposta di ogni pezzo: la scheda la conferma
  * una persona. */
-function LetturaInBlocco({ onFinita, senzaCodice }: { onFinita: () => void; senzaCodice: boolean }) {
+function LetturaInBlocco({ onFinita, senzaCodice, lotto }: { onFinita: () => void; senzaCodice: boolean; lotto: string }) {
   const [stato, setStato] = useState<StatoBlocco | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [quali, setQuali] = useState<QualiLeggere>(senzaCodice ? "senza_codice" : "nuovi");
@@ -189,7 +205,7 @@ function LetturaInBlocco({ onFinita, senzaCodice }: { onFinita: () => void; senz
   async function avvia() {
     setErrore(null);
     try {
-      const s = await videogiochi.avviaBlocco(quali);
+      const s = await videogiochi.avviaBlocco(quali, lotto);
       setStato(s);
       if (!s.totale) {
         setErrore({
@@ -217,7 +233,7 @@ function LetturaInBlocco({ onFinita, senzaCodice }: { onFinita: () => void; senz
         {!inCorso && (
           <>
             <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={avvia}>
-              🔍 Leggi il codice dalle foto
+              🔍 Leggi il codice dalle foto{lotto ? ` (lotto ${lotto})` : ""}
             </button>
             {/* .input e' largo il 100%: qui accanto al pulsante */}
             <select className="input" style={{ width: "auto" }} value={quali}
@@ -264,7 +280,7 @@ function LetturaInBlocco({ onFinita, senzaCodice }: { onFinita: () => void; senz
  * hanno una pronta (nome e piattaforma), come premere "Salva scheda" su
  * ognuno con titolo e descrizione rigenerati. Non pubblica e non tocca i
  * prezzi; i lotti restano da fare a mano. Due clic: riscrive molti titoli. */
-function SalvaProposte({ pezzi, onFatto }: { pezzi: Pezzo[]; onFatto: () => void }) {
+function SalvaProposte({ pezzi, onFatto, lotto }: { pezzi: Pezzo[]; onFatto: () => void; lotto: string }) {
   const [conferma, setConferma] = useState(false);
   const [busy, setBusy] = useState(false);
   const [esito, setEsito] = useState<EsitoSalvataggio | null>(null);
@@ -277,7 +293,7 @@ function SalvaProposte({ pezzi, onFatto }: { pezzi: Pezzo[]; onFatto: () => void
     setBusy(true);
     setErrore(null);
     try {
-      setEsito(await videogiochi.salvaProposte());
+      setEsito(await videogiochi.salvaProposte(lotto));
       setConferma(false);
       onFatto();
     } catch (e) {
@@ -292,7 +308,7 @@ function SalvaProposte({ pezzi, onFatto }: { pezzi: Pezzo[]; onFatto: () => void
     <div className="card p-3 mb-4 text-sm space-y-2">
       {pronti > 0 && !conferma && (
         <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={() => setConferma(true)}>
-          💾 Salva le proposte col codice ({pronti})
+          💾 Salva le proposte col codice ({pronti}){lotto ? ` · lotto ${lotto}` : ""}
         </button>
       )}
       {conferma && (
@@ -354,6 +370,8 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   const [completezza, setCompletezza] = useState<Completezza | "">(base.completezza ?? "");
   // Scheda salvata senza codice: quello letto dopo dalle foto, da confermare.
   const [codice, setCodice] = useState(base.codice ?? pezzo.lettura?.codici[0]?.codice ?? "");
+  // Una per riga. Il pezzo nuovo parte da quelle trovate nella descrizione Vinted.
+  const [note, setNote] = useState((base.note ?? []).join("\n"));
   const [aggiornaTitolo, setAggiornaTitolo] = useState(true);
   // Sempre: le note della descrizione di prima restano in fondo (backend).
   const [aggiornaDescrizione, setAggiornaDescrizione] = useState(true);
@@ -426,6 +444,7 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
         ? giochi.map((g) => ({ nome: g.nome.trim(), codice: (g.codice ?? "").trim() || null }))
           .filter((g) => g.nome || g.codice)
         : null,
+      note,
       aggiorna_titolo: aggiornaTitolo,
       aggiorna_descrizione: aggiornaDescrizione, prezzo: valore && valore > 0 ? valore : null, pubblica,
     });
@@ -545,6 +564,13 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
             ))}
           </p>
         )}
+        <label className="block">
+          <span className="text-xs text-ink-soft">
+            Note, una per riga: vanno in fondo alla descrizione del sito, di eBay e di Vinted
+          </span>
+          <textarea className="input h-20" value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder={"es. Etichetta un po' rovinata\nManca il manuale"} />
+        </label>
         <div className="flex flex-wrap gap-4 text-ink">
           <label className="flex items-center gap-2">
             <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={aggiornaTitolo}

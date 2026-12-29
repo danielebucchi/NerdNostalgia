@@ -21,6 +21,8 @@ export interface Scheda {
   codice: string | null;
   /** Lotto: i giochi che contiene, ognuno col suo codice. */
   giochi?: GiocoLotto[] | null;
+  /** Le note sul pezzo ("Manca la vite"): in fondo alle descrizioni. */
+  note?: string[] | null;
 }
 
 export interface Vendita {
@@ -61,6 +63,12 @@ export interface StatoBlocco {
   errore: string | null;
 }
 
+export interface LottoAcquisto {
+  codice: string;
+  titolo: string | null;
+  pezzi: number;
+}
+
 export interface EsitoSalvataggio {
   salvati: number;
   saltati: { id: number; title: string; motivo: string }[];
@@ -84,6 +92,8 @@ export interface Pezzo {
   /** L'ultima lettura del codice dalle foto (anche quella in blocco). */
   lettura: LetturaSalvata | null;
   ebay_url: string | null;
+  /** Il lotto d'acquisto da cui viene (es. "L0002"). */
+  lotto: string | null;
   vinted_url: string | null;
   vinted_title: string | null;
 }
@@ -109,6 +119,8 @@ export interface SchedaRequest {
   completezza: Completezza | null;
   codice: string | null;
   giochi: GiocoLotto[] | null;
+  /** Una per riga; vanno in fondo alla descrizione del sito, di eBay e di Vinted. */
+  note: string;
   aggiorna_titolo: boolean;
   aggiorna_descrizione: boolean;
   prezzo: number | null;
@@ -128,9 +140,12 @@ export const NOMI_TIPO: Record<Tipo, string> = {
 
 export const videogiochi = {
   opzioni: () => adminApi.get<Opzioni>("/api/videogiochi/opzioni"),
-  lista: (daCompletare: boolean, venduti: boolean, senzaCodice = false) =>
+  lista: (daCompletare: boolean, venduti: boolean, senzaCodice = false, lotto = "") =>
     adminApi.get<Pezzo[]>(
-      `/api/videogiochi/articoli?da_completare=${daCompletare}&includi_venduti=${venduti}&senza_codice=${senzaCodice}`),
+      `/api/videogiochi/articoli?da_completare=${daCompletare}&includi_venduti=${venduti}&senza_codice=${senzaCodice}`
+      + (lotto ? `&lotto=${encodeURIComponent(lotto)}` : "")),
+  /** I lotti d'acquisto che hanno videogiochi, per il filtro. */
+  lotti: () => adminApi.get<LottoAcquisto[]>("/api/videogiochi/lotti"),
   nuovo: (foto: File[]) => {
     const fd = new FormData();
     foto.forEach((f) => fd.append("files", f));
@@ -142,10 +157,12 @@ export const videogiochi = {
   salva: (id: number, scheda: SchedaRequest) => adminApi.put<Pezzo>(`/api/videogiochi/articoli/${id}/scheda`, scheda),
   blocco: () => adminApi.get<StatoBlocco>("/api/videogiochi/leggi-tutti"),
   /** nuovi: mai letti; senza_codice: letti senza codice e schede salvate senza; tutti. */
-  avviaBlocco: (quali: QualiLeggere) => adminApi.post<StatoBlocco>(`/api/videogiochi/leggi-tutti?quali=${quali}`, {}),
+  avviaBlocco: (quali: QualiLeggere, lotto = "") => adminApi.post<StatoBlocco>(
+    `/api/videogiochi/leggi-tutti?quali=${quali}` + (lotto ? `&lotto=${encodeURIComponent(lotto)}` : ""), {}),
   fermaBlocco: () => adminApi.delete<StatoBlocco>("/api/videogiochi/leggi-tutti"),
   /** Salva la proposta di tutti i pezzi da completare che ne hanno una pronta. */
-  salvaProposte: () => adminApi.post<EsitoSalvataggio>("/api/videogiochi/salva-proposte", {}),
+  salvaProposte: (lotto = "") => adminApi.post<EsitoSalvataggio>(
+    "/api/videogiochi/salva-proposte" + (lotto ? `?lotto=${encodeURIComponent(lotto)}` : ""), {}),
   prezzi: (id: number, manuale?: string) =>
     adminApi.post<Pezzo>(`/api/videogiochi/articoli/${id}/prezzi`, { manuale: manuale ?? null }),
 };

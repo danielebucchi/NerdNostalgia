@@ -251,10 +251,13 @@ def test_leggi_codici_il_rumore_non_ferma(monkeypatch):
     assert [c["codice"] for c in r["codici"]] == ["CTR-AEQP-EUR"]
 
 
-def test_descrizione_vinted_senza_codice():
-    d = vg.vinted_description("Racing Damashii", "Game Boy", "JPN", "sciolto")
+def test_descrizione_vinted():
+    assert vg.vinted_description("Horsez la scuderia nella valle", "PlayStation 2", "PAL", "completo") == (
+        "Horsez la scuderia nella valle PlayStation 2\nPAL, completo con manuale\nTestato e funzionante")
+    d = vg.vinted_description("Racing Damashii", "Game Boy", "JPN", "sciolto", note=["Manca la vite"])
+    assert d == "Racing Damashii Game Boy\nJPN, solo cartuccia\nManca la vite\nTestato e funzionante"
     assert "Codice" not in d
-    assert "Piattaforma: Game Boy" in d
+    assert vg.vinted_description("Zelda", "Game Boy", None, None) == "Zelda Game Boy\nTestato e funzionante"
 
 
 def test_numero_di_modello_non_e_il_codice():
@@ -301,7 +304,8 @@ def test_testi_lotto():
     assert vg.vinted_title("Skylanders", "Wii", "PAL", None, "lotto", GIOCHI_LOTTO) == \
         "lotto 3 giochi skylanders wii pal"
     d = vg.vinted_description("Skylanders", "Wii", "PAL", "completo", "lotto", GIOCHI_LOTTO)
-    assert "Nel lotto:\n- Skylanders Giants\n- Skylanders Swap Force" in d
+    assert d.startswith("Lotto 3 giochi Skylanders Wii\n- Skylanders Giants\n- Skylanders Swap Force")
+    assert "PAL, completi" in d
 
 
 def test_venduti_lotto_somma_le_mediane(monkeypatch):

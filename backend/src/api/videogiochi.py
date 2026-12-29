@@ -65,6 +65,8 @@ class Scheda(BaseModel):
     codice: Optional[str] = None
     # Lotto: i giochi che contiene, ognuno col suo codice.
     giochi: Optional[List[GiocoLotto]] = None
+    # Le note sul pezzo ("Manca la vite"): in fondo alle descrizioni.
+    note: Optional[List[str]] = None
 
 
 class Venduti(BaseModel):
@@ -106,6 +108,8 @@ class Pezzo(BaseModel):
     # L'ultima lettura del codice dalle foto (anche quella in blocco).
     lettura: Optional[Lettura] = None
     ebay_url: Optional[str] = None
+    # Il lotto d'acquisto da cui viene (codice, es. "L0002").
+    lotto: Optional[str] = None
     vinted_url: Optional[str] = None
     vinted_title: Optional[str] = None
 
@@ -138,6 +142,10 @@ class SchedaRequest(BaseModel):
     # Lotto: i giochi che contiene (obbligatori col tipo lotto); anche solo
     # i nomi, come stringhe.
     giochi: Optional[List[Union[GiocoLotto, str]]] = Field(None, max_length=30)
+    # Le note sul pezzo, una per riga (None = quelle di prima, o dalla
+    # descrizione vecchia). Vanno in fondo alla descrizione del sito (e quindi
+    # di eBay) e di Vinted.
+    note: Optional[str] = Field(None, max_length=2000)
     aggiorna_titolo: bool = True
     # None = si rigenera solo se e' vuota o e' una bozza di qui: la
     # descrizione degli annunci Vinted e' scritta a mano e si tiene.
@@ -183,7 +191,8 @@ def _categoria_per_tipo(db: Session, tipo: str) -> Optional[int]:
 def _scheda(article: Article) -> Scheda:
     return Scheda(nome=article.game_title, piattaforma=article.game_platform, regione=article.game_region,
                   completezza=article.game_completeness, codice=article.game_code,
-                  giochi=[GiocoLotto(**g) for g in vg.giochi_lotto(article)] or None)
+                  giochi=[GiocoLotto(**g) for g in vg.giochi_lotto(article)] or None,
+                  note=vg.note_articolo(article) or None)
 
 
 def _venduti(article: Article) -> Optional[Venduti]:
@@ -206,6 +215,8 @@ def _to_pezzo(article: Article) -> Pezzo:
     dal_testo = {} if article.title == TITOLO_BOZZA else vg.proposta_dal_testo(article.title, article.description)
     tipo_proposto = dal_testo.pop("tipo", None)
     proposta = Scheda(**dal_testo)
+    if article.title != TITOLO_BOZZA:
+        proposta.note = vg.note_dalla_descrizione(article.description, article.title) or None
     lettura = (article.article_metadata or {}).get(CHIAVE_LETTURA)
     pezzo = Pezzo(
         id=article.id, title=article.title, description=article.description,
@@ -213,7 +224,7 @@ def _to_pezzo(article: Article) -> Pezzo:
         tipo=vg.tipo_articolo(article), tipo_proposto=None if completa else tipo_proposto,
         scheda=scheda, completa=completa, proposta=proposta,
         venduti=_venduti(article), lettura=Lettura(**lettura) if lettura else None,
-        ebay_url=vg.ebay_sold_url(query) if query else None,
+        ebay_url=vg.ebay_sold_url(query) if query else None, lotto=article.lotto,
         vinted_url=article.vinted_url, vinted_title=titolo_vinted,
     )
     if lettura:
@@ -270,6 +281,7 @@ def opzioni(_admin: User = Depends(require_admin)):
 def articoli(
     da_completare: bool = Query(False, description="Solo i pezzi senza scheda"),
     senza_codice: bool = Query(False, description="Solo i pezzi con la scheda ma senza codice (lotti esclusi)"),
+    lotto: Optional[str] = Query(None, max_length=20, description="Solo i pezzi di questo lotto d'acquisto"),
     includi_venduti: bool = Query(False),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
@@ -277,6 +289,8 @@ def articoli(
     """I pezzi della categoria Videogiochi (e sottocategorie), i piu'
     recenti prima. Le bozze nate qui ci sono sempre."""
     q = db.query(Article).filter(Article.category_id.in_(_id_categorie(db)))
+    if lotto:
+        q = q.filter(Article.lotto == lotto)
     if not includi_venduti:
         q = q.filter(Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]))
     if da_completare:
@@ -285,6 +299,26 @@ def articoli(
         q = q.filter(Article.game_title.isnot(None), Article.game_platform.isnot(None), Article.game_code.is_(None))
     pezzi = [_to_pezzo(a) for a in q.order_by(Article.id.desc()).all()]
     return [p for p in pezzi if not senza_codice or p.tipo != "lotto"]
+
+
+class LottoAcquisto(BaseModel):
+    codice: str
+    titolo: Optional[str] = None
+    pezzi: int
+
+
+@router.get("/lotti", response_model=List[LottoAcquisto])
+def lotti(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """I lotti d'acquisto che hanno videogiochi (non venduti), per il filtro."""
+    from sqlalchemy import func
+    from models.db import Lot
+
+    conta = (db.query(Article.lotto, func.count(Article.id))
+             .filter(Article.category_id.in_(_id_categorie(db)), Article.lotto.isnot(None),
+                     Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]))
+             .group_by(Article.lotto).all())
+    titoli = {l.code: l.title for l in db.query(Lot).filter(Lot.code.in_([c for c, _ in conta])).all()}
+    return [LottoAcquisto(codice=c, titolo=titoli.get(c), pezzi=n) for c, n in sorted(conta)]
 
 
 @router.get("/articoli/{article_id}", response_model=Pezzo)
@@ -380,7 +414,16 @@ def _applica_scheda(db: Session, article: Article, payload: SchedaRequest) -> bo
     else:
         metadati.pop(vg.CHIAVE_LOTTO, None)
     note = vg.note_articolo(article)
-    if aggiorna_descrizione and not bozza:
+    if payload.note is not None:
+        # Scritte a mano: valgono loro. Se cambiano, la descrizione si
+        # rigenera (se no non comparirebbero).
+        scritte = [r.strip().lstrip("-• ").strip() for r in payload.note.splitlines()]
+        scritte = [r for r in scritte if r]
+        if scritte != note:
+            aggiorna_descrizione = True
+        note = scritte
+        metadati[vg.CHIAVE_NOTE] = note
+    elif aggiorna_descrizione and not bozza:
         # Prima di toccare il titolo: serve a riconoscerlo ripetuto.
         note = vg.note_dalla_descrizione(article.description, article.title)
         metadati[vg.CHIAVE_NOTE] = note
@@ -450,7 +493,11 @@ class EsitoSalvataggio(BaseModel):
 
 
 @router.post("/salva-proposte", response_model=EsitoSalvataggio)
-def salva_proposte(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+def salva_proposte(
+    lotto: Optional[str] = Query(None, max_length=20, description="Solo i pezzi di questo lotto d'acquisto"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
     """Salva in un colpo la proposta di tutti i pezzi da completare che ne
     hanno una pronta: nome, piattaforma e il codice letto dalle foto (senza
     codice nome e piattaforma vengono solo dal titolo, e nessuno li ha
@@ -462,6 +509,8 @@ def salva_proposte(db: Session = Depends(get_db), _admin: User = Depends(require
                  Article.status.notin_([ArticleStatus.SOLD, ArticleStatus.ARCHIVED]),
                  (Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
          .order_by(Article.id.desc()))
+    if lotto:
+        q = q.filter(Article.lotto == lotto)
     salvati, saltati = 0, []
     for article in q.all():
         pezzo = _to_pezzo(article)
@@ -591,7 +640,7 @@ def _senza_codice(article: Article) -> bool:
     return not lettura.get("codici")
 
 
-def _da_leggere(db: Session, quali: str) -> List[int]:
+def _da_leggere(db: Session, quali: str, lotto: Optional[str] = None) -> List[int]:
     """I pezzi da leggere, coi loro foto:
     - nuovi: da completare e mai letti;
     - senza_codice: letti senza trovare codici, e le schede salvate senza
@@ -603,6 +652,8 @@ def _da_leggere(db: Session, quali: str) -> List[int]:
          .order_by(Article.id.desc()))
     if quali != "senza_codice":
         q = q.filter((Article.game_title.is_(None)) | (Article.game_platform.is_(None)))
+    if lotto:
+        q = q.filter(Article.lotto == lotto)
     ids = []
     for a in q.all():
         if not a.images:
@@ -659,6 +710,7 @@ def stato_lettura_in_blocco(_admin: User = Depends(require_admin)):
 def lettura_in_blocco(
     quali: Quali = Query("nuovi", description="nuovi / senza_codice / tutti (vedi _da_leggere)"),
     rileggi: bool = Query(False, description="Vecchio nome di quali=tutti"),
+    lotto: Optional[str] = Query(None, max_length=20, description="Solo i pezzi di questo lotto d'acquisto"),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
@@ -669,7 +721,7 @@ def lettura_in_blocco(
     with _LOCK:
         if _STATO.in_corso:
             raise HTTPException(409, "Una lettura in blocco e' gia' in corso")
-        ids = _da_leggere(db, "tutti" if rileggi else quali)
+        ids = _da_leggere(db, "tutti" if rileggi else quali, lotto)
         _FERMA.clear()
         _STATO = StatoBlocco(in_corso=bool(ids), totale=len(ids))
         if ids:

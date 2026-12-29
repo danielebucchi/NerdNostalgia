@@ -724,13 +724,37 @@ def site_description(nome: str, piattaforma: Optional[str], regione: Optional[st
     return "\n".join(righe)
 
 
+# Come la confezione si scrive su Vinted: quello che chi compra vuole sapere.
+CONFEZIONE_VINTED = {"completo": "completo con manuale", "senza-manuale": "con custodia, senza manuale",
+                     "sigillato": "sigillato"}
+
+
 def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
                        completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None,
                        note: Optional[List[str]] = None) -> str:
-    """La descrizione del sito senza il codice stampato: su Vinted non serve
-    a chi compra, e chi copia l'annuncio non deve trovarlo pronto."""
-    return site_description(nome, piattaforma, regione, completezza, None, tipo, giochi, con_codici=False,
-                            note=note)
+    """Corta, come si scrive su Vinted (senza codice stampato, che a chi
+    compra non serve):
+
+        Horsez la scuderia nella valle PlayStation 2
+        PAL, completo con manuale
+        Testato e funzionante
+
+    Il footer Vinted (impostazioni, es. "Spedizione Veloce") lo aggiunge il
+    pannello quando si copia. Un lotto elenca i giochi sotto la prima riga;
+    le note sul pezzo vengono dopo la confezione."""
+    righe = [" ".join(p for p in (nome_vetrina(nome, tipo, giochi), piattaforma) if p)]
+    if tipo == "lotto" and giochi:
+        righe += [f"- {voce_lotto(g)['nome']}" for g in giochi]
+    if tipo == "gioco":
+        confezione = CONFEZIONE_VINTED.get(completezza or "") or etichetta_completezza(completezza, piattaforma, tipo)
+    else:
+        confezione = etichetta_completezza(completezza, piattaforma, tipo)
+    dettagli = ", ".join(x for x in (regione, confezione) if x)
+    if dettagli:
+        righe.append(dettagli)
+    righe += note or []
+    righe.append("Testato e funzionante")
+    return "\n".join(righe)
 
 
 def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],

@@ -154,7 +154,7 @@ def test_dettaglio_articolo_ha_i_testi_vinted(client, admin_headers, db_session,
     r = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
     assert r["vinted_title"] == "Zelda game boy pal"
     # Il codice stampato su Vinted no
-    assert "Piattaforma: Game Boy" in r["vinted_description"]
+    assert r["vinted_description"] == "Zelda Game Boy\nPAL\nTestato e funzionante"
     assert "DMG-ZL-ITA" not in r["vinted_description"]
     assert r["game_platform"] == "Game Boy"
     assert r["vinted_price_suggested"] is not None
@@ -297,7 +297,7 @@ def test_lotto(client, admin_headers, db_session, admin_user, monkeypatch):
 
     # Dettaglio articolo: testi per Vinted del lotto
     d = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
-    assert "Nel lotto:" in d["vinted_description"]
+    assert "- Skylanders Giants" in d["vinted_description"]
     assert "RVL-SSPP-EUR" not in d["vinted_description"]  # i codici su Vinted no
 
     # Tornare a gioco singolo toglie la lista
@@ -446,3 +446,53 @@ def test_lettura_in_blocco_solo_senza_codice(client, admin_headers, db_session, 
     for a in (con_codice, letto_con_codice, mai_letto):
         assert db_session.get(Article, a.id).article_metadata in (None, {}) or a.id == letto_con_codice.id
     assert nessun_codice.id
+
+
+def test_note_scritte_a_mano(client, admin_headers, db_session, admin_user):
+    """Le note della scheda vanno in fondo alla descrizione del sito (quella
+    che usa anche eBay) e di Vinted; cambiandole la descrizione si rigenera
+    anche senza la spunta."""
+    a = _da_vinted(db_session, admin_user)  # descrizione Vinted "Cartuccia originale\nSpedizione rapida"
+    p = client.get(f"/api/videogiochi/articoli/{a.id}", headers=admin_headers).json()
+    assert p["proposta"]["note"] == ["Cartuccia originale"]
+
+    r = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "nome": "Tom e Jerry Mousehunt", "piattaforma": "Game Boy Color", "aggiorna_descrizione": False,
+        "note": "- Etichetta un po' rovinata\n\nManca la vite\n"})
+    p = r.json()
+    assert p["scheda"]["note"] == ["Etichetta un po' rovinata", "Manca la vite"]
+    assert p["description"].endswith("Note:\n- Etichetta un po' rovinata\n- Manca la vite")
+    d = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
+    assert "Etichetta un po' rovinata\nManca la vite\nTestato e funzionante" in d["vinted_description"]
+
+    # Note tolte: spariscono anche dalla descrizione
+    p = client.put(f"/api/videogiochi/articoli/{a.id}/scheda", headers=admin_headers, json={
+        "nome": "Tom e Jerry Mousehunt", "piattaforma": "Game Boy Color", "note": ""}).json()
+    assert p["scheda"]["note"] is None and "Note:" not in p["description"]
+
+
+def test_filtro_per_lotto(client, admin_headers, db_session, admin_user, blocco_sincrono, monkeypatch):
+    from models.db import Lot
+    from utils import videogiochi as vg
+    db_session.add(Lot(code="L0002", title="Videogiochi PS2"))
+    db_session.commit()
+    soulcalibur = _con_foto(db_session, admin_user, "Soulcalibur III PS2", lotto="L0002")
+    jak = _con_foto(db_session, admin_user, "Jak X PS2", lotto="L0002")
+    altro = _con_foto(db_session, admin_user, "Zelda gameboy", lotto="L0001")
+    senza = _con_foto(db_session, admin_user, "Mario gameboy")
+
+    lotti = client.get("/api/videogiochi/lotti", headers=admin_headers).json()
+    assert lotti == [{"codice": "L0001", "titolo": None, "pezzi": 1},
+                     {"codice": "L0002", "titolo": "Videogiochi PS2", "pezzi": 2}]
+    lista = client.get("/api/videogiochi/articoli?lotto=L0002", headers=admin_headers).json()
+    assert {p["id"] for p in lista} == {soulcalibur.id, jak.id}
+    assert all(p["lotto"] == "L0002" for p in lista)
+
+    # Anche la lettura in blocco e il salvataggio globale
+    letti = []
+    monkeypatch.setattr(vg, "leggi_codici", lambda dati, **kw: letti.append(1) or {"codici": [], "testo": ""})
+    stato = client.post("/api/videogiochi/leggi-tutti?lotto=L0002", headers=admin_headers).json()
+    assert stato["totale"] == 2
+    esito = client.post("/api/videogiochi/salva-proposte?lotto=L0001", headers=admin_headers).json()
+    assert {s["id"] for s in esito["saltati"]} == {altro.id}
+    assert senza.lotto is None
