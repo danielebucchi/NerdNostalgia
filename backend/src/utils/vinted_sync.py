@@ -305,6 +305,72 @@ def _carta_del_sito(db: Session, item: VintedItem) -> Optional[Article]:
     return trovati[0] if len(trovati) == 1 else None
 
 
+def _compatto(t: Optional[str]) -> str:
+    return re.sub(r"[^a-z0-9]", "", (t or "").lower())
+
+
+def _nomi(article: Article) -> set:
+    """Il nome del pezzo in forma confrontabile: quello della scheda gioco
+    e quello del titolo senza piattaforma e parole di contorno."""
+    from utils import videogiochi as vg
+    return {n for n in (_compatto(article.game_title), _compatto(vg.nome_dal_titolo(article.title))) if len(n) >= 3}
+
+
+def _stesso_nome(a: set, b: set) -> bool:
+    # Anche solo l'inizio ("Need for Speed The Run" e "... Limited Edition"),
+    # ma con un nome vero: "Mario" non e' "Mario Kart".
+    for x in a:
+        for y in b:
+            corto, lungo = sorted((x, y), key=len)
+            if corto == lungo or (len(corto) >= 8 and lungo.startswith(corto)):
+                return True
+    return False
+
+
+def doppioni(db: Session, article: Article) -> List[Article]:
+    """Gli altri articoli in vendita con lo stesso nome (stessa piattaforma,
+    se tutti e due ne dicono una) che su Vinted non sono collegati: due copie
+    con due annunci Vinted sono due pezzi veri, non un doppione."""
+    from utils import videogiochi as vg
+    nomi = _nomi(article)
+    if not nomi:
+        return []
+    piattaforma = article.game_platform or vg.piattaforma_dal_testo(article.title)
+    trovati = []
+    for altro in (db.query(Article)
+                  .filter(Article.id != article.id, Article.status == ArticleStatus.PUBLISHED,
+                          Article.vinted_item_id.is_(None), Article.vinted_url.is_(None)).all()):
+        sua = altro.game_platform or vg.piattaforma_dal_testo(altro.title)
+        if piattaforma and sua and piattaforma != sua:
+            continue
+        if _stesso_nome(nomi, _nomi(altro)):
+            trovati.append(altro)
+    return trovati
+
+
+def _avvisa_doppioni(db: Session, article: Article) -> None:
+    """Un annuncio Vinted diventato articolo nuovo, quando sul sito c'e' gia'
+    un articolo con lo stesso nome ma senza Vinted: di solito e' lo stesso
+    pezzo, messo su Vinted senza incollare il link. Solo un messaggio
+    Telegram privato: cosa farne lo decide una persona (agganciare da soli
+    rischia di sbagliare)."""
+    from html import escape
+    from utils import telegram_admin
+    from utils.category_alerts import _site_url
+    if article.status != ArticleStatus.PUBLISHED:
+        return
+    altri = doppioni(db, article)
+    if not altri:
+        return
+    base = _site_url().rstrip("/")
+    righe = [f'• <a href="{base}/admin/articles/{a.id}">#{a.id}</a> {escape(a.title)}' for a in altri[:5]]
+    testo = (f"⚠️ Possibile doppione dalla sync Vinted\n\n"
+             f'Nuovo: <a href="{base}/admin/articles/{article.id}">#{article.id}</a> {escape(article.title)}\n'
+             f"Già sul sito:\n" + "\n".join(righe) + "\n\n"
+             "Se è lo stesso pezzo: cancella il nuovo e incolla il link Vinted in quello vecchio.")
+    telegram_admin.manda(db, testo)
+
+
 def _stacca_da_vinted(article: Article) -> None:
     """L'annuncio Vinted venduto non e' piu' di questo articolo: quelli che
     restano li rimetti tu, con un annuncio nuovo."""
@@ -511,6 +577,10 @@ def _apply_item_to_article(
             notify_new_article(db, article)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Notifica nuovo arrivo fallita per %s", article.id)
+    try:
+        _avvisa_doppioni(db, article)
+    except Exception:  # noqa: BLE001
+        LOGGER.exception("Controllo doppioni fallito per %s", article.id)
 
     return article, "created"
 
