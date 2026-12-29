@@ -112,7 +112,10 @@ def _to_response(item: InventoryItem) -> InventoryItemResponse:
         card_finish=item.card_finish,
         article_id=item.article_id,
         vinted_item_id=item.vinted_item_id,
-        images=item.images or [],
+        # Pezzo gia' diventato articolo: le foto aggiunte dopo stanno
+        # sull'articolo (alla pubblicazione si copiano, poi non tornano
+        # indietro). Senza foto sue, il pezzo mostra quelle dell'articolo.
+        images=item.images or (list(item.article.images or []) if item.article else []),
         notes=item.notes,
         net_revenue=m["net_revenue"],
         profit=m["profit"],

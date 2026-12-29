@@ -362,3 +362,21 @@ def test_publish_to_site_copies_images_to_article(client, admin_headers, item_id
     art = client.get(f"/api/articles/{article_id}", headers=admin_headers)
     assert art.status_code == 200
     assert len(art.json()["images"]) == 1
+
+
+def test_pezzo_pubblicato_mostra_le_foto_dell_articolo(client, admin_headers, lot_id, db_session, admin_user):
+    """Le foto aggiunte all'articolo dopo la pubblicazione: il pezzo del
+    lotto senza foto sue mostra quelle (e non risulta "senza foto")."""
+    from models.db import Article, ArticleStatus, InventoryItem
+    art = Article(user_id=admin_user.id, title="Soulcalibur III PS2", price=8, status=ArticleStatus.PUBLISHED,
+                  images=["https://example.com/a.webp"])
+    db_session.add(art)
+    db_session.commit()
+    item = client.post("/api/inventory/", headers=admin_headers,
+                       json={"lot_id": lot_id, "title": "Soulcalibur III PS2"}).json()
+    it = db_session.get(InventoryItem, item["id"])
+    it.article_id = art.id
+    db_session.commit()
+    r = client.get(f"/api/inventory/?lot_id={lot_id}", headers=admin_headers).json()
+    voce = next(i for i in r["items"] if i["id"] == item["id"])
+    assert voce["images"] == ["https://example.com/a.webp"]
