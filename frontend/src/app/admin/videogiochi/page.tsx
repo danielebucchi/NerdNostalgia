@@ -5,20 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
-  type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type EsitoSalvataggio, type GiocoLotto, type LottoAcquisto, type QualiLeggere, type StatoBlocco, type Tipo,
-  type VoceCatalogo, videogiochi,
+  type Completezza, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
+  type EsitoSalvataggio, type GiocoLotto, type LottoAcquisto, type Tipo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
  * nasce dalle sue foto (bozza fuori dal sito); quelli arrivati dal sync
- * Vinted sono gia' qui. Dal codice stampato letto nelle foto e dal titolo
- * si propone la scheda; confermata, titolo e descrizione del sito si
- * rigenerano da li', e il prezzo si cerca fra i venduti eBay. */
-
-// Le foto partono piu' grandi del solito (1600): il codice sul disco e'
-// minuscolo e l'OCR lo legge su queste; per l'archivio le riduce il backend.
-const LATO_FOTO_OCR = 2400;
+ * Vinted sono gia' qui. Dal titolo si propone la scheda (regione PAL se
+ * non dice altro); confermata, titolo e descrizione del sito si rigenerano
+ * da li', e il prezzo si cerca fra i venduti eBay. */
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const euro = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
 const STATO: Record<Pezzo["status"], string> = {
@@ -29,14 +24,11 @@ export default function VideogiochiPage() {
   const [opzioni, setOpzioni] = useState<Opzioni | null>(null);
   const [pezzi, setPezzi] = useState<Pezzo[] | null>(null);
   const [daCompletare, setDaCompletare] = useState(true);
-  // Le schede salvate senza codice: da ricontrollare e completare.
-  const [senzaCodice, setSenzaCodice] = useState(false);
-  // Un lotto d'acquisto alla volta (vale anche per lettura e salvataggio in blocco).
+  // Un lotto d'acquisto alla volta (vale anche per il salvataggio in blocco).
   const [lotto, setLotto] = useState("");
   const [lotti, setLotti] = useState<LottoAcquisto[]>([]);
   const [venduti, setVenduti] = useState(false);
   const [aperto, setAperto] = useState<number | null>(null);
-  const [letture, setLetture] = useState<Record<number, Letture>>({});
   const [caricando, setCaricando] = useState(false);
   const [esito, setEsito] = useState<string | null>(null);
   const galleria = useRef<HTMLInputElement>(null);
@@ -44,12 +36,12 @@ export default function VideogiochiPage() {
 
   const carica = useCallback(async () => {
     try {
-      setPezzi(await videogiochi.lista(daCompletare, venduti, senzaCodice, lotto));
+      setPezzi(await videogiochi.lista(daCompletare, venduti, lotto));
     } catch (e) {
       setEsito(msg(e));
       setPezzi([]);
     }
-  }, [daCompletare, venduti, senzaCodice, lotto]);
+  }, [daCompletare, venduti, lotto]);
   useEffect(() => { videogiochi.lotti().then(setLotti).catch(() => {}); }, []);
   useEffect(() => { carica(); }, [carica]);
   useEffect(() => { videogiochi.opzioni().then(setOpzioni).catch((e) => setEsito(msg(e))); }, []);
@@ -66,11 +58,10 @@ export default function VideogiochiPage() {
     setCaricando(true);
     setEsito(null);
     try {
-      const foto = await Promise.all(files.slice(0, 8).map((f) => compressImage(f, LATO_FOTO_OCR)));
-      const r = await videogiochi.nuovo(foto);
-      aggiorna(r.pezzo);
-      setLetture((l) => ({ ...l, [r.pezzo.id]: r.letture }));
-      setAperto(r.pezzo.id);
+      const foto = await Promise.all(files.slice(0, 8).map((f) => compressImage(f)));
+      const p = await videogiochi.nuovo(foto);
+      aggiorna(p);
+      setAperto(p.id);
     } catch (e) {
       setEsito(msg(e));
     } finally {
@@ -87,8 +78,8 @@ export default function VideogiochiPage() {
     <AdminShell>
       <h1 className="display text-3xl text-ink">🎮 Carico videogiochi</h1>
       <p className="text-ink-soft text-sm mt-1 mb-4 max-w-3xl">
-        Fotografa il pezzo (fronte, retro, l&apos;etichetta con il codice: DMG-…, CGB-…, SLES-…): il codice dice
-        piattaforma e regione. Gli annunci arrivati da Vinted sono già qui: la scheda parte dal loro titolo.
+        Fotografa il pezzo e scrivi nome e piattaforma. Gli annunci arrivati da Vinted sono già qui: la scheda
+        parte dal loro titolo, con la regione PAL se il titolo non dice altro.
         Confermata la scheda, titolo e descrizione del sito si rigenerano e il prezzo si cerca fra i venduti eBay.
       </p>
 
@@ -102,7 +93,7 @@ export default function VideogiochiPage() {
           🖼 Scegli le foto
         </button>
         <span className="text-xs text-ink-soft">fino a 8 foto dello stesso pezzo</span>
-        {caricando && <span className="text-sm text-ink">Carico e leggo il codice…</span>}
+        {caricando && <span className="text-sm text-ink">Carico le foto…</span>}
         <input ref={galleria} type="file" accept="image/*" multiple hidden onChange={sceltaFile} />
         <input ref={scatto} type="file" accept="image/*" capture="environment" hidden onChange={sceltaFile} />
       </div>
@@ -110,13 +101,8 @@ export default function VideogiochiPage() {
       <div className="flex flex-wrap gap-4 mb-3 text-sm text-ink">
         <label className="flex items-center gap-2">
           <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={daCompletare}
-            onChange={(e) => { setDaCompletare(e.target.checked); if (e.target.checked) setSenzaCodice(false); }} />
+            onChange={(e) => setDaCompletare(e.target.checked)} />
           Solo da completare
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={senzaCodice}
-            onChange={(e) => { setSenzaCodice(e.target.checked); if (e.target.checked) setDaCompletare(false); }} />
-          Salvati senza codice
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={venduti}
@@ -135,7 +121,6 @@ export default function VideogiochiPage() {
           </select>
         )}
       </div>
-      <LetturaInBlocco onFinita={carica} senzaCodice={senzaCodice} lotto={lotto} />
       <SalvaProposte pezzi={pezzi ?? []} onFatto={carica} lotto={lotto} />
       {esito && <p className="text-sm text-pink-ink mb-3">{esito}</p>}
       {pezzi === null && <p className="text-ink-soft text-sm">Carico…</p>}
@@ -156,124 +141,17 @@ export default function VideogiochiPage() {
                   {NOMI_TIPO[p.tipo]} · {STATO[p.status]}{p.price > 0 && ` · ${euro(p.price)}`}
                   {p.lotto && <span className="ml-2" title="Lotto d'acquisto">📦 {p.lotto}</span>}
                   {!p.completa && <span className="ml-2 chip chip-sky text-[11px]">da completare</span>}
-                  {(!p.completa || !p.scheda.codice) && p.tipo !== "lotto" && p.lettura && (
-                    p.lettura.codici[0]
-                      ? <span className="ml-2 chip chip-mint text-[11px]">codice {p.lettura.codici[0].codice}</span>
-                      : <span className="ml-2 text-[11px]">· codice non trovato</span>
-                  )}
                 </p>
               </div>
               <span className="text-ink-soft">{aperto === p.id ? "▲" : "▼"}</span>
             </button>
             {aperto === p.id && opzioni && (
-              <Editor key={p.id} pezzo={p} opzioni={opzioni} letture={letture[p.id]}
-                onLetture={(l) => setLetture((x) => ({ ...x, [p.id]: l }))} onPezzo={aggiorna} />
+              <Editor key={p.id} pezzo={p} opzioni={opzioni} onPezzo={aggiorna} />
             )}
           </li>
         ))}
       </ul>
     </AdminShell>
-  );
-}
-
-/* Lettura del codice su tutti i pezzi da completare: gira sul server in
- * sottofondo (ogni pezzo fino a 45 secondi), qui si segue l'avanzamento.
- * Le letture finiscono nella proposta di ogni pezzo: la scheda la conferma
- * una persona. */
-function LetturaInBlocco({ onFinita, senzaCodice, lotto }: { onFinita: () => void; senzaCodice: boolean; lotto: string }) {
-  const [stato, setStato] = useState<StatoBlocco | null>(null);
-  const [errore, setErrore] = useState<string | null>(null);
-  const [quali, setQuali] = useState<QualiLeggere>(senzaCodice ? "senza_codice" : "nuovi");
-  // Segue il filtro della lista: con "Salvati senza codice" si rileggono quelli.
-  useEffect(() => { setQuali(senzaCodice ? "senza_codice" : "nuovi"); }, [senzaCodice]);
-  const inCorso = !!stato?.in_corso;
-
-  useEffect(() => { videogiochi.blocco().then(setStato).catch(() => {}); }, []);
-  useEffect(() => {
-    if (!inCorso) return;
-    const t = setInterval(async () => {
-      try {
-        const s = await videogiochi.blocco();
-        setStato(s);
-        if (!s.in_corso) onFinita();
-      } catch (e) {
-        setErrore(msg(e));
-      }
-    }, 3000);
-    return () => clearInterval(t);
-  }, [inCorso, onFinita]);
-
-  async function avvia() {
-    setErrore(null);
-    try {
-      const s = await videogiochi.avviaBlocco(quali, lotto);
-      setStato(s);
-      if (!s.totale) {
-        setErrore({
-          nuovi: "Nessun pezzo da leggere: sono già stati letti tutti.",
-          senza_codice: "Nessun pezzo senza codice da rileggere.",
-          tutti: "Nessun pezzo da completare con foto.",
-        }[quali]);
-      }
-    } catch (e) {
-      setErrore(msg(e));
-    }
-  }
-
-  async function ferma() {
-    try {
-      setStato(await videogiochi.fermaBlocco());
-    } catch (e) {
-      setErrore(msg(e));
-    }
-  }
-
-  return (
-    <div className="card p-3 mb-4 text-sm space-y-2">
-      <div className="flex flex-wrap items-center gap-3">
-        {!inCorso && (
-          <>
-            <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={avvia}>
-              🔍 Leggi il codice dalle foto{lotto ? ` (lotto ${lotto})` : ""}
-            </button>
-            {/* .input e' largo il 100%: qui accanto al pulsante */}
-            <select className="input" style={{ width: "auto" }} value={quali}
-              onChange={(e) => setQuali(e.target.value as QualiLeggere)}>
-              <option value="nuovi">dei pezzi da completare non ancora letti</option>
-              <option value="senza_codice">dei pezzi ancora senza codice (anche già salvati)</option>
-              <option value="tutti">di tutti i pezzi da completare</option>
-            </select>
-          </>
-        )}
-        {inCorso && (
-          <>
-            <span className="text-ink">
-              Leggo {Math.min(stato!.fatti + 1, stato!.totale)}/{stato!.totale}
-              {stato!.attuale && <span className="text-ink-soft"> · {stato!.attuale}</span>}
-            </span>
-            <button type="button" className="btn btn-ghost text-xs ring-1 ring-ink/10" onClick={ferma}>Ferma</button>
-          </>
-        )}
-      </div>
-      {inCorso && (
-        <div className="h-1.5 rounded bg-ink/10 overflow-hidden">
-          <div className="h-full bg-lilac-deep transition-all"
-            style={{ width: `${(100 * stato!.fatti) / Math.max(stato!.totale, 1)}%` }} />
-        </div>
-      )}
-      {!inCorso && stato && stato.totale > 0 && (
-        <p className="text-ink-soft">
-          Ultima lettura: {stato.fatti}/{stato.totale} pezzi, codice trovato su {stato.con_codice}
-          {stato.fermato && " (fermata)"}{stato.errore && ` — errore: ${stato.errore}`}.
-          I codici sono nella proposta di ogni pezzo (o nel campo codice delle schede già salvate): apri il
-          pezzo e salva la scheda.
-        </p>
-      )}
-      <p className="text-xs text-ink-soft">
-        Gira sul server anche chiudendo la pagina: fino a un minuto e mezzo a pezzo, su metà dei core così il sito resta veloce.
-      </p>
-      {errore && <p className="text-pink-ink">{errore}</p>}
-    </div>
   );
 }
 
@@ -286,8 +164,8 @@ function SalvaProposte({ pezzi, onFatto, lotto }: { pezzi: Pezzo[]; onFatto: () 
   const [busy, setBusy] = useState(false);
   const [esito, setEsito] = useState<EsitoSalvataggio | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  // Come il backend: nome, piattaforma e il codice letto dalle foto.
-  const pronti = pezzi.filter((p) => !p.completa && p.proposta.nome && p.proposta.piattaforma && p.proposta.codice
+  // Come il backend: nome e piattaforma.
+  const pronti = pezzi.filter((p) => !p.completa && p.proposta.nome && p.proposta.piattaforma
     && (p.tipo_proposto ?? p.tipo) !== "lotto").length;
 
   async function salva() {
@@ -309,14 +187,14 @@ function SalvaProposte({ pezzi, onFatto, lotto }: { pezzi: Pezzo[]; onFatto: () 
     <div className="card p-3 mb-4 text-sm space-y-2">
       {pronti > 0 && !conferma && (
         <button type="button" className="btn btn-ghost ring-1 ring-ink/10" onClick={() => setConferma(true)}>
-          💾 Salva le proposte col codice ({pronti}){lotto ? ` · lotto ${lotto}` : ""}
+          💾 Salva le proposte ({pronti}){lotto ? ` · lotto ${lotto}` : ""}
         </button>
       )}
       {conferma && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-ink">
-            Riscrive titolo e descrizione di {pronti} pezzi col codice letto dalle foto (le note restano in fondo).
-            Non pubblica e non cambia i prezzi; quelli senza codice restano da fare a mano.
+            Riscrive titolo e descrizione di {pronti} pezzi con nome e piattaforma presi dal titolo (le note
+            restano in fondo). Non pubblica e non cambia i prezzi; i lotti restano da fare a mano.
           </span>
           <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={salva}>
             {busy ? "Salvo…" : "Sì, salva"}
@@ -347,32 +225,22 @@ function SalvaProposte({ pezzi, onFatto, lotto }: { pezzi: Pezzo[]; onFatto: () 
   );
 }
 
-function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
+function Editor({ pezzo, opzioni, onPezzo }: {
   pezzo: Pezzo;
   opzioni: Opzioni;
-  letture?: Letture;
-  onLetture: (l: Letture) => void;
   onPezzo: (p: Pezzo) => void;
 }) {
   // Il form parte dalla scheda salvata, se c'e'; se no dalla proposta.
   const base = pezzo.completa ? pezzo.scheda : pezzo.proposta;
   const [tipo, setTipo] = useState<Tipo>(pezzo.completa ? pezzo.tipo : (pezzo.tipo_proposto ?? pezzo.tipo));
-  // Lotto: una riga per gioco, col suo codice.
-  const [giochi, setGiochi] = useState<GiocoLotto[]>(
-    base.giochi?.length ? base.giochi
-      // Lotto non ancora salvato: una riga per ogni codice letto dalle foto.
-      : pezzo.lettura?.codici.length ? pezzo.lettura.codici.map((c) => ({ nome: "", codice: c.codice }))
-        : [{ nome: "", codice: null }]);
-  const cambiaGioco = (i: number, campo: keyof GiocoLotto, valore: string) =>
-    setGiochi((gg) => gg.map((g, j) => (j === i ? { ...g, [campo]: valore } : g)));
+  // Lotto: una riga per gioco.
+  const [giochi, setGiochi] = useState<GiocoLotto[]>(base.giochi?.length ? base.giochi : [{ nome: "" }]);
+  const cambiaGioco = (i: number, valore: string) =>
+    setGiochi((gg) => gg.map((g, j) => (j === i ? { nome: valore } : g)));
   const [nome, setNome] = useState(base.nome ?? "");
   const [piattaforma, setPiattaforma] = useState(base.piattaforma ?? "");
   const [regione, setRegione] = useState<Regione | "">(base.regione ?? "");
   const [completezza, setCompletezza] = useState<Completezza | "">(base.completezza ?? "");
-  // Scheda salvata senza codice: quello letto dopo dalle foto, da confermare.
-  const [codice, setCodice] = useState(base.codice ?? pezzo.lettura?.codici[0]?.codice ?? "");
-  // Il gioco del codice, dal catalogo: nome ufficiale (spesso in inglese) da usare se si vuole.
-  const [voceCatalogo, setVoceCatalogo] = useState<VoceCatalogo | null>(pezzo.catalogo);
   // Una per riga. Il pezzo nuovo parte da quelle trovate nella descrizione Vinted.
   const [note, setNote] = useState((base.note ?? []).join("\n"));
   const [aggiornaTitolo, setAggiornaTitolo] = useState(true);
@@ -399,68 +267,15 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
     }
   }
 
-  // Dal catalogo: piattaforma e regione dove mancano, il nome se non c'e'.
-  function applicaCatalogo(v: VoceCatalogo) {
-    setVoceCatalogo(v);
-    if (v.piattaforma) setPiattaforma((x) => x || v.piattaforma!);
-    if (v.regione) setRegione((x) => x || v.regione!);
-    setNome((x) => x || v.nome);
-  }
-
-  const dalCodice = () => fai("catalogo", async () => {
-    if (!codice.trim()) throw new Error("Scrivi prima il codice stampato");
-    applicaCatalogo(await videogiochi.catalogo(codice.trim()));
-  });
-
-  const leggi = () => fai("leggi", async () => {
-    const lotto = tipo === "lotto";
-    const r = await videogiochi.leggiCodice(pezzo.id, lotto);
-    if (!lotto && r.pezzo.catalogo) applicaCatalogo(r.pezzo.catalogo);
-    onLetture(r.letture);
-    const primo = r.letture.codici[0];
-    if (lotto) {
-      // Una riga per ogni codice nuovo: il nome lo scrive una persona.
-      setGiochi((gg) => {
-        const presenti = new Set(gg.map((g) => (g.codice ?? "").toUpperCase()));
-        const nuovi = r.letture.codici.filter((c) => !presenti.has(c.codice)).map((c) => ({ nome: "", codice: c.codice }));
-        const piene = gg.filter((g) => g.nome.trim() || g.codice);
-        return [...piene, ...nuovi].length ? [...piene, ...nuovi] : gg;
-      });
-      const regioni = new Set(r.letture.codici.map((c) => c.regione).filter(Boolean));
-      if (regioni.size === 1) setRegione((x) => x || ([...regioni][0] as Regione));
-      if (primo?.piattaforma) setPiattaforma((x) => x || primo.piattaforma!);
-      setEsito(r.letture.avviso ?? (primo
-        ? `${r.letture.codici.length} codic${r.letture.codici.length === 1 ? "e" : "i"} trovat${r.letture.codici.length === 1 ? "o" : "i"}: scrivi il nome accanto a ognuno.`
-        : "Nessun codice trovato nelle foto"));
-      return;
-    }
-    if (primo) {
-      setCodice((c) => c || primo.codice);
-      if (primo.piattaforma) setPiattaforma((x) => x || primo.piattaforma!);
-      if (primo.regione) setRegione((x) => x || primo.regione!);
-    }
-    setEsito(r.letture.avviso ?? (primo ? null : "Nessun codice trovato nelle foto"));
-  });
-
-  // Lotto: le righe col codice ma senza il nome del gioco (il backend le
-  // rifiuta: la descrizione direbbe solo un codice).
-  const senzaNome = tipo === "lotto" ? giochi.filter((g) => !g.nome.trim() && (g.codice ?? "").trim()) : [];
-
   const salva = (pubblica: boolean) => fai(pubblica ? "pubblica" : "salva", async () => {
-    if (senzaNome.length) {
-      throw new Error(`Scrivi il nome del gioco accanto a ${senzaNome.map((g) => g.codice).join(", ")}`);
-    }
     if (tipo === "lotto" && !giochi.some((g) => g.nome.trim())) {
       throw new Error("Scrivi i giochi del lotto, uno per riga");
     }
     const valore = prezzo.trim() ? Number(prezzo.replace(",", ".")) : null;
     const p = await videogiochi.salva(pezzo.id, {
       tipo, nome: nome.trim(), piattaforma: piattaforma.trim() || null, regione: regione || null,
-      completezza: completezza || null, codice: tipo === "lotto" ? null : codice.trim() || null,
-      giochi: tipo === "lotto"
-        ? giochi.map((g) => ({ nome: g.nome.trim(), codice: (g.codice ?? "").trim() || null }))
-          .filter((g) => g.nome || g.codice)
-        : null,
+      completezza: completezza || null,
+      giochi: tipo === "lotto" ? giochi.map((g) => ({ nome: g.nome.trim() })).filter((g) => g.nome) : null,
       note,
       aggiorna_titolo: aggiornaTitolo,
       aggiorna_descrizione: aggiornaDescrizione, prezzo: valore && valore > 0 ? valore : null, pubblica,
@@ -503,34 +318,24 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
           {tipo === "lotto" && (
             <div className="sm:col-span-2 space-y-1.5">
               <span className="text-xs text-ink-soft">
-                Giochi nel lotto, col codice di ognuno se c&apos;è: finiscono nella descrizione, e il prezzo si
-                cerca gioco per gioco
+                Giochi nel lotto: finiscono nella descrizione, e il prezzo si cerca gioco per gioco
               </span>
               {giochi.map((g, i) => (
                 // Griglia e non flex: .input e' largo il 100%, e in flex il nome
                 // finiva schiacciato a pochi pixel.
-                <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] gap-1 items-center">
-                  <input value={g.nome} onChange={(e) => cambiaGioco(i, "nome", e.target.value)}
-                    className={`input ${!g.nome.trim() && (g.codice ?? "").trim() ? "ring-2 ring-pink-deep/60" : ""}`}
-                    placeholder={g.codice ? `nome del gioco ${g.codice}` : `gioco ${i + 1}`} />
-                  <input className="input" value={g.codice ?? ""} onChange={(e) => cambiaGioco(i, "codice", e.target.value)}
-                    placeholder="codice" />
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-1 items-center">
+                  <input className="input" value={g.nome} onChange={(e) => cambiaGioco(i, e.target.value)}
+                    placeholder={`gioco ${i + 1}`} />
                   <button type="button" className="btn btn-ghost text-xs" title="Togli"
-                    onClick={() => setGiochi((gg) => (gg.length > 1 ? gg.filter((_, j) => j !== i) : [{ nome: "", codice: null }]))}>
+                    onClick={() => setGiochi((gg) => (gg.length > 1 ? gg.filter((_, j) => j !== i) : [{ nome: "" }]))}>
                     ✕
                   </button>
                 </div>
               ))}
-              <div className="flex gap-2">
-                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs"
-                  onClick={() => setGiochi((gg) => [...gg, { nome: "", codice: null }])}>
-                  + aggiungi gioco
-                </button>
-                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy} onClick={leggi}
-                  title="Legge i codici di tutti i dischi o le cartucce nelle foto (fino a 45 secondi)">
-                  {busy === "leggi" ? "Leggo…" : "🔍 Codici dalle foto"}
-                </button>
-              </div>
+              <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs"
+                onClick={() => setGiochi((gg) => [...gg, { nome: "" }])}>
+                + aggiungi gioco
+              </button>
             </div>
           )}
           <label className="block">
@@ -556,51 +361,7 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
               {opzioni.completezze.map((c) => <option key={c} value={c}>{NOMI_COMPLETEZZA[c]}</option>)}
             </select>
           </label>
-          {/* Il lotto ha un codice per gioco, nelle righe sopra. */}
-          {tipo !== "lotto" && (
-            <label className="block">
-              <span className="text-xs text-ink-soft">Codice stampato</span>
-              <div className="flex gap-1">
-                <input className="input flex-1" value={codice} onChange={(e) => setCodice(e.target.value)}
-                  placeholder="CGB-BTJP-EUR" />
-                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy}
-                  onClick={leggi} title="Legge il codice dalle foto (qualche secondo a foto)">
-                  {busy === "leggi" ? "Leggo…" : "🔍 Dalle foto"}
-                </button>
-                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy || !codice.trim()}
-                  onClick={dalCodice} title="Cerca il codice nel catalogo e compila la scheda">
-                  {busy === "catalogo" ? "Cerco…" : "📖 Dal codice"}
-                </button>
-              </div>
-            </label>
-          )}
-          {voceCatalogo && tipo !== "lotto" && (
-            <div className="sm:col-span-2 rounded-xl bg-mint/20 ring-1 ring-mint-deep/30 px-3 py-2 text-xs text-ink flex flex-wrap items-center gap-2">
-              <span>
-                📖 <strong>{voceCatalogo.titolo}</strong>
-                {voceCatalogo.piattaforma && ` · ${voceCatalogo.piattaforma}`}
-                {voceCatalogo.regione && ` · ${voceCatalogo.regione}`}
-                {voceCatalogo.lingue && <span className="text-ink-soft"> · {voceCatalogo.lingue}</span>}
-              </span>
-              {nome.trim() !== voceCatalogo.nome && (
-                <button type="button" className="btn btn-ghost text-xs ring-1 ring-ink/10"
-                  onClick={() => setNome(voceCatalogo.nome)}>
-                  Usa il nome «{voceCatalogo.nome}»
-                </button>
-              )}
-            </div>
-          )}
         </div>
-        {letture && letture.codici.length > 1 && (
-          <p className="text-xs text-ink-soft">
-            Altri codici letti:{" "}
-            {letture.codici.slice(1).map((c) => (
-              <button key={c.codice} type="button" className="underline mr-2" onClick={() => setCodice(c.codice)}>
-                {c.codice}
-              </button>
-            ))}
-          </p>
-        )}
         <label className="block">
           <span className="text-xs text-ink-soft">
             Note, una per riga: vanno in fondo alla descrizione del sito, di eBay e di Vinted

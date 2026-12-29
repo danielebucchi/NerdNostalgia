@@ -2,29 +2,19 @@
 Scheda dei videogiochi: dal pezzo (foto, titolo Vinted) ai dati che servono
 per titolo, descrizione e prezzo. Lo scanner delle carte, senza scanner.
 
-Una carta si riconosce dal catalogo CardTrader; un gioco no, ma ha il suo
-"numero di carta": il codice stampato su cartuccia, etichetta o disco
-(DMG-RDJ, CGB-BTJP-EUR, SLES-12345, BLES-01234). Dal codice si capiscono la
-piattaforma e quasi sempre la regione. Il resto lo dice il titolo (gli
-annunci arrivati da Vinted ne hanno gia' uno) e lo conferma una persona.
-
-Niente AI e niente catalogo esterno: Tesseract (gia' usato per le carte)
-legge il codice dalle foto, le regole qui sotto fanno il resto.
+Nome e piattaforma li dice il titolo (gli annunci arrivati da Vinted ne
+hanno gia' uno), la regione e' PAL se nessuno dice altro, e una persona
+conferma. Niente AI e niente codice stampato: le regole qui sotto bastano.
 
 Il prezzo viene dai venduti eBay (Marketplace Insights, come per le
 carte): la mediana delle ultime vendite dello stesso gioco, sulla stessa
 piattaforma, con la stessa confezione.
 """
-import gzip
-import json
 import logging
-import os
 import re
 import statistics
-import time
 import urllib.parse
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 LOGGER = logging.getLogger("videogiochi")
@@ -74,6 +64,8 @@ NOMI_PIATTAFORMA = [p[0] for p in PIATTAFORME]
 _SUPPORTO = {nome: supporto for nome, _, supporto in PIATTAFORME}
 
 REGIONI = ("PAL", "USA", "JPN")
+# Quella dei pezzi che non dicono altro: si compra e si vende in Italia.
+REGIONE_DI_BASE = "PAL"
 
 # Cosa c'e' nella confezione. Le chiavi si salvano; le etichette cambiano
 # col tipo di pezzo (un gioco "solo cartuccia", una console "senza scatola").
@@ -87,12 +79,12 @@ TIPO_DA_SLUG = {"console": "console", "accessori": "accessorio"}
 CHIAVE_LOTTO = "videogioco_lotto"
 
 
-def voce_lotto(gioco) -> Dict[str, Optional[str]]:
-    """Un gioco del lotto: {nome, codice}. Le prime schede salvavano solo il
-    nome (una stringa)."""
+def voce_lotto(gioco) -> Dict[str, str]:
+    """Un gioco del lotto: {nome}. Le prime schede salvavano solo il nome
+    (una stringa), altre anche il codice stampato, che non si usa piu'."""
     if isinstance(gioco, str):
-        return {"nome": gioco, "codice": None}
-    return {"nome": gioco.get("nome") or "", "codice": gioco.get("codice") or None}
+        return {"nome": gioco}
+    return {"nome": gioco.get("nome") or ""}
 
 
 # Le note sul pezzo tenute dalla descrizione di prima (note_dalla_descrizione).
@@ -103,7 +95,7 @@ def note_articolo(article) -> List[str]:
     return list((article.article_metadata or {}).get(CHIAVE_NOTE) or [])
 
 
-def giochi_lotto(article) -> List[Dict[str, Optional[str]]]:
+def giochi_lotto(article) -> List[Dict[str, str]]:
     return [voce_lotto(g) for g in (article.article_metadata or {}).get(CHIAVE_LOTTO) or []]
 
 
@@ -141,220 +133,6 @@ def piattaforma_dal_testo(testo: Optional[str]) -> Optional[str]:
 
 def supporto(piattaforma: Optional[str]) -> str:
     return _SUPPORTO.get(piattaforma or "", CARTUCCIA)
-
-
-# ── Codici stampati ───────────────────────────────────────────────
-#
-# Nintendo: PREFISSO-CODICE[-REGIONE], es. DMG-ML-ITA, CGB-BTJP-EUR,
-# AGB-AXVP-ITA, NTR-ADAP-EUR. La regione e' il suffisso; se manca, la
-# quarta lettera del codice (J Giappone, E USA, il resto Europa).
-PREFISSI_NINTENDO = {
-    "DMG": "Game Boy", "CGB": "Game Boy Color", "AGB": "Game Boy Advance",
-    "NTR": "Nintendo DS", "TWL": "Nintendo DS", "CTR": "Nintendo 3DS", "KTR": "Nintendo 3DS",
-    "NUS": "Nintendo 64", "SNSP": "Super Nintendo", "SNS": "Super Nintendo", "SHVC": "Super Nintendo",
-    "NES": "NES", "DOL": "GameCube", "RVL": "Wii", "WUP": "Wii U", "HAC": "Nintendo Switch",
-}
-SUFFISSI_REGIONE = {
-    "USA": "USA", "CAN": "USA", "JPN": "JPN",
-    "EUR": "PAL", "ITA": "PAL", "NOE": "PAL", "UKV": "PAL", "FRA": "PAL", "FAH": "PAL",
-    "ESP": "PAL", "HOL": "PAL", "SCN": "PAL", "AUS": "PAL", "FRG": "PAL", "EEC": "PAL",
-    "EUZ": "PAL",  # dischi Wii europei (RVL-SKYZ-EUZ)
-}
-LETTERA_REGIONE = {"J": "JPN", "E": "USA"}
-# Dal Game Boy Color in poi il codice del gioco ha sempre quattro caratteri
-# (CGB-BTJP, DOL-GDKP, CTR-AEQP): tre sono una lettura sbagliata.
-PREFISSI_CODICE_4 = {"CGB", "AGB", "NTR", "TWL", "CTR", "KTR", "DOL", "RVL", "WUP", "HAC"}
-# "MODEL No. DOL-006(EUR)": il modello del disco o della console, uguale per
-# tutti i giochi, non il codice del gioco.
-RE_MODELLO = re.compile(r"MODEL\W{0,3}N[O0]\W{0,3}$")
-
-# Prima del suffisso il trattino l'OCR spesso lo legge come spazio, lo
-# perde o lo raddoppia ("DMG-AAUI ITA", "DMG-AAUIITA", "CTR-AEQP--EUR"):
-# li' e' facoltativo. I trattini lunghi li normalizza codici_dal_testo.
-RE_NINTENDO = re.compile(
-    r"\b(" + "|".join(sorted(PREFISSI_NINTENDO, key=len, reverse=True)) + r")"
-    r"\s?[-.][\s.-]{0,2}([A-Z0-9]{2,4})(?:[\s.-]{0,3}([A-Z]{3}))?\b"
-)
-
-# Switch: sulla cartuccia c'e' LA-H-XXXXX-REG (HAC-... e' sulla scatola).
-# L'OCR spesso non legge "LA-H": allora basta il codice di cinque caratteri
-# col suffisso di regione ("~A6WJA-EUR"), purche' abbia una cifra (se no
-# "HOUSE-ITA" in una descrizione sarebbe un gioco Switch).
-RE_SWITCH = re.compile(r"(\bLA\W{0,2}H\W{0,2})?(?<![A-Z0-9])([A-Z0-9]{5})\s?-[\s-]{0,2}([A-Z]{3})\b")
-
-# Sony: quattro lettere + cinque cifre. La terza lettera dice la regione
-# (E Europa, U America, P/J Giappone); per PS1/PS2 il numero distingue la
-# console (le PS2 partono da 20000 in America e 50000 in Europa/Giappone).
-RE_SONY = re.compile(r"\b(S[LC][EUPJ][SMD]|U[LC][EUJ][SM]|B[LC][EUJ][SM]|PCS[ABEFGH]|CUSA|PPSA)"
-                     r"\s?[-_–]?\s?(\d{5})\b")
-
-
-def _regione_sony(prefisso: str) -> Optional[str]:
-    if prefisso.startswith("PCS"):
-        return {"B": "PAL", "F": "PAL", "A": "USA", "E": "USA", "G": "JPN", "H": "JPN"}.get(prefisso[3])
-    if prefisso in ("CUSA", "PPSA"):
-        return None  # PS4/PS5: lo stesso prefisso in tutto il mondo
-    return {"E": "PAL", "U": "USA", "P": "JPN", "J": "JPN"}.get(prefisso[2])
-
-
-def _piattaforma_sony(prefisso: str, numero: int) -> str:
-    if prefisso.startswith("PCS"):
-        return "PS Vita"
-    if prefisso == "CUSA":
-        return "PlayStation 4"
-    if prefisso == "PPSA":
-        return "PlayStation 5"
-    if prefisso[0] == "U":
-        return "PSP"
-    if prefisso[0] == "B":
-        return "PlayStation 3"
-    soglia = 20000 if prefisso[2] == "U" else 50000
-    return "PlayStation 2" if numero >= soglia else "PlayStation"
-
-
-# Le letture sbagliate tipiche di Tesseract dentro un codice.
-_CIFRE_OCR = str.maketrans({"O": "0", "o": "0", "D": "0", "I": "1", "l": "1", "|": "1", "S": "5", "B": "8"})
-
-
-def codici_dal_testo(testo: Optional[str]) -> List[Dict[str, Optional[str]]]:
-    """I codici trovati nel testo (OCR o descrizione), il primo il migliore.
-    Ogni voce: {codice, piattaforma, regione}."""
-    # Tesseract legge i trattini anche come lineette lunghe ("CTR-AEQP—EUR").
-    t = re.sub(r"[‐‑‒–—―−]", "-", (testo or "").upper())
-    trovati: List[Dict[str, Optional[str]]] = []
-    visti = set()
-    for m in RE_NINTENDO.finditer(t):
-        prefisso, codice, suffisso = m.group(1), m.group(2), m.group(3)
-        if prefisso in PREFISSI_CODICE_4 and len(codice) != 4:
-            continue
-        if t[m.end():m.end() + 1] == "(" or RE_MODELLO.search(t[max(0, m.start() - 12):m.start()]):
-            continue
-        if suffisso and suffisso not in SUFFISSI_REGIONE:
-            suffisso = None
-        regione = SUFFISSI_REGIONE.get(suffisso or "")
-        if not regione and len(codice) == 4:
-            regione = LETTERA_REGIONE.get(codice[3], "PAL" if codice[3].isalpha() else None)
-        completo = "-".join(x for x in (prefisso, codice, suffisso) if x)
-        if completo not in visti:
-            visti.add(completo)
-            trovati.append({"codice": completo, "piattaforma": PREFISSI_NINTENDO[prefisso], "regione": regione})
-    for m in RE_SWITCH.finditer(t):
-        prefisso_letto, codice, suffisso = m.group(1), m.group(2), m.group(3)
-        if suffisso not in SUFFISSI_REGIONE or not any(ch.isalpha() for ch in codice):
-            continue
-        if not prefisso_letto and not any(ch.isdigit() for ch in codice):
-            continue
-        completo = f"LA-H-{codice}-{suffisso}"
-        if completo not in visti:
-            visti.add(completo)
-            trovati.append({"codice": completo, "piattaforma": "Nintendo Switch",
-                            "regione": SUFFISSI_REGIONE[suffisso]})
-    # Le cifre si correggono solo dopo il prefisso Sony: "SLES-O1234" → 01234.
-    t_sony = re.sub(r"\b(S[LC][EUPJ][SMD]|U[LC][EUJ][SM]|B[LC][EUJ][SM]|PCS[ABEFGH]|CUSA|PPSA)(\s?[-_–]?\s?)([0-9ODIlSB|]{5})\b",
-                    lambda m: m.group(1) + m.group(2) + m.group(3).translate(_CIFRE_OCR), t)
-    for m in RE_SONY.finditer(t_sony):
-        prefisso, numero = m.group(1), m.group(2)
-        completo = f"{prefisso}-{numero}"
-        if completo not in visti:
-            visti.add(completo)
-            trovati.append({"codice": completo, "piattaforma": _piattaforma_sony(prefisso, int(numero)),
-                            "regione": _regione_sony(prefisso)})
-    return trovati
-
-
-# ── Catalogo: codice stampato → titolo ─────────────────────────────
-#
-# Costruito da scripts/catalogo_videogiochi.py (elenchi Redump, GameTDB e
-# No-Intro raccolti da libretro-database) e salvato in
-# src/dati/catalogo_videogiochi.json.gz: {piattaforma: {chiave: voce}}, la
-# voce {t: titolo, r: regione, l: lingue}. Gli elenchi scrivono il codice in
-# modi diversi (SLES-54994; ADAP; SKYP52; DL-DOL-GDKP-EUR; CGB-BTJP-EUR):
-# la chiave e' il "cuore" che li accomuna, la stessa da elenco e da foto.
-
-_RE_SONY_CHIAVE = re.compile(r"\b([A-Z]{4})\W{0,2}(\d{3,5})\b")
-_PREFISSI_NINTENDO_CHIAVE = "|".join(sorted(PREFISSI_NINTENDO, key=len, reverse=True))
-_RE_NINTENDO_CHIAVE = re.compile(
-    rf"\b(?:{_PREFISSI_NINTENDO_CHIAVE})\W+(?:[A-Z]\W+)?([A-Z0-9]{{2,5}})(?![A-Z0-9])")
-_RE_SWITCH_CHIAVE = re.compile(r"\bLA\W*H\W*([A-Z0-9]{5})\b")
-# GameTDB: il codice del gioco nudo, a volte col codice dell'editore in fondo
-# (Wii "SKYP52" = SKYP + 52).
-_GAMETDB = {"Nintendo DS", "Nintendo 3DS", "Wii", "Wii U", "GameCube", "Nintendo Switch"}
-_SONY = {"PlayStation", "PlayStation 2", "PlayStation 3", "PlayStation 4", "PlayStation 5", "PSP", "PS Vita"}
-
-
-def chiave_catalogo(codice: Optional[str], piattaforma: Optional[str]) -> Optional[str]:
-    """Il "cuore" di un codice per cercarlo nel catalogo: SLES54994, ADAP,
-    A6WJA, BTJP. None se non ce n'e' uno riconoscibile."""
-    t = re.sub(r"[‐‑‒–—―−]", "-", (codice or "").upper()).strip()
-    if not t:
-        return None
-    if piattaforma in _SONY:
-        m = _RE_SONY_CHIAVE.search(t)
-        return f"{m.group(1)}{int(m.group(2)):05d}" if m else None
-    m = _RE_SWITCH_CHIAVE.search(t) if piattaforma == "Nintendo Switch" else None
-    if m:
-        return m.group(1)
-    m = _RE_NINTENDO_CHIAVE.search(t)
-    if m:
-        return m.group(1)
-    nudo = re.sub(r"[^A-Z0-9]", "", t)
-    if piattaforma in _GAMETDB and re.fullmatch(r"[A-Z0-9]{4,6}", nudo):
-        return nudo if piattaforma == "Nintendo Switch" else nudo[:4]
-    return nudo or None
-
-
-_CATALOGO: Optional[dict] = None
-FILE_CATALOGO = Path(__file__).resolve().parents[1] / "dati" / "catalogo_videogiochi.json.gz"
-
-# Come gli elenchi scrivono la regione → la nostra.
-_REGIONI_CATALOGO = (("Japan", "JPN"), ("USA", "USA"), ("Europe", "PAL"), ("Italy", "PAL"), ("Germany", "PAL"),
-                     ("France", "PAL"), ("Spain", "PAL"), ("UK", "PAL"), ("Australia", "PAL"), ("World", None))
-
-
-def _catalogo() -> dict:
-    global _CATALOGO
-    if _CATALOGO is None:
-        try:
-            with gzip.open(FILE_CATALOGO, "rt", encoding="utf-8") as f:
-                _CATALOGO = json.load(f)
-        except OSError:
-            LOGGER.warning("Catalogo dei videogiochi non trovato: %s", FILE_CATALOGO)
-            _CATALOGO = {}
-    return _CATALOGO
-
-
-def nome_dal_catalogo(titolo: str) -> str:
-    """"Pippa Funnell - Ranch Rescue (Europe, Australia) (En,Fr,De)" →
-    "Pippa Funnell - Ranch Rescue": via le parentesi di regione e lingue.
-    L'articolo torna davanti: "Urbz, The - Sims in the City" → "The Urbz -
-    Sims in the City"."""
-    nome = re.sub(r"\s*\([^)]*\)", "", titolo).strip()
-    return re.sub(r"^(.+?), (The|A|An|Il|Lo|La|Le|Gli|I|Les|Der|Die|Das)\b", r"\2 \1", nome)
-
-
-# Un gioco per Game Boy sta a volte fra i Game Boy Color (le cartucce
-# compatibili con tutti e due), e viceversa.
-_PIATTAFORME_VICINE = {"Game Boy": ["Game Boy Color"], "Game Boy Color": ["Game Boy"],
-                       "Nintendo DS": ["Nintendo 3DS"], "Nintendo 3DS": ["Nintendo DS"]}
-
-
-def cerca_nel_catalogo(codice: Optional[str], piattaforma: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
-    """Il gioco di un codice: {nome, titolo, regione, lingue, piattaforma}.
-    La piattaforma, se non e' data, viene dal codice stesso."""
-    if not piattaforma:
-        letti = codici_dal_testo(codice)
-        piattaforma = letti[0]["piattaforma"] if letti else None
-    voce = None
-    for piatt in ([piattaforma] + _PIATTAFORME_VICINE.get(piattaforma, []) if piattaforma else []):
-        chiave = chiave_catalogo(codice, piatt)
-        voce = _catalogo().get(piatt, {}).get(chiave) if chiave else None
-        if voce:
-            break
-    if not voce:
-        return None
-    regione = next((r for k, r in _REGIONI_CATALOGO if k in voce.get("r", "") or f"({k}" in voce["t"]), None)
-    return {"nome": nome_dal_catalogo(voce["t"]), "titolo": voce["t"], "regione": regione,
-            "lingue": voce.get("l"), "piattaforma": piattaforma}
 
 
 # ── Regione e confezione dal testo ────────────────────────────────
@@ -435,13 +213,11 @@ def nome_dal_titolo(titolo: Optional[str]) -> str:
 
 def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None) -> Dict[str, Optional[str]]:
     """Quello che titolo e descrizione dicono del pezzo. Il titolo vince
-    sulla descrizione (che cita spesso altre console)."""
+    sulla descrizione (che cita spesso altre console). I giochi sono quasi
+    tutti PAL: se nessuno dice altro, la regione e' PAL."""
     tutto = f"{titolo or ''}\n{descrizione or ''}"
-    codici = codici_dal_testo(tutto)
-    piattaforma = piattaforma_dal_testo(titolo) or (codici[0]["piattaforma"] if codici else None) \
-        or piattaforma_dal_testo(descrizione)
-    regione = regione_dal_testo(titolo) or (codici[0]["regione"] if codici else None) \
-        or regione_dal_testo(descrizione)
+    piattaforma = piattaforma_dal_testo(titolo) or piattaforma_dal_testo(descrizione)
+    regione = regione_dal_testo(titolo) or regione_dal_testo(descrizione) or REGIONE_DI_BASE
     lotto = e_un_lotto(titolo)
     nome = nome_dal_titolo(titolo)
     if lotto:
@@ -454,254 +230,7 @@ def proposta_dal_testo(titolo: Optional[str], descrizione: Optional[str] = None)
         "piattaforma": piattaforma,
         "regione": regione,
         "completezza": completezza_dal_testo(tutto),
-        "codice": codici[0]["codice"] if codici else None,
     }
-
-
-# ── OCR delle foto ────────────────────────────────────────────────
-
-# Il codice e' piccolo e su una foto intera Tesseract non lo vede: la foto
-# si legge a riquadri sovrapposti, ingranditi. Si prova in quest'ordine,
-# fermandosi al primo passaggio che trova un codice:
-# - in grigio, dritta e girata (sulle cartucce Game Boy Color/Advance il
-#   codice e' scritto in verticale);
-# - un canale di colore alla volta: sulle etichette colorate il codice nero
-#   sparisce nel grigio (SCES-53312 su Soulcalibur III esce solo dal blu,
-#   DMG-AAUI-ITA su Pokemon Oro dal blu girato);
-# - inclinata di poco: sui dischi GameCube il codice segue la curva del
-#   bordo (DL-DOL-GDKP-EUR esce solo a 7 gradi).
-# L'ordine e' il piu' veloce sulle foto di prova (dicembre 2026: dischi PS2
-# e GameCube, cartucce Game Boy/Color/DS/3DS/Switch), a parita' di codici.
-LATO_OCR = 2400
-RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
-PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("L", 7), ("L", -7), ("L", -30), ("L", 30),
-            ("R", 0), ("L", 270), ("B", 270))
-# Sui dischi il codice (CUSA-05749) e' stampato lungo il bordo, inclinato
-# fino a una trentina di gradi: se la piattaforma e' gia' nota quei
-# passaggi vengono subito, prima che il tetto dei secondi li tagli.
-# Anche sui dischi PS1/PS2, GameCube, Wii e Xbox il codice segue il bordo
-# (SLES-54994 su Horsez esce solo a 7 gradi): per tutti i dischi le
-# inclinazioni vengono subito, prima del tetto.
-PIATTAFORME_CODICE_CURVO = {nome for nome, _, supporto_ in PIATTAFORME if supporto_ == DISCO}
-
-
-def _passaggi(piattaforma: Optional[str]) -> tuple:
-    if piattaforma not in PIATTAFORME_CODICE_CURVO:
-        return PASSAGGI
-    # L'inclinazione dipende da dove sta il codice sul bordo: prima le
-    # piccole (CUSA-00135 su Batman Arkham Knight esce solo a -7), poi le
-    # grandi (CUSA-05749 su Battlefront II a -30).
-    curvi = (("L", -7), ("L", 7), ("L", -30), ("L", 30))
-    return (("L", 0),) + curvi + tuple(p for p in PASSAGGI if p not in curvi and p != ("L", 0))
-# Una lettura di Tesseract per core (il server ne ha 4, un Mac 8 o piu').
-OCR_PARALLELI = min(8, os.cpu_count() or 4)
-# Oltre, ci si ferma con quello che si e' trovato: il codice si scrive a mano.
-OCR_SECONDI = 45
-
-
-def _riquadri(grigio, rotazione: int) -> list:
-    """I riquadri sovrapposti della foto, a grandezza naturale: si
-    ingrandiscono (vedi _leggi) solo quelli che si leggono davvero."""
-    from PIL import Image
-
-    img = grigio.rotate(rotazione, expand=True, fillcolor=255, resample=Image.BICUBIC) if rotazione else grigio
-    tw, th = img.width // RIQUADRI[0], img.height // RIQUADRI[1]
-    out = []
-    for y in range(0, img.height - th + 1, max(th // 2, 1)):
-        for x in range(0, img.width - tw + 1, max(tw // 2, 1)):
-            out.append(img.crop((x, y, x + tw, y + th)))
-    return out
-
-
-def _leggi(riquadro) -> str:
-    """Tesseract sul riquadro ingrandito due volte: il codice e' piccolo."""
-    from PIL import Image
-
-    from utils import card_ocr
-
-    grande = riquadro.resize((riquadro.width * 2, riquadro.height * 2), Image.LANCZOS)
-    return card_ocr._tesseract(grande, psm=11)
-
-
-def _dettaglio(riquadro) -> float:
-    """Quanti bordi ha un riquadro: il testo ne ha tanti, il tavolo e la
-    plastica della custodia pochi. Serve a leggere prima i riquadri dove e'
-    probabile che stia il codice."""
-    from PIL import ImageFilter, ImageStat
-
-    return ImageStat.Stat(riquadro.reduce(2).filter(ImageFilter.FIND_EDGES)).mean[0]
-
-
-def _sony(codice: str) -> bool:
-    return bool(RE_SONY.fullmatch(codice.replace("-", "")) or RE_SONY.fullmatch(codice))
-
-
-def _forza(codice: Dict[str, Optional[str]]) -> int:
-    """Quanto e' credibile un codice letto: un codice Sony, o Nintendo col
-    suffisso di regione, e' quasi certo; "DMG-RDJ" probabile; "DMG-RI" un
-    pezzo di lettura."""
-    k = codice["codice"] or ""
-    parti = k.split("-")
-    if _sony(k) or len(parti) >= 3:
-        return 2
-    return 1 if len(parti[-1]) >= 3 else 0
-
-
-def _plausibile(codice: Dict[str, Optional[str]]) -> bool:
-    """Il codice Nintendo ha almeno una lettera ("NTR-00" e' rumore)."""
-    k = codice["codice"] or ""
-    return _sony(k) or any(ch.isalpha() for ch in k.split("-")[1])
-
-
-def ordina_codici(letti: List[Dict[str, Optional[str]]]) -> List[Dict[str, Optional[str]]]:
-    """Codici letti (con ripetizioni) → unici, i piu' credibili prima: forza,
-    poi quante volte sono stati letti. I pezzi di un codice migliore
-    ("CGB-BTJ" dentro "CGB-BTJP-EUR") e il rumore si tolgono."""
-    conta: Dict[str, int] = {}
-    per_codice: Dict[str, Dict[str, Optional[str]]] = {}
-    for c in letti:
-        conta[c["codice"]] = conta.get(c["codice"], 0) + 1
-        per_codice[c["codice"]] = c
-    unici = [c for k, c in per_codice.items()
-             if _plausibile(c) and not any(k != altro and altro.startswith(k) for altro in per_codice)]
-    return sorted(unici, key=lambda c: (-_forza(c), -conta[c["codice"]]))
-
-
-# ── Codice a barre EAN ────────────────────────────────────────────
-#
-# Sul retro di quasi tutte le custodie c'e' il codice a barre EAN-13, grande
-# e nitido anche dove il codice del gioco (CUSA-..., stampato minuscolo sul
-# disco) non si legge. Non dice piattaforma ne' regione, ma identifica il
-# prodotto esatto (edizione compresa). Lo decodifica zxing-cpp dalle barre,
-# non dalle cifre: centesimi di secondo a foto.
-PREFISSO_EAN = "EAN "
-# Col codice a barre gia' in mano, il codice del gioco si cerca meno a lungo.
-OCR_SECONDI_CON_EAN = 20
-
-
-def e_un_ean(codice: Optional[str]) -> bool:
-    return (codice or "").startswith(PREFISSO_EAN)
-
-
-def _ean_valido(cifre: str) -> bool:
-    if not re.fullmatch(r"\d{13}", cifre):
-        return False
-    somma = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(cifre[:12]))
-    return (10 - somma % 10) % 10 == int(cifre[12])
-
-
-def leggi_ean(foto: list) -> List[Dict[str, Optional[str]]]:
-    """I codici EAN-13 (o UPC-A, portati a 13 cifre) decodificati nelle
-    foto, senza ripetizioni. Senza zxing-cpp: nessuno."""
-    try:
-        import zxingcpp
-    except ImportError:
-        LOGGER.info("zxing-cpp non installato: niente codici a barre")
-        return []
-    trovati: List[Dict[str, Optional[str]]] = []
-    for img in foto:
-        try:
-            letti = zxingcpp.read_barcodes(img.convert("L"))
-        except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
-            LOGGER.info("Codice a barre non leggibile: %s", exc)
-            continue
-        for b in letti:
-            cifre = b.text.strip()
-            if b.format.name in ("UPCA", "UPC_A") and len(cifre) == 12:
-                cifre = "0" + cifre
-            codice = PREFISSO_EAN + cifre
-            if _ean_valido(cifre) and all(t["codice"] != codice for t in trovati):
-                trovati.append({"codice": codice, "piattaforma": None, "regione": None})
-    return trovati
-
-
-def leggi_codici(immagini: Iterable[bytes], paralleli: Optional[int] = None,
-                 tutti: bool = False, piattaforma: Optional[str] = None,
-                 secondi: Optional[int] = None) -> Dict[str, object]:
-    """Tesseract sulle foto, a riquadri (vedi sopra), fermandosi al primo
-    codice credibile (non un pezzo di lettura come "DMG-RI"). Per arrivarci
-    presto:
-    - un passaggio alla volta su TUTTE le foto, dal piu' semplice: il codice
-      leggibile esce quasi sempre al primo, in qualunque foto sia (foto per
-      foto, una foto senza codice si mangiava il tempo coi passaggi difficili:
-      Ben 10 Omniverse 2 in produzione, 43 secondi sulla prima foto, codice
-      nella terza);
-    - dentro il passaggio, prima i riquadri con piu' dettaglio (vedi
-      _dettaglio), a gruppi di uno per core: il codice e' fra quelli, e lo
-      sfondo non si legge nemmeno.
-    `piattaforma`: se gia' nota (dal titolo), l'ordine dei passaggi si adatta
-    (vedi _passaggi).
-    `tutti`: un lotto, piu' dischi o cartucce nelle foto: non ci si ferma al
-    primo codice, si raccolgono tutti quelli che escono fino al tetto.
-    `secondi`: il tetto (default OCR_SECONDI; la lettura in blocco, che non
-    ha nessuno che aspetta, ne concede di piu').
-    `paralleli`: quante letture insieme (default una per core; la lettura
-    in blocco ne usa meno, per lasciare il server al sito).
-    Prima di tutto il codice a barre EAN (vedi leggi_ean): se c'e', il codice
-    del gioco si cerca solo per OCR_SECONDI_CON_EAN secondi, e se non esce
-    resta l'EAN (sempre dopo i codici del gioco).
-    Ritorna i codici trovati (il primo il migliore) e il testo letto, per
-    controllo. Senza Tesseract: niente codici e un avviso, il resto della
-    scheda funziona lo stesso."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    from PIL import ImageOps
-
-    from utils import card_ocr
-
-    if not card_ocr.is_available():
-        return {"codici": [], "testo": "", "avviso": "Tesseract non installato: codice da scrivere a mano"}
-    foto = []
-    for raw in immagini:
-        try:
-            img = card_ocr.load_image(raw)
-        except Exception as exc:  # noqa: BLE001 — una foto rotta non ferma le altre
-            LOGGER.info("Foto non leggibile per l'OCR: %s", exc)
-            continue
-        img.thumbnail((LATO_OCR, LATO_OCR))
-        foto.append(img)
-    ean = leggi_ean(foto)
-    letti: List[Dict[str, Optional[str]]] = []
-    testi: List[str] = []
-    secondi = secondi or OCR_SECONDI
-    if ean and not tutti:
-        secondi = min(secondi, OCR_SECONDI_CON_EAN)
-    fine = time.monotonic() + secondi
-    interrotta = trovato = False
-    paralleli = paralleli or OCR_PARALLELI
-    with ThreadPoolExecutor(paralleli) as ex:
-        for canale, rotazione in _passaggi(piattaforma):
-            if time.monotonic() > fine:
-                interrotta = True
-                break
-            riquadri = []
-            for img in foto:
-                base = img.convert("L") if canale == "L" else img.convert("RGB").getchannel(canale)
-                riquadri.extend(_riquadri(ImageOps.autocontrast(base, cutoff=1), rotazione))
-            riquadri.sort(key=_dettaglio, reverse=True)
-            for inizio in range(0, len(riquadri), paralleli):
-                if time.monotonic() > fine:
-                    interrotta = True
-                    break
-                gruppo = riquadri[inizio:inizio + paralleli]
-                letture = list(ex.map(_leggi, gruppo))
-                testi.extend(letture)
-                # Il rumore ("CTR-005") non conta: ne' come codice ne' per fermarsi.
-                letti.extend(c for t in letture for c in codici_dal_testo(t) if _plausibile(c))
-                if not tutti and any(_forza(c) >= 1 for c in letti):
-                    trovato = True
-                    break
-            if interrotta or trovato:
-                break
-    testo = "\n".join(t.strip() for t in testi if t.strip())
-    codici = ordina_codici(letti)
-    if tutti:
-        # Un codice credibile per disco: i pezzi di lettura ("DMG-RI") no.
-        codici = [c for c in codici if _forza(c) >= 1]
-    risposta: Dict[str, object] = {"codici": codici + ean, "testo": testo[:4000]}
-    if interrotta and not letti and not ean:
-        risposta["avviso"] = f"Nessun codice in {secondi} secondi: scrivilo a mano"
-    return risposta
 
 
 # ── Testi in vetrina ──────────────────────────────────────────────
@@ -797,18 +326,14 @@ def note_dalla_descrizione(descrizione: Optional[str], titolo: Optional[str] = N
 
 
 def site_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                     completezza: Optional[str], codice: Optional[str], tipo: str = "gioco",
-                     giochi: Optional[list] = None, con_codici: bool = True,
-                     note: Optional[List[str]] = None) -> str:
-    """Un lotto elenca i suoi giochi, col codice di ognuno se c'e' (e se
-    `con_codici`: su Vinted no, come per i giochi singoli). Le `note` (vedi
-    note_dalla_descrizione) vanno in fondo."""
+                     completezza: Optional[str], tipo: str = "gioco",
+                     giochi: Optional[list] = None, note: Optional[List[str]] = None) -> str:
+    """Un lotto elenca i suoi giochi. Le `note` (vedi note_dalla_descrizione)
+    vanno in fondo."""
     righe = [" — ".join(p for p in (nome_vetrina(nome, tipo, giochi), piattaforma) if p), ""]
     if tipo == "lotto" and giochi:
         righe.append("Nel lotto:")
-        for g in map(voce_lotto, giochi):
-            codice_gioco = f" ({g['codice']})" if con_codici and g["codice"] else ""
-            righe.append(f"- {g['nome']}{codice_gioco}")
+        righe += [f"- {voce_lotto(g)['nome']}" for g in giochi]
         righe.append("")
     if piattaforma:
         righe.append(f"Piattaforma: {piattaforma}")
@@ -817,8 +342,6 @@ def site_description(nome: str, piattaforma: Optional[str], regione: Optional[st
     confezione = etichetta_completezza(completezza, piattaforma, tipo)
     if confezione:
         righe.append(f"Confezione: {confezione[:1].upper() + confezione[1:]}")
-    if codice:
-        righe.append(f"Codice: {codice}")
     righe.append("Testato e funzionante")
     if note:
         righe += ["", "Note:"] + [f"- {n}" for n in note]
@@ -833,8 +356,7 @@ CONFEZIONE_VINTED = {"completo": "completo con manuale", "senza-manuale": "con c
 def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[str],
                        completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None,
                        note: Optional[List[str]] = None) -> str:
-    """Corta, come si scrive su Vinted (senza codice stampato, che a chi
-    compra non serve):
+    """Corta, come si scrive su Vinted:
 
         Horsez la scuderia nella valle PlayStation 2
         PAL, completo con manuale
