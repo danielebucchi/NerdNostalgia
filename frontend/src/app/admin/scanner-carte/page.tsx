@@ -2376,6 +2376,16 @@ function RigaCarta({
       <button type="button" className="text-[11px] underline text-lilac-ink py-1" onClick={() => apriVenduti().catch((e) => setNota(msg(e)))}>
         venduti ↗
       </button>
+      {/* Quanto chiedono gli altri su eBay (inserzioni attive in Italia):
+          un riferimento accanto ai venduti, non entra nel suggerito. */}
+      {c.ebay_attivi && (
+        <a href={c.ebay_attivi.url} target="_blank" rel="noopener noreferrer"
+          className="block text-[11px] text-ink-soft hover:underline"
+          title={`Inserzioni attive in Italia, a prezzo fisso (mediana ${eur(c.ebay_attivi.mediana)}): quanto chiedono, non quanto incassano`}>
+          in vendita: {c.ebay_attivi.min === c.ebay_attivi.max ? eur(c.ebay_attivi.min)
+            : `${eur(c.ebay_attivi.min)}–${eur(c.ebay_attivi.max)}`} ({c.ebay_attivi.count}) ↗
+        </a>
+      )}
       {aMano && (
         <div className="mt-1 flex gap-1 justify-end">
           <input

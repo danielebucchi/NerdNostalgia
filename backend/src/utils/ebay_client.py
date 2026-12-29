@@ -467,6 +467,29 @@ def _app_token(scope: str) -> str:
     return data["access_token"]
 
 
+def active_items_search(query: str, limit: int = 50, category_id: Optional[str] = None) -> List[dict]:
+    """Le inserzioni ancora in vendita che corrispondono alla ricerca (API
+    Browse, col permesso base dell'applicazione: nessuna approvazione).
+    Solo da venditori in Italia e a prezzo fisso, come i venduti. Ogni voce:
+    title, price{value,currency}, legacyItemId, itemWebUrl."""
+    params: Dict[str, Any] = {"q": query, "limit": limit,
+                              "filter": "itemLocationCountry:IT,buyingOptions:{FIXED_PRICE}"}
+    if category_id:
+        params["category_ids"] = category_id
+    try:
+        resp = requests.get(
+            f"{_api_base()}/buy/browse/v1/item_summary/search",
+            headers={"Authorization": f"Bearer {_app_token(SCOPES[0])}",
+                     "X-EBAY-C-MARKETPLACE-ID": marketplace_id(), "Accept": "application/json"},
+            params=params, timeout=TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise EbayError(f"Rete/timeout verso eBay: {exc}") from exc
+    if resp.status_code >= 400:
+        raise EbayError(f"eBay {resp.status_code} sulle inserzioni attive", resp.status_code, _safe_body(resp))
+    return (resp.json() or {}).get("itemSummaries") or []
+
+
 def sold_items_search(query: str, limit: int = 50, category_id: Optional[str] = None) -> List[dict]:
     """Vendite concluse negli ultimi 90 giorni che corrispondono alla
     ricerca. Ogni voce: title, lastSoldPrice{value,currency},

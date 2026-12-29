@@ -130,6 +130,8 @@ class PersonalCardResponse(BaseModel):
     ebay_sold_count: Optional[int] = None
     ebay_sold: Optional[List[dict]] = None
     ebay_sold_source: Optional[str] = None
+    # Inserzioni eBay attive della stessa carta: {count, min, mediana, max, url, at}
+    ebay_attivi: Optional[dict] = None
     prices_updated_at: Optional[datetime] = None
     list_price: Optional[Decimal] = None
     cardtrader_product_id: Optional[int] = None

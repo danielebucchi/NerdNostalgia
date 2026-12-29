@@ -126,6 +126,9 @@ class PersonalCard(BaseModel):
     # Misure dell'usura dalle scansioni e condizione stimata
     # (utils/condizione_misure.py).
     misure_condizione = Column(JSON)
+    # Le inserzioni eBay ancora in vendita della stessa carta: {"count",
+    # "min", "mediana", "max", "url", "at"} (card_pricing.ebay_attivi).
+    ebay_attivi = Column(JSON)
     # Copia venduta (vendita_parziale): la carta da cui viene.
     copia_di = Column(Integer)
     # Da quando e' su CardTrader / eBay con l'annuncio attuale (vedi

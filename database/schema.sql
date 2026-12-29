@@ -488,6 +488,8 @@ CREATE TABLE IF NOT EXISTS personal_cards (
     vendite_contate JSON,
     -- Misure dell'usura dalle scansioni (vedi 0060)
     misure_condizione JSON,
+    -- Inserzioni eBay attive della stessa carta, riepilogo (vedi 0062)
+    ebay_attivi JSON,
     cardtrader_listed_at TIMESTAMP,
     ebay_listed_at TIMESTAMP,
     copia_di INTEGER,

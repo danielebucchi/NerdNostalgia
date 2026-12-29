@@ -145,6 +145,45 @@ def ebay_sold_from_api(card: PersonalCard) -> Optional[dict]:
     return summarize_sold(vendite)
 
 
+def ebay_active_url(card: PersonalCard) -> str:
+    """Le inserzioni ancora in vendita su ebay.it, da aprire nel browser."""
+    q = urllib.parse.quote_plus(ebay_query(card))
+    return f"https://www.ebay.it/sch/i.html?_nkw={q}&LH_BIN=1&LH_PrefLoc=1&_sop=15"
+
+
+# Inserzione attiva fuori scala rispetto alla mediana delle altre: un prezzo
+# segnaposto o una carta diversa finita nella ricerca.
+ATTIVI_FUORI_SCALA = 5
+
+
+def ebay_attivi(card: PersonalCard) -> Optional[dict]:
+    """Le inserzioni eBay ancora in vendita della stessa carta, in Italia e a
+    prezzo fisso: quante, da quanto a quanto, la mediana. Fuori gradate e
+    lotti (come nei venduti), le nostre e i prezzi fuori scala. E' quanto
+    chiedono gli altri, non quanto incassano: un riferimento, non entra nel
+    prezzo suggerito. None se non ce n'e' nessuna."""
+    nostra = str(card.ebay_listing_id or "")
+    prezzi = []
+    for it in eb.active_items_search(ebay_query(card)):
+        prezzo = it.get("price") or {}
+        if (prezzo.get("currency") or "EUR") != "EUR" or RE_ESCLUSI.search(it.get("title") or ""):
+            continue
+        if nostra and str(it.get("legacyItemId") or "") == nostra:
+            continue
+        try:
+            valore = float(prezzo.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if valore > 0:
+            prezzi.append(valore)
+    if not prezzi:
+        return None
+    mediana = statistics.median(prezzi)
+    prezzi = [x for x in prezzi if mediana / ATTIVI_FUORI_SCALA <= x <= mediana * ATTIVI_FUORI_SCALA]
+    return {"count": len(prezzi), "min": round(min(prezzi), 2), "mediana": round(statistics.median(prezzi), 2),
+            "max": round(max(prezzi), 2), "url": ebay_active_url(card), "at": _now().isoformat(timespec="seconds")}
+
+
 RE_PREZZO = re.compile(r"\d+(?:[.,]\d{1,2})?")
 
 
@@ -246,6 +285,13 @@ def price_card(card: PersonalCard) -> Dict[str, Any]:
                 avvisi["ebay"] = str(exc)
         else:
             avvisi["ebay"] = "eBay non configurato: inserisci i venduti a mano"
+
+    # Le inserzioni ancora in vendita: solo un riferimento, non il prezzo.
+    if eb.has_app_credentials():
+        try:
+            card.ebay_attivi = ebay_attivi(card)
+        except eb.EbayError as exc:
+            avvisi["ebay_attivi"] = str(exc)
 
     refresh_suggested(card)
     return avvisi

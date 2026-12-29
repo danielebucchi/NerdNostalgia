@@ -359,6 +359,8 @@ export interface PersonalCard {
   ebay_sold_count?: number | null;
   ebay_sold?: { title: string | null; price: number; date: string | null; url: string | null }[] | null;
   ebay_sold_source?: "api" | "manuale" | null;
+  /** Inserzioni eBay ancora in vendita della stessa carta: solo un riferimento. */
+  ebay_attivi?: { count: number; min: number; mediana: number; max: number; url: string; at: string } | null;
   prices_updated_at?: string | null;
   list_price?: string | null;
   /** Nome della carta e del set in italiano, dove una fonte li ha. */
