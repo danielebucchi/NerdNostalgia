@@ -358,14 +358,17 @@ export default function AdminLotDetailPage() {
 
   async function handleDeleteLot() {
     if (!lot) return;
-    if (items.length > 0) {
-      alert("Lotto non vuoto: archivialo invece di eliminarlo.");
-      return;
-    }
-    if (!confirm(`Eliminare il lotto ${lot.code}?`)) return;
+    // Con i pezzi dentro: si eliminano anche loro, con le foto (force sul
+    // backend). Gli articoli gia' creati dai pezzi restano.
+    const conPezzi = items.length > 0;
+    const domanda = conPezzi
+      ? `Eliminare il lotto ${lot.code} e i suoi ${items.length} pezzi, con le foto?\n\n`
+        + "Gli articoli già creati dai pezzi restano. Non si può annullare."
+      : `Eliminare il lotto ${lot.code}?`;
+    if (!confirm(domanda)) return;
     setBusy(true);
     try {
-      await adminApi.delete(`/api/lots/${lotId}`);
+      await adminApi.delete(`/api/lots/${lotId}${conPezzi ? "?force=true" : ""}`);
       router.push("/admin/lotti");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -421,11 +424,11 @@ export default function AdminLotDetailPage() {
           <button
             type="button"
             onClick={handleDeleteLot}
-            disabled={busy || items.length > 0}
+            disabled={busy}
             className="btn btn-ghost text-xs"
-            title={items.length > 0 ? "Lotto non vuoto" : "Elimina lotto"}
+            title={items.length > 0 ? "Elimina il lotto con tutti i suoi pezzi e le foto" : "Elimina lotto"}
           >
-            🗑 Elimina lotto
+            {items.length > 0 ? `🗑 Elimina lotto e pezzi (${items.length})` : "🗑 Elimina lotto"}
           </button>
         </div>
       </div>
