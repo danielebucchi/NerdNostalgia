@@ -859,6 +859,55 @@ def venduti_ebay(nome: str, piattaforma: Optional[str], regione: Optional[str],
     return riepilogo_venduti(vendite, piattaforma, regione, completezza)
 
 
+def ebay_active_url(query: str) -> str:
+    """Le inserzioni ancora in vendita su ebay.it, da aprire nel browser."""
+    q = urllib.parse.quote_plus(query)
+    return f"https://www.ebay.it/sch/i.html?_nkw={q}&LH_BIN=1&LH_PrefLoc=1&_sop=15"
+
+
+def terapeak_url(query: str) -> str:
+    """I venduti degli ultimi 90 giorni su Terapeak (eBay Seller Hub >
+    Ricerca): eBay non li da' via API ai piccoli venditori, li' si leggono
+    e si incollano a mano."""
+    q = urllib.parse.quote(query)
+    return f"https://www.ebay.it/sh/research?marketplace=EBAY-IT&keywords={q}&dayRange=90&tabName=SOLD"
+
+
+# Inserzione attiva fuori scala rispetto alla mediana delle altre: un prezzo
+# segnaposto o un altro pezzo finito nella ricerca.
+ATTIVI_FUORI_SCALA = 5
+
+
+def attivi_ebay(nome: str, piattaforma: Optional[str], regione: Optional[str],
+                completezza: Optional[str]) -> Optional[dict]:
+    """Le inserzioni eBay ancora in vendita dello stesso gioco (in Italia, a
+    prezzo fisso): con le stesse regole dei venduti (piattaforma, regione,
+    confezione; niente lotti e repro) e senza i prezzi fuori scala. E'
+    quanto chiedono gli altri, non quanto incassano: un riferimento."""
+    from utils import ebay_client as eb
+
+    query = ebay_query(nome, piattaforma, regione)
+    prezzi = []
+    for it in eb.active_items_search(query):
+        prezzo = it.get("price") or {}
+        if (prezzo.get("currency") or "EUR") != "EUR":
+            continue
+        if not vendita_comparabile(it.get("title") or "", piattaforma, regione, completezza):
+            continue
+        try:
+            valore = float(prezzo.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if valore > 0:
+            prezzi.append(valore)
+    if not prezzi:
+        return None
+    mediana = statistics.median(prezzi)
+    prezzi = [x for x in prezzi if mediana / ATTIVI_FUORI_SCALA <= x <= mediana * ATTIVI_FUORI_SCALA]
+    return {"count": len(prezzi), "min": round(min(prezzi), 2), "mediana": round(statistics.median(prezzi), 2),
+            "max": round(max(prezzi), 2), "url": ebay_active_url(query), "aggiornato": adesso_iso()}
+
+
 def riepilogo_manuale(prezzi: List[float]) -> Optional[dict]:
     """Prezzi incollati a mano dalla ricerca dei venduti nel browser."""
     validi = [p for p in prezzi if p > 0]

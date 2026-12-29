@@ -42,6 +42,8 @@ router = APIRouter(prefix="/api/videogiochi", tags=["videogiochi"])
 
 MAX_FOTO = 8
 CHIAVE_PREZZI = "videogioco_prezzi"
+# Le inserzioni eBay ancora in vendita dello stesso gioco (vg.attivi_ebay).
+CHIAVE_ATTIVI = "videogioco_ebay_attivi"
 # L'ultima lettura del codice dalle foto: {codici, avviso, letta_il}.
 CHIAVE_LETTURA = "videogioco_lettura"
 TITOLO_BOZZA = "Videogioco da catalogare"
@@ -108,6 +110,10 @@ class Pezzo(BaseModel):
     # L'ultima lettura del codice dalle foto (anche quella in blocco).
     lettura: Optional[Lettura] = None
     ebay_url: Optional[str] = None
+    # Venduti degli ultimi 90 giorni su Terapeak (Seller Hub), gia' cercati.
+    terapeak_url: Optional[str] = None
+    # Inserzioni eBay ancora in vendita: {count, min, mediana, max, url, aggiornato}.
+    attivi: Optional[dict] = None
     # Il lotto d'acquisto da cui viene (codice, es. "L0002").
     lotto: Optional[str] = None
     vinted_url: Optional[str] = None
@@ -225,6 +231,8 @@ def _to_pezzo(article: Article) -> Pezzo:
         scheda=scheda, completa=completa, proposta=proposta,
         venduti=_venduti(article), lettura=Lettura(**lettura) if lettura else None,
         ebay_url=vg.ebay_sold_url(query) if query else None, lotto=article.lotto,
+        terapeak_url=vg.terapeak_url(query) if query else None,
+        attivi=(article.article_metadata or {}).get(CHIAVE_ATTIVI),
         vinted_url=article.vinted_url, vinted_title=titolo_vinted,
     )
     if lettura:
@@ -554,7 +562,9 @@ def prezzi(
     """I venduti eBay del gioco (stessa piattaforma, regione e confezione):
     via API, o incollati a mano se l'API non c'e'. Un lotto: gioco per gioco,
     e il riferimento e' la somma (vg.venduti_lotto). Restano sull'articolo
-    fino alla prossima ricerca."""
+    fino alla prossima ricerca. Con la ricerca via API si salvano anche le
+    inserzioni ancora in vendita (non per i lotti): eBay i venduti altrui
+    non li concede (Marketplace Insights), quelle invece si'."""
     article = _pezzo_or_404(db, article_id)
     nome = article.game_title
     if not nome:
@@ -570,6 +580,13 @@ def prezzi(
     else:
         if not eb.has_app_credentials():
             raise HTTPException(503, "eBay non configurato: incolla i venduti a mano")
+        attivi, errore_attivi = None, None
+        if not giochi:
+            try:
+                attivi = vg.attivi_ebay(nome, article.game_platform, article.game_region,
+                                        article.game_completeness)
+            except eb.EbayError as exc:
+                errore_attivi = exc
         try:
             if giochi:
                 riepilogo = vg.venduti_lotto(giochi, article.game_platform, article.game_region,
@@ -578,8 +595,21 @@ def prezzi(
                 riepilogo = vg.venduti_ebay(nome, article.game_platform, article.game_region,
                                             article.game_completeness)
         except eb.EbayError as exc:
-            raise HTTPException(502, str(exc)) from exc
+            # I venduti non arrivano (Marketplace Insights negata): se ci sono
+            # le inserzioni attive si salvano quelle e i venduti restano com'erano.
+            if giochi or errore_attivi is not None:
+                raise HTTPException(502, str(errore_attivi or exc)) from exc
+            metadati = dict(article.article_metadata or {})
+            metadati[CHIAVE_ATTIVI] = attivi
+            article.article_metadata = metadati
+            db.commit()
+            db.refresh(article)
+            return _to_pezzo(article)
         fonte = "api"
+        if not giochi:
+            metadati = dict(article.article_metadata or {})
+            metadati[CHIAVE_ATTIVI] = attivi
+            article.article_metadata = metadati
     metadati = dict(article.article_metadata or {})
     if riepilogo:
         metadati[CHIAVE_PREZZI] = {

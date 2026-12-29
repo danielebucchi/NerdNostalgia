@@ -633,7 +633,24 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
           {pezzo.ebay_url && (
             <a href={pezzo.ebay_url} target="_blank" rel="noreferrer" className="btn btn-ghost text-xs">su eBay ↗</a>
           )}
+          {/* eBay i venduti altrui non li da' via API: su Terapeak si
+              leggono e si incollano qui sotto. */}
+          {pezzo.terapeak_url && (
+            <a href={pezzo.terapeak_url} target="_blank" rel="noreferrer" className="btn btn-ghost text-xs"
+              title="Venduti eBay degli ultimi 90 giorni (Seller Hub › Ricerca)">Terapeak ↗</a>
+          )}
         </div>
+        {pezzo.attivi && (
+          <p className="text-xs text-ink-soft">
+            In vendita su eBay ora:{" "}
+            <a href={pezzo.attivi.url} target="_blank" rel="noreferrer" className="underline">
+              {pezzo.attivi.min === pezzo.attivi.max ? euro(pezzo.attivi.min)
+                : `${euro(pezzo.attivi.min)}–${euro(pezzo.attivi.max)}`}
+            </a>
+            {" "}· mediana <strong className="text-ink">{euro(pezzo.attivi.mediana)}</strong> · {pezzo.attivi.count}{" "}
+            inserzion{pezzo.attivi.count === 1 ? "e" : "i"} (quanto chiedono, non quanto incassano)
+          </p>
+        )}
         {v && (
           <>
             {v.per_gioco ? (

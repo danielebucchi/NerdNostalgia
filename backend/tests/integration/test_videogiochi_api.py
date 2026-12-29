@@ -33,6 +33,16 @@ def mondo_finto(monkeypatch, tmp_path, db_session):
         ]
     monkeypatch.setattr(eb, "sold_items_search", venduti)
 
+    def attivi(q, **kw):
+        return [
+            {"title": "Tom e Jerry Mousehunt Game Boy Color", "price": {"value": "18.00", "currency": "EUR"}},
+            {"title": "Tom e Jerry Mousehunt GBC cartuccia", "price": {"value": "15.00", "currency": "EUR"}},
+            {"title": "Tom e Jerry Mousehunt Game Boy Color completo scatola", "price": {"value": "60.00", "currency": "EUR"}},
+            {"title": "Lotto Game Boy Color Tom e Jerry", "price": {"value": "90.00", "currency": "EUR"}},
+            {"title": "Tom e Jerry Mousehunt Game Boy Color", "price": {"value": "999.00", "currency": "EUR"}},
+        ]
+    monkeypatch.setattr(eb, "active_items_search", attivi)
+
     radice = Category(name="Videogiochi", slug="videogiochi", display_order=20)
     db_session.add(radice)
     db_session.flush()
@@ -496,3 +506,30 @@ def test_filtro_per_lotto(client, admin_headers, db_session, admin_user, blocco_
     esito = client.post("/api/videogiochi/salva-proposte?lotto=L0001", headers=admin_headers).json()
     assert {s["id"] for s in esito["saltati"]} == {altro.id}
     assert senza.lotto is None
+
+
+def test_prezzi_anche_le_inserzioni_attive(client, admin_headers, db_session, admin_user, mondo_finto):
+    """Con i venduti salva anche quanto chiedono gli altri, con le stesse
+    regole (confezione, niente lotti) e senza i prezzi fuori scala."""
+    a = _da_vinted(db_session, admin_user, game_title="Tom e Jerry Mousehunt", game_platform="Game Boy Color",
+                   game_completeness="sciolto")
+    p = client.post(f"/api/videogiochi/articoli/{a.id}/prezzi", headers=admin_headers, json={}).json()
+    assert (p["attivi"]["count"], p["attivi"]["min"], p["attivi"]["max"]) == (2, 15.0, 18.0)
+    assert "LH_BIN=1" in p["attivi"]["url"]
+    assert p["terapeak_url"].startswith("https://www.ebay.it/sh/research?") and "dayRange=90" in p["terapeak_url"]
+
+
+def test_senza_venduti_restano_le_inserzioni_attive(client, admin_headers, db_session, admin_user, mondo_finto,
+                                                    monkeypatch):
+    """eBay nega i venduti (Marketplace Insights): niente errore, si salvano
+    le inserzioni attive."""
+    from utils import ebay_client as eb
+
+    def negato(q, **kw):
+        raise eb.EbayError("Token applicazione eBay negato (400)", 400, {"error": "invalid_scope"})
+    monkeypatch.setattr(eb, "sold_items_search", negato)
+    a = _da_vinted(db_session, admin_user, game_title="Tom e Jerry Mousehunt", game_platform="Game Boy Color",
+                   game_completeness="sciolto")
+    r = client.post(f"/api/videogiochi/articoli/{a.id}/prezzi", headers=admin_headers, json={})
+    assert r.status_code == 200, r.text
+    assert r.json()["venduti"] is None and r.json()["attivi"]["count"] == 2

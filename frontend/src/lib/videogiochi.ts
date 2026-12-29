@@ -92,6 +92,10 @@ export interface Pezzo {
   /** L'ultima lettura del codice dalle foto (anche quella in blocco). */
   lettura: LetturaSalvata | null;
   ebay_url: string | null;
+  /** Venduti degli ultimi 90 giorni su Terapeak (Seller Hub), gia' cercati. */
+  terapeak_url?: string | null;
+  /** Inserzioni eBay ancora in vendita dello stesso gioco: solo un riferimento. */
+  attivi?: { count: number; min: number; mediana: number; max: number; url: string; aggiornato: string } | null;
   /** Il lotto d'acquisto da cui viene (es. "L0002"). */
   lotto: string | null;
   vinted_url: string | null;
