@@ -90,6 +90,15 @@ class Lettura(BaseModel):
     letta_il: Optional[str] = None
 
 
+class VoceCatalogo(BaseModel):
+    """Il gioco di un codice, dal catalogo (utils/videogiochi.cerca_nel_catalogo)."""
+    nome: str
+    titolo: str
+    regione: Optional[str] = None
+    lingue: Optional[str] = None
+    piattaforma: Optional[str] = None
+
+
 class Pezzo(BaseModel):
     id: int
     title: str
@@ -116,6 +125,8 @@ class Pezzo(BaseModel):
     attivi: Optional[dict] = None
     # Il lotto d'acquisto da cui viene (codice, es. "L0002").
     lotto: Optional[str] = None
+    # Il gioco del codice (della scheda, o letto/trovato), dal catalogo.
+    catalogo: Optional[VoceCatalogo] = None
     vinted_url: Optional[str] = None
     vinted_title: Optional[str] = None
 
@@ -237,7 +248,28 @@ def _to_pezzo(article: Article) -> Pezzo:
     )
     if lettura:
         _proposta_con_codici(pezzo, lettura)
+    _proposta_dal_catalogo(pezzo, bozza=article.title == TITOLO_BOZZA)
     return pezzo
+
+
+def _proposta_dal_catalogo(pezzo: Pezzo, bozza: bool) -> None:
+    """Col codice (della scheda o della proposta) il catalogo dice il gioco:
+    piattaforma e regione completano la proposta dove manca, e il nome la
+    riempie se non ce n'e' uno (un pezzo nuovo da foto). Il nome di un
+    annuncio Vinted resta: quello del catalogo e' in inglese, e lo si sceglie
+    a mano (pezzo.catalogo)."""
+    codice = pezzo.scheda.codice or pezzo.proposta.codice
+    if not codice or vg.e_un_ean(codice):
+        return
+    trovato = vg.cerca_nel_catalogo(codice)
+    if not trovato:
+        return
+    pezzo.catalogo = VoceCatalogo(**trovato)
+    p = pezzo.proposta
+    p.piattaforma = p.piattaforma or trovato["piattaforma"]
+    p.regione = p.regione or trovato["regione"]
+    if bozza or not p.nome:
+        p.nome = p.nome or trovato["nome"]
 
 
 def _salva_lettura(db: Session, article: Article, letture: Dict[str, Any]) -> None:
@@ -327,6 +359,15 @@ def lotti(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
              .group_by(Article.lotto).all())
     titoli = {l.code: l.title for l in db.query(Lot).filter(Lot.code.in_([c for c, _ in conta])).all()}
     return [LottoAcquisto(codice=c, titolo=titoli.get(c), pezzi=n) for c, n in sorted(conta)]
+
+
+@router.get("/catalogo", response_model=VoceCatalogo)
+def catalogo(codice: str = Query(..., min_length=2, max_length=40), _admin: User = Depends(require_admin)):
+    """Il gioco di un codice stampato (per "🔎 Dal codice" nella scheda)."""
+    trovato = vg.cerca_nel_catalogo(codice)
+    if not trovato:
+        raise HTTPException(404, f"{codice}: non e' nel catalogo")
+    return VoceCatalogo(**trovato)
 
 
 @router.get("/articoli/{article_id}", response_model=Pezzo)

@@ -447,3 +447,36 @@ def test_leggi_codici_codice_del_gioco_prima_dell_ean(monkeypatch):
 
 def test_e_un_ean():
     assert vg.e_un_ean("EAN 5051891114920") and not vg.e_un_ean("CUSA-00135") and not vg.e_un_ean(None)
+
+
+# ── Catalogo ──────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("codice, piattaforma, chiave", [
+    ("SLES-54994/ANZ", "PlayStation 2", "SLES54994"),
+    ("NTR-ADAP-EUR", "Nintendo DS", "ADAP"),
+    ("SKYP52", "Wii", "SKYP"),
+    ("DL-DOL-GDKP-EUR", "GameCube", "GDKP"),
+    ("LA-H-A6WJA-EUR", "Nintendo Switch", "A6WJA"),
+    ("CTR-P-AEQP", "Nintendo 3DS", "AEQP"),
+    ("CGB-BTJP-EUR", "Game Boy Color", "BTJP"),
+])
+def test_chiave_catalogo(codice, piattaforma, chiave):
+    assert vg.chiave_catalogo(codice, piattaforma) == chiave
+
+
+@pytest.mark.parametrize("codice, nome, piattaforma, regione", [
+    ("SLES-54994", "Pippa Funnell - Ranch Rescue", "PlayStation 2", "PAL"),
+    ("SLES-52908", "The Urbz - Sims in the City", "PlayStation 2", "PAL"),
+    ("CGB-BTJP-EUR", "Tom and Jerry - Mousehunt", "Game Boy Color", "PAL"),
+    ("CTR-AEQP-EUR", "Ben 10: Omniverse 2", "Nintendo 3DS", "PAL"),
+    ("RVL-SKYZ-EUZ", "Skylanders - Giants", "Wii", "PAL"),
+])
+def test_cerca_nel_catalogo(codice, nome, piattaforma, regione):
+    """Il catalogo vero (src/data/catalogo_videogiochi.json.gz)."""
+    r = vg.cerca_nel_catalogo(codice)
+    assert (r["nome"], r["piattaforma"], r["regione"]) == (nome, piattaforma, regione)
+
+
+def test_catalogo_non_trova():
+    assert vg.cerca_nel_catalogo("CUSA-00135") is None
+    assert vg.cerca_nel_catalogo("") is None

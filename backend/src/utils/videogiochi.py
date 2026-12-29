@@ -15,6 +15,8 @@ Il prezzo viene dai venduti eBay (Marketplace Insights, come per le
 carte): la mediana delle ultime vendite dello stesso gioco, sulla stessa
 piattaforma, con la stessa confezione.
 """
+import gzip
+import json
 import logging
 import os
 import re
@@ -22,6 +24,7 @@ import statistics
 import time
 import urllib.parse
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 LOGGER = logging.getLogger("videogiochi")
@@ -259,6 +262,101 @@ def codici_dal_testo(testo: Optional[str]) -> List[Dict[str, Optional[str]]]:
     return trovati
 
 
+# ── Catalogo: codice stampato → titolo ─────────────────────────────
+#
+# Costruito da scripts/catalogo_videogiochi.py (elenchi Redump, GameTDB e
+# No-Intro raccolti da libretro-database) e salvato in
+# src/dati/catalogo_videogiochi.json.gz: {piattaforma: {chiave: voce}}, la
+# voce {t: titolo, r: regione, l: lingue}. Gli elenchi scrivono il codice in
+# modi diversi (SLES-54994; ADAP; SKYP52; DL-DOL-GDKP-EUR; CGB-BTJP-EUR):
+# la chiave e' il "cuore" che li accomuna, la stessa da elenco e da foto.
+
+_RE_SONY_CHIAVE = re.compile(r"\b([A-Z]{4})\W{0,2}(\d{3,5})\b")
+_PREFISSI_NINTENDO_CHIAVE = "|".join(sorted(PREFISSI_NINTENDO, key=len, reverse=True))
+_RE_NINTENDO_CHIAVE = re.compile(
+    rf"\b(?:{_PREFISSI_NINTENDO_CHIAVE})\W+(?:[A-Z]\W+)?([A-Z0-9]{{2,5}})(?![A-Z0-9])")
+_RE_SWITCH_CHIAVE = re.compile(r"\bLA\W*H\W*([A-Z0-9]{5})\b")
+# GameTDB: il codice del gioco nudo, a volte col codice dell'editore in fondo
+# (Wii "SKYP52" = SKYP + 52).
+_GAMETDB = {"Nintendo DS", "Nintendo 3DS", "Wii", "Wii U", "GameCube", "Nintendo Switch"}
+_SONY = {"PlayStation", "PlayStation 2", "PlayStation 3", "PlayStation 4", "PlayStation 5", "PSP", "PS Vita"}
+
+
+def chiave_catalogo(codice: Optional[str], piattaforma: Optional[str]) -> Optional[str]:
+    """Il "cuore" di un codice per cercarlo nel catalogo: SLES54994, ADAP,
+    A6WJA, BTJP. None se non ce n'e' uno riconoscibile."""
+    t = re.sub(r"[‐‑‒–—―−]", "-", (codice or "").upper()).strip()
+    if not t:
+        return None
+    if piattaforma in _SONY:
+        m = _RE_SONY_CHIAVE.search(t)
+        return f"{m.group(1)}{int(m.group(2)):05d}" if m else None
+    m = _RE_SWITCH_CHIAVE.search(t) if piattaforma == "Nintendo Switch" else None
+    if m:
+        return m.group(1)
+    m = _RE_NINTENDO_CHIAVE.search(t)
+    if m:
+        return m.group(1)
+    nudo = re.sub(r"[^A-Z0-9]", "", t)
+    if piattaforma in _GAMETDB and re.fullmatch(r"[A-Z0-9]{4,6}", nudo):
+        return nudo if piattaforma == "Nintendo Switch" else nudo[:4]
+    return nudo or None
+
+
+_CATALOGO: Optional[dict] = None
+FILE_CATALOGO = Path(__file__).resolve().parents[1] / "dati" / "catalogo_videogiochi.json.gz"
+
+# Come gli elenchi scrivono la regione → la nostra.
+_REGIONI_CATALOGO = (("Japan", "JPN"), ("USA", "USA"), ("Europe", "PAL"), ("Italy", "PAL"), ("Germany", "PAL"),
+                     ("France", "PAL"), ("Spain", "PAL"), ("UK", "PAL"), ("Australia", "PAL"), ("World", None))
+
+
+def _catalogo() -> dict:
+    global _CATALOGO
+    if _CATALOGO is None:
+        try:
+            with gzip.open(FILE_CATALOGO, "rt", encoding="utf-8") as f:
+                _CATALOGO = json.load(f)
+        except OSError:
+            LOGGER.warning("Catalogo dei videogiochi non trovato: %s", FILE_CATALOGO)
+            _CATALOGO = {}
+    return _CATALOGO
+
+
+def nome_dal_catalogo(titolo: str) -> str:
+    """"Pippa Funnell - Ranch Rescue (Europe, Australia) (En,Fr,De)" →
+    "Pippa Funnell - Ranch Rescue": via le parentesi di regione e lingue.
+    L'articolo torna davanti: "Urbz, The - Sims in the City" → "The Urbz -
+    Sims in the City"."""
+    nome = re.sub(r"\s*\([^)]*\)", "", titolo).strip()
+    return re.sub(r"^(.+?), (The|A|An|Il|Lo|La|Le|Gli|I|Les|Der|Die|Das)\b", r"\2 \1", nome)
+
+
+# Un gioco per Game Boy sta a volte fra i Game Boy Color (le cartucce
+# compatibili con tutti e due), e viceversa.
+_PIATTAFORME_VICINE = {"Game Boy": ["Game Boy Color"], "Game Boy Color": ["Game Boy"],
+                       "Nintendo DS": ["Nintendo 3DS"], "Nintendo 3DS": ["Nintendo DS"]}
+
+
+def cerca_nel_catalogo(codice: Optional[str], piattaforma: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
+    """Il gioco di un codice: {nome, titolo, regione, lingue, piattaforma}.
+    La piattaforma, se non e' data, viene dal codice stesso."""
+    if not piattaforma:
+        letti = codici_dal_testo(codice)
+        piattaforma = letti[0]["piattaforma"] if letti else None
+    voce = None
+    for piatt in ([piattaforma] + _PIATTAFORME_VICINE.get(piattaforma, []) if piattaforma else []):
+        chiave = chiave_catalogo(codice, piatt)
+        voce = _catalogo().get(piatt, {}).get(chiave) if chiave else None
+        if voce:
+            break
+    if not voce:
+        return None
+    regione = next((r for k, r in _REGIONI_CATALOGO if k in voce.get("r", "") or f"({k}" in voce["t"]), None)
+    return {"nome": nome_dal_catalogo(voce["t"]), "titolo": voce["t"], "regione": regione,
+            "lingue": voce.get("l"), "piattaforma": piattaforma}
+
+
 # ── Regione e confezione dal testo ────────────────────────────────
 
 # "Made in Japan" (e "Fabbricato in Giappone") c'e' su tutte le cartucce
@@ -378,10 +476,13 @@ LATO_OCR = 2400
 RIQUADRI = (3, 4)  # colonne, righe (passo mezzo riquadro)
 PASSAGGI = (("L", 0), ("L", 90), ("B", 0), ("B", 90), ("L", 7), ("L", -7), ("L", -30), ("L", 30),
             ("R", 0), ("L", 270), ("B", 270))
-# Sui dischi Sony recenti il codice (CUSA-05749) e' stampato lungo il bordo,
-# inclinato di una trentina di gradi: se la piattaforma e' gia' nota quei
+# Sui dischi il codice (CUSA-05749) e' stampato lungo il bordo, inclinato
+# fino a una trentina di gradi: se la piattaforma e' gia' nota quei
 # passaggi vengono subito, prima che il tetto dei secondi li tagli.
-PIATTAFORME_CODICE_CURVO = {"PlayStation 3", "PlayStation 4", "PlayStation 5"}
+# Anche sui dischi PS1/PS2, GameCube, Wii e Xbox il codice segue il bordo
+# (SLES-54994 su Horsez esce solo a 7 gradi): per tutti i dischi le
+# inclinazioni vengono subito, prima del tetto.
+PIATTAFORME_CODICE_CURVO = {nome for nome, _, supporto_ in PIATTAFORME if supporto_ == DISCO}
 
 
 def _passaggi(piattaforma: Optional[str]) -> tuple:

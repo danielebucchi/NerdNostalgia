@@ -6,7 +6,8 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { compressImage } from "@/lib/image-compress";
 import {
   type Completezza, type Letture, NOMI_COMPLETEZZA, NOMI_TIPO, type Opzioni, type Pezzo, type Regione,
-  type EsitoSalvataggio, type GiocoLotto, type LottoAcquisto, type QualiLeggere, type StatoBlocco, type Tipo, videogiochi,
+  type EsitoSalvataggio, type GiocoLotto, type LottoAcquisto, type QualiLeggere, type StatoBlocco, type Tipo,
+  type VoceCatalogo, videogiochi,
 } from "@/lib/videogiochi";
 
 /* Carico videogiochi: lo scanner delle carte, per i giochi. Un pezzo nuovo
@@ -370,6 +371,8 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
   const [completezza, setCompletezza] = useState<Completezza | "">(base.completezza ?? "");
   // Scheda salvata senza codice: quello letto dopo dalle foto, da confermare.
   const [codice, setCodice] = useState(base.codice ?? pezzo.lettura?.codici[0]?.codice ?? "");
+  // Il gioco del codice, dal catalogo: nome ufficiale (spesso in inglese) da usare se si vuole.
+  const [voceCatalogo, setVoceCatalogo] = useState<VoceCatalogo | null>(pezzo.catalogo);
   // Una per riga. Il pezzo nuovo parte da quelle trovate nella descrizione Vinted.
   const [note, setNote] = useState((base.note ?? []).join("\n"));
   const [aggiornaTitolo, setAggiornaTitolo] = useState(true);
@@ -396,9 +399,23 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
     }
   }
 
+  // Dal catalogo: piattaforma e regione dove mancano, il nome se non c'e'.
+  function applicaCatalogo(v: VoceCatalogo) {
+    setVoceCatalogo(v);
+    if (v.piattaforma) setPiattaforma((x) => x || v.piattaforma!);
+    if (v.regione) setRegione((x) => x || v.regione!);
+    setNome((x) => x || v.nome);
+  }
+
+  const dalCodice = () => fai("catalogo", async () => {
+    if (!codice.trim()) throw new Error("Scrivi prima il codice stampato");
+    applicaCatalogo(await videogiochi.catalogo(codice.trim()));
+  });
+
   const leggi = () => fai("leggi", async () => {
     const lotto = tipo === "lotto";
     const r = await videogiochi.leggiCodice(pezzo.id, lotto);
+    if (!lotto && r.pezzo.catalogo) applicaCatalogo(r.pezzo.catalogo);
     onLetture(r.letture);
     const primo = r.letture.codici[0];
     if (lotto) {
@@ -550,8 +567,28 @@ function Editor({ pezzo, opzioni, letture, onLetture, onPezzo }: {
                   onClick={leggi} title="Legge il codice dalle foto (qualche secondo a foto)">
                   {busy === "leggi" ? "Leggo…" : "🔍 Dalle foto"}
                 </button>
+                <button type="button" className="btn btn-ghost ring-1 ring-ink/10 text-xs" disabled={!!busy || !codice.trim()}
+                  onClick={dalCodice} title="Cerca il codice nel catalogo e compila la scheda">
+                  {busy === "catalogo" ? "Cerco…" : "📖 Dal codice"}
+                </button>
               </div>
             </label>
+          )}
+          {voceCatalogo && tipo !== "lotto" && (
+            <div className="sm:col-span-2 rounded-xl bg-mint/20 ring-1 ring-mint-deep/30 px-3 py-2 text-xs text-ink flex flex-wrap items-center gap-2">
+              <span>
+                📖 <strong>{voceCatalogo.titolo}</strong>
+                {voceCatalogo.piattaforma && ` · ${voceCatalogo.piattaforma}`}
+                {voceCatalogo.regione && ` · ${voceCatalogo.regione}`}
+                {voceCatalogo.lingue && <span className="text-ink-soft"> · {voceCatalogo.lingue}</span>}
+              </span>
+              {nome.trim() !== voceCatalogo.nome && (
+                <button type="button" className="btn btn-ghost text-xs ring-1 ring-ink/10"
+                  onClick={() => setNome(voceCatalogo.nome)}>
+                  Usa il nome «{voceCatalogo.nome}»
+                </button>
+              )}
+            </div>
           )}
         </div>
         {letture && letture.codici.length > 1 && (

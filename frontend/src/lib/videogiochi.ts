@@ -63,6 +63,15 @@ export interface StatoBlocco {
   errore: string | null;
 }
 
+/** Il gioco di un codice stampato, dal catalogo: titolo ufficiale (spesso in inglese). */
+export interface VoceCatalogo {
+  nome: string;
+  titolo: string;
+  regione: Regione | null;
+  lingue: string | null;
+  piattaforma: string | null;
+}
+
 export interface LottoAcquisto {
   codice: string;
   titolo: string | null;
@@ -98,6 +107,8 @@ export interface Pezzo {
   attivi?: { count: number; min: number; mediana: number; max: number; url: string; aggiornato: string } | null;
   /** Il lotto d'acquisto da cui viene (es. "L0002"). */
   lotto: string | null;
+  /** Il gioco del codice, dal catalogo (Redump, GameTDB, No-Intro). */
+  catalogo: VoceCatalogo | null;
   vinted_url: string | null;
   vinted_title: string | null;
 }
@@ -167,6 +178,8 @@ export const videogiochi = {
   /** Salva la proposta di tutti i pezzi da completare che ne hanno una pronta. */
   salvaProposte: (lotto = "") => adminApi.post<EsitoSalvataggio>(
     "/api/videogiochi/salva-proposte" + (lotto ? `?lotto=${encodeURIComponent(lotto)}` : ""), {}),
+  /** Il gioco di un codice (404 se non e' nel catalogo). */
+  catalogo: (codice: string) => adminApi.get<VoceCatalogo>(`/api/videogiochi/catalogo?codice=${encodeURIComponent(codice)}`),
   prezzi: (id: number, manuale?: string) =>
     adminApi.post<Pezzo>(`/api/videogiochi/articoli/${id}/prezzi`, { manuale: manuale ?? null }),
 };

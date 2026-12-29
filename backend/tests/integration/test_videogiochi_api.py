@@ -533,3 +533,28 @@ def test_senza_venduti_restano_le_inserzioni_attive(client, admin_headers, db_se
     r = client.post(f"/api/videogiochi/articoli/{a.id}/prezzi", headers=admin_headers, json={})
     assert r.status_code == 200, r.text
     assert r.json()["venduti"] is None and r.json()["attivi"]["count"] == 2
+
+
+def test_catalogo_compila_la_proposta(client, admin_headers, db_session, admin_user):
+    from models.db import Article
+    # Pezzo nuovo (bozza): il nome viene dal catalogo
+    bozza = Article(user_id=admin_user.id, title="Videogioco da catalogare", price=0, status=ArticleStatus.DRAFT,
+                    category_id=_cat(db_session, "giochi"), images=[],
+                    article_metadata={"videogioco_lettura": {"codici": [
+                        {"codice": "SLES-54994", "piattaforma": "PlayStation 2", "regione": "PAL"}]}})
+    # Annuncio Vinted: il nome del titolo resta, il catalogo e' un suggerimento
+    vinted = Article(user_id=admin_user.id, title="Horsez la scuderia nella valle ps2", price=5,
+                     description="Codice: SLES-54994", status=ArticleStatus.PUBLISHED,
+                     category_id=_cat(db_session, "giochi"), images=[])
+    db_session.add_all([bozza, vinted])
+    db_session.commit()
+    p = client.get(f"/api/videogiochi/articoli/{bozza.id}", headers=admin_headers).json()
+    assert p["proposta"]["nome"] == "Pippa Funnell - Ranch Rescue"
+    assert p["catalogo"]["piattaforma"] == "PlayStation 2"
+    p = client.get(f"/api/videogiochi/articoli/{vinted.id}", headers=admin_headers).json()
+    assert p["proposta"]["nome"] == "Horsez la scuderia nella valle"
+    assert p["catalogo"]["nome"] == "Pippa Funnell - Ranch Rescue"
+
+    r = client.get("/api/videogiochi/catalogo?codice=CTR-AEQP-EUR", headers=admin_headers).json()
+    assert r["nome"] == "Ben 10: Omniverse 2" and r["regione"] == "PAL"
+    assert client.get("/api/videogiochi/catalogo?codice=CUSA-00135", headers=admin_headers).status_code == 404
