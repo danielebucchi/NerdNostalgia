@@ -211,15 +211,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Sidebar desktop */}
-      <aside className="hidden md:flex md:flex-col bg-white/60 backdrop-blur-xl border-r border-ink/8 p-6 sticky top-0 h-screen">
+      {/* Alta quanto lo schermo: le voci scorrono dentro (min-h-0 + overflow),
+          logo e fondo (utente, Esci) restano fermi e lo sfondo copre tutto. */}
+      <aside className="hidden md:flex md:flex-col bg-white/60 backdrop-blur-xl border-r border-ink/8 px-6 py-5 sticky top-0 h-screen overflow-hidden">
         <Link href="/" className="display text-xl text-ink block leading-tight mb-1">
           Nerd<span className="text-lilac-ink">.</span>Nostalgia
         </Link>
-        <p className="text-[10px] text-ink-soft uppercase tracking-[0.16em] mb-8">
+        <p className="text-[10px] text-ink-soft uppercase tracking-[0.16em] mb-4">
           Admin panel
         </p>
 
-        <nav className="space-y-1 flex-1">
+        <nav className="space-y-0.5 flex-1 min-h-0 overflow-y-auto -mx-2 px-2">
           {NAV_ITEMS.map((item) => {
             const active = item.exact
               ? pathname === item.href
@@ -230,7 +232,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={
-                  "flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-all duration-200 " +
+                  "flex items-center gap-3 px-3 py-2 rounded-2xl transition-all duration-200 " +
                   (active
                     ? "bg-gradient-to-br from-pink to-lilac-deep text-ink shadow-soft"
                     : "text-ink-soft hover:text-ink hover:bg-white/70")
@@ -243,19 +245,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="mt-8 pt-6 border-t border-ink/10 text-sm">
+        <div className="mt-4 pt-4 border-t border-ink/10 text-sm shrink-0">
           <BottoniPersonalizza personalizza={personalizza} stato={salvaMenu}
             onInizia={() => setPersonalizza(true)} onFine={finePersonalizza} />
-          <p className="text-xs text-ink-soft uppercase tracking-wider mt-4">Loggato come</p>
-          <p className="display text-ink leading-tight mt-1">{user.username}</p>
-          <p className="text-xs text-ink-soft">{user.role}</p>
-          <button
-            type="button"
-            className="btn btn-ghost text-xs mt-4 w-full justify-center"
-            onClick={logout}
-          >
-            Esci
-          </button>
+          <div className="flex items-center justify-between gap-2 mt-3">
+            <p className="text-xs text-ink-soft truncate" title={user.role}>
+              Loggato come <strong className="text-ink">{user.username}</strong>
+            </p>
+            <button type="button" className="btn btn-ghost text-xs px-3 shrink-0" onClick={logout}>
+              Esci
+            </button>
+          </div>
         </div>
       </aside>
 
