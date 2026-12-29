@@ -15,6 +15,16 @@ from utils.session import get_db
 # Chiavi note. `public: True` = esposta su GET /api/settings/public (letta dal
 # frontend senza auth). Le altre sono visibili solo all'admin.
 SETTINGS_SPEC: Dict[str, dict] = {
+    # Le voci del menu admin che non si vogliono vedere (le pagine restano
+    # raggiungibili dall'indirizzo). Si sceglie dal menu stesso ("Personalizza
+    # menu"), non dalla pagina Impostazioni: e' "interna".
+    "admin_menu_nascoste": {
+        "default": "/admin/carico-carte,/admin/vendite,/admin/spese",
+        "public": False,
+        "interna": True,
+        "label": "Pagine nascoste dal menu admin",
+        "help": "Indirizzi separati da virgola (es. /admin/spese). Si cambia da «Personalizza menu».",
+    },
     "paypal_me": {
         "default": "",
         "public": True,

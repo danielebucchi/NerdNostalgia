@@ -6,15 +6,26 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/admin/AuthProvider";
 import { QuickAddDialog } from "@/components/admin/QuickAddDialog";
 import { useSettings } from "@/lib/settings-context";
+import { adminApi } from "@/lib/admin-api";
+
+// Le voci nascoste dal menu: impostazione "admin_menu_nascoste" del backend
+// (indirizzi separati da virgola; "nessuna" quando si vede tutto, perche'
+// vuoto vuol dire il valore di default). La Dashboard non si nasconde.
+const CHIAVE_NASCOSTE = "admin_menu_nascoste";
+const leggiNascoste = (v: string) => new Set(v.split(",").map((x) => x.trim()).filter((x) => x.startsWith("/admin/")));
 
 const ALL_NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: "📊", exact: true },
   { href: "/admin/andamento", label: "Andamento", icon: "📈" },
   { href: "/admin/articles", label: "Articoli", icon: "🎮" },
+  { href: "/admin/lotti", label: "Lotti", icon: "📦" },
+  { href: "/admin/carico-carte", label: "Carico carte", icon: "🎴" },
   { href: "/admin/scanner-carte", label: "Scanner carte", icon: "🔍" },
   { href: "/admin/condizioni", label: "Controllo condizioni", icon: "🔎" },
   { href: "/admin/videogiochi", label: "Carico videogiochi", icon: "🕹" },
   { href: "/admin/ordini", label: "Ordini", icon: "📥", requiresPayments: true },
+  { href: "/admin/vendite", label: "Vendite", icon: "💰" },
+  { href: "/admin/spese", label: "Spese", icon: "💸" },
   { href: "/admin/incassi", label: "Incassi", icon: "🧾" },
   { href: "/admin/codici-sconto", label: "Codici sconto", icon: "🎟" },
   { href: "/admin/inquiries", label: "Richieste", icon: "💬" },
@@ -44,9 +55,43 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const { paymentsEnabled } = useSettings();
 
-  const NAV_ITEMS = ALL_NAV_ITEMS.filter(
+  const [nascoste, setNascoste] = useState<Set<string>>(new Set());
+  const [personalizza, setPersonalizza] = useState(false);
+  const [salvaMenu, setSalvaMenu] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    adminApi.get<{ key: string; effective: string }[]>("/api/settings/")
+      .then((tutte) => {
+        const v = tutte.find((x) => x.key === CHIAVE_NASCOSTE);
+        if (v) setNascoste(leggiNascoste(v.effective));
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const DISPONIBILI = ALL_NAV_ITEMS.filter(
     (item) => !item.requiresPayments || paymentsEnabled,
   );
+  const NAV_ITEMS = personalizza ? DISPONIBILI : DISPONIBILI.filter((item) => item.exact || !nascoste.has(item.href));
+
+  function cambiaVisibile(href: string) {
+    setNascoste((n) => {
+      const nuove = new Set(n);
+      if (nuove.has(href)) nuove.delete(href);
+      else nuove.add(href);
+      return nuove;
+    });
+  }
+
+  async function finePersonalizza() {
+    setSalvaMenu("Salvo…");
+    try {
+      await adminApi.put("/api/settings/", { values: { [CHIAVE_NASCOSTE]: [...nascoste].join(",") || "nessuna" } });
+      setPersonalizza(false);
+      setSalvaMenu(null);
+    } catch (e) {
+      setSalvaMenu(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   // FAB contestuale (solo mobile): l'azione "aggiungi" della pagina corrente.
   type FabConfig = {
@@ -130,6 +175,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               const active = item.exact
                 ? pathname === item.href
                 : pathname.startsWith(item.href);
+              if (personalizza) return <VoceDaScegliere key={item.href} item={item} visibile={item.exact || !nascoste.has(item.href)} onCambia={cambiaVisibile} />;
               return (
                 <Link
                   key={item.href}
@@ -147,7 +193,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               );
             })}
             <div className="pt-4 mt-2 border-t border-ink/10 text-sm">
-              <p className="text-xs text-ink-soft">
+              <BottoniPersonalizza personalizza={personalizza} stato={salvaMenu}
+                onInizia={() => setPersonalizza(true)} onFine={finePersonalizza} />
+              <p className="text-xs text-ink-soft mt-3">
                 Loggato come <strong className="text-ink">{user.username}</strong>
               </p>
               <button
@@ -176,6 +224,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             const active = item.exact
               ? pathname === item.href
               : pathname.startsWith(item.href);
+            if (personalizza) return <VoceDaScegliere key={item.href} item={item} visibile={item.exact || !nascoste.has(item.href)} onCambia={cambiaVisibile} />;
             return (
               <Link
                 key={item.href}
@@ -195,7 +244,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-8 pt-6 border-t border-ink/10 text-sm">
-          <p className="text-xs text-ink-soft uppercase tracking-wider">Loggato come</p>
+          <BottoniPersonalizza personalizza={personalizza} stato={salvaMenu}
+            onInizia={() => setPersonalizza(true)} onFine={finePersonalizza} />
+          <p className="text-xs text-ink-soft uppercase tracking-wider mt-4">Loggato come</p>
           <p className="display text-ink leading-tight mt-1">{user.username}</p>
           <p className="text-xs text-ink-soft">{user.role}</p>
           <button
@@ -283,6 +334,47 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <QuickAddDialog open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
+    </div>
+  );
+}
+
+type VoceMenu = (typeof ALL_NAV_ITEMS)[number];
+
+/** Una voce del menu in "Personalizza menu": spunta = si vede. */
+function VoceDaScegliere({ item, visibile, onCambia }: {
+  item: VoceMenu;
+  visibile: boolean;
+  onCambia: (href: string) => void;
+}) {
+  return (
+    <label className={`flex items-center gap-3 px-3 py-2 rounded-2xl ${item.exact ? "opacity-60" : "cursor-pointer hover:bg-white/70"}`}>
+      <input type="checkbox" className="accent-lilac-deep h-4 w-4" checked={visibile} disabled={item.exact}
+        onChange={() => onCambia(item.href)} aria-label={`Mostra ${item.label} nel menu`} />
+      <span className="text-lg w-6 text-center">{item.icon}</span>
+      <span className={`font-semibold text-sm ${visibile ? "text-ink" : "text-ink-soft line-through"}`}>{item.label}</span>
+    </label>
+  );
+}
+
+function BottoniPersonalizza({ personalizza, stato, onInizia, onFine }: {
+  personalizza: boolean;
+  stato: string | null;
+  onInizia: () => void;
+  onFine: () => void;
+}) {
+  if (!personalizza) {
+    return (
+      <button type="button" className="btn btn-ghost text-xs w-full justify-center" onClick={onInizia}
+        title="Scegli quali pagine vedere nel menu (restano raggiungibili dall'indirizzo)">
+        ✏️ Personalizza menu
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-ink-soft">Togli la spunta alle pagine da nascondere: restano raggiungibili dall&apos;indirizzo.</p>
+      <button type="button" className="btn btn-primary text-xs w-full justify-center" onClick={onFine}>✓ Fatto</button>
+      {stato && <p className="text-xs text-ink-soft">{stato}</p>}
     </div>
   );
 }

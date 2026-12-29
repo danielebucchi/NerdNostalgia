@@ -67,3 +67,15 @@ def test_empty_value_falls_back_to_default(client, admin_headers):
         json={"values": {"article_description_footer": ""}},
     )
     assert client.get("/api/settings/public").json()["article_description_footer"] == "Spedizione tracciata in tutta Italia"
+
+
+def test_menu_admin_nascoste_interna_con_default(client, admin_headers):
+    """Le pagine nascoste dal menu: impostazione "interna" (non si vede nella
+    pagina Impostazioni), col default delle pagine tolte a novembre."""
+    voci = {e["key"]: e for e in client.get("/api/settings/", headers=admin_headers).json()}
+    menu = voci["admin_menu_nascoste"]
+    assert menu["interna"] is True and menu["public"] is False
+    assert "/admin/spese" in menu["effective"] and "/admin/lotti" not in menu["effective"]
+    r = client.put("/api/settings/", headers=admin_headers, json={"values": {"admin_menu_nascoste": "nessuna"}})
+    assert {e["key"]: e for e in r.json()}["admin_menu_nascoste"]["effective"] == "nessuna"
+    assert "admin_menu_nascoste" not in client.get("/api/settings/public").json()

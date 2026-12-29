@@ -12,6 +12,7 @@ interface SettingEntry {
   public: boolean;
   label: string;
   help: string | null;
+  interna?: boolean;
 }
 
 export default function AdminSettingsPage() {
@@ -26,8 +27,10 @@ export default function AdminSettingsPage() {
     adminApi
       .get<SettingEntry[]>("/api/settings/")
       .then((data) => {
-        setEntries(data);
-        setDraft(Object.fromEntries(data.map((e) => [e.key, e.value])));
+        // Le "interne" si cambiano altrove (es. il menu da «Personalizza menu»).
+        const visibili = data.filter((e) => !e.interna);
+        setEntries(visibili);
+        setDraft(Object.fromEntries(visibili.map((e) => [e.key, e.value])));
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false));
@@ -47,8 +50,9 @@ export default function AdminSettingsPage() {
       const updated = await adminApi.put<SettingEntry[]>("/api/settings/", {
         values: changed,
       });
-      setEntries(updated);
-      setDraft(Object.fromEntries(updated.map((e) => [e.key, e.value])));
+      const visibili = updated.filter((e) => !e.interna);
+      setEntries(visibili);
+      setDraft(Object.fromEntries(visibili.map((e) => [e.key, e.value])));
       setSavedAt(Date.now());
       setTimeout(() => setSavedAt(null), 2500);
     } catch (err) {

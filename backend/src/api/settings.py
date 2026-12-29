@@ -26,6 +26,8 @@ class SettingEntry(BaseModel):
     public: bool
     label: str
     help: Optional[str] = None
+    # Si cambia da un'altra parte del pannello, non dalla pagina Impostazioni.
+    interna: bool = False
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -55,6 +57,7 @@ def list_settings(
             public=spec["public"],
             label=spec["label"],
             help=spec.get("help"),
+            interna=bool(spec.get("interna")),
         ))
     return out
 
