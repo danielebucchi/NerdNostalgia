@@ -242,16 +242,32 @@ export default function NewLotPage() {
 
       {step !== 4 && (
         <div className="flex justify-between mt-5">
-          {step > 1 ? (
+          <div className="flex gap-2">
+            {/* Esce senza creare niente; se c'e' qualcosa di scritto lo chiede. */}
             <button
               type="button"
-              onClick={() => setStep(step - 1)}
+              onClick={() => {
+                const scritto = meta.title.trim() || meta.total_cost || items.some((i) => i.title.trim());
+                if (!scritto || confirm("Annullare il nuovo lotto? Quello che hai scritto si perde.")) {
+                  router.push("/admin/lotti");
+                }
+              }}
               disabled={busy}
               className="btn btn-ghost text-sm"
             >
-              ← Indietro
+              ✕ Annulla
             </button>
-          ) : <span />}
+            {step > 1 && (
+              <button
+                type="button"
+                onClick={() => setStep(step - 1)}
+                disabled={busy}
+                className="btn btn-ghost text-sm"
+              >
+                ← Indietro
+              </button>
+            )}
+          </div>
           {step < 3 && (
             <button
               type="button"
