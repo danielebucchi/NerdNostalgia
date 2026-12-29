@@ -88,6 +88,15 @@ const LINGUE = [
   { code: "es", label: "Spagnolo" },
 ];
 
+/** La ricerca dei venduti su Terapeak (eBay Seller Hub > Ricerca), come
+ *  la fa il sito per eBay: nome e codice stampato, o numero ed espansione
+ *  (backend card_pricing.ebay_query). */
+function terapeakUrl(c: { name: string; printed_code?: string | null; card_number?: string | null; collection?: string | null }): string {
+  const parti = [c.name, c.printed_code || c.card_number, c.printed_code ? null : c.collection].filter(Boolean);
+  const q = encodeURIComponent(parti.join(" "));
+  return `https://www.ebay.it/sh/research?marketplace=EBAY-IT&keywords=${q}&dayRange=90&tabName=SOLD`;
+}
+
 const eur = (v: string | number | null | undefined) =>
   v == null || v === "" ? "—" : `€${Number(v).toFixed(2)}`;
 
@@ -2376,6 +2385,14 @@ function RigaCarta({
       <button type="button" className="text-[11px] underline text-lilac-ink py-1" onClick={() => apriVenduti().catch((e) => setNota(msg(e)))}>
         venduti ↗
       </button>
+      {/* Terapeak (Seller Hub > Ricerca): i venduti eBay degli ultimi 90
+          giorni, gia' cercati. eBay non li da' via API ai piccoli venditori:
+          il prezzo letto si scrive nei venduti a mano. */}
+      <a href={terapeakUrl(c)} target="_blank" rel="noopener noreferrer"
+        className="ml-2 text-[11px] underline text-lilac-ink py-1"
+        title="Venduti eBay degli ultimi 90 giorni su Terapeak (Seller Hub)">
+        Terapeak ↗
+      </a>
       {/* Quanto chiedono gli altri su eBay (inserzioni attive in Italia):
           un riferimento accanto ai venduti, non entra nel suggerito. */}
       {c.ebay_attivi && (
