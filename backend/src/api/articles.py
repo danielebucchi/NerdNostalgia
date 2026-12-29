@@ -993,10 +993,17 @@ def update_vinted_sync(
             detail=f"Articolo con ID {article_id} non trovato",
         )
     era_venduto = article.status == ArticleStatus.SOLD
+    stato = VintedStatus(payload.vinted_status.value)
+    # Il link dice gia' se l'annuncio c'e': con il link e' in vendita, senza
+    # non piu' (il venduto lo si sceglie a mano e il link non lo cambia).
+    if (payload.vinted_url or "").strip() and stato == VintedStatus.NOT_LISTED:
+        stato = VintedStatus.LISTED
+    elif not (payload.vinted_url or "").strip() and stato == VintedStatus.LISTED and "vinted_url" in payload.model_fields_set:
+        stato = VintedStatus.NOT_LISTED
     try:
         article_helper.set_vinted(
             article,
-            VintedStatus(payload.vinted_status.value),
+            stato,
             payload.vinted_url,
             payload.vinted_price,
         )

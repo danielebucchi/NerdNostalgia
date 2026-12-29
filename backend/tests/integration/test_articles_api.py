@@ -503,3 +503,19 @@ def test_migliore_per_carta_senza_doppioni_su_vinted(client, admin_headers, admi
                    params={"migliore_per_carta": True, "unlinked": "vinted", "limit": 100})
     assert [a["id"] for a in r.json()["items"]] == [squirtle_ex]
     assert r.json()["total"] == 1
+
+
+def test_link_vinted_vuol_dire_in_vendita(client, admin_headers, admin_user):
+    """Col link l'annuncio c'e': lo stato diventa "in vendita" senza
+    sceglierlo; tolto il link non lo e' piu'. Il venduto non lo tocca."""
+    art = _make(client, admin_headers, admin_user, "Zelda Game Boy", 10)
+    r = client.patch(f"/api/articles/{art['id']}/vinted", headers=admin_headers, json={
+        "vinted_status": "NOT_LISTED", "vinted_url": "https://www.vinted.it/items/123-zelda"})
+    assert r.status_code == 200, r.text
+    assert r.json()["vinted_status"] == "LISTED"
+    r = client.patch(f"/api/articles/{art['id']}/vinted", headers=admin_headers, json={
+        "vinted_status": "LISTED", "vinted_url": ""})
+    assert r.json()["vinted_status"] == "NOT_LISTED"
+    r = client.patch(f"/api/articles/{art['id']}/vinted", headers=admin_headers, json={
+        "vinted_status": "SOLD", "vinted_url": "https://www.vinted.it/items/123-zelda"})
+    assert r.json()["vinted_status"] == "SOLD"
