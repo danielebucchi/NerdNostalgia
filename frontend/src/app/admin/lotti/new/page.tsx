@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { adminApi } from "@/lib/admin-api";
 import { compressImage } from "@/lib/image-compress";
+import { parseBulkText, type ParsedRow } from "@/lib/lotti-incolla";
 import { uploadWithRetry } from "@/lib/upload-retry";
 import { useCategories } from "@/lib/useCategories";
 import { usePlatforms } from "@/lib/usePlatforms";
@@ -25,6 +26,8 @@ interface DraftItem {
   card_collection: string;
   card_number: string;
   card_finish: string;
+  /** Note del pezzo (es. il codice stampato), anche dalle righe incollate. */
+  notes: string;
   /** Foto scattate/scelte prima del submit; upload dopo la creazione item. */
   photos: File[];
 }
@@ -40,7 +43,23 @@ function newDraftItem(): DraftItem {
     card_collection: "",
     card_number: "",
     card_finish: "",
+    notes: "",
     photos: [],
+  };
+}
+
+/** Una riga incollata (formato di lib/lotti-incolla) come pezzo del lotto. */
+function daRigaIncollata(r: ParsedRow): DraftItem {
+  return {
+    ...newDraftItem(),
+    title: r.title,
+    category_id: r.category_id != null ? String(r.category_id) : "",
+    quantity: r.quantity,
+    cost: r.cost != null ? String(r.cost) : "",
+    list_price: r.list_price != null ? String(r.list_price) : "",
+    card_collection: r.card_collection ?? "",
+    card_number: r.card_number ?? "",
+    notes: r.notes ?? "",
   };
 }
 
@@ -123,6 +142,7 @@ export default function NewLotPage() {
           card_collection: it.card_collection.trim() || null,
           card_number: it.card_number.trim() || null,
           card_finish: it.card_finish.trim() || null,
+          notes: it.notes.trim() || null,
         };
         const created = await adminApi.post<{ id: number }>("/api/inventory/", itemPayload);
         createdIds.push(created.id);
@@ -198,6 +218,8 @@ export default function NewLotPage() {
           removeItem={removeItem}
           duplicateItem={duplicateItem}
           addItem={() => setItems([...items, newDraftItem()])}
+          // Le righe vuote (senza titolo) lasciano il posto a quelle incollate.
+          aggiungiRighe={(nuove) => setItems([...items.filter((i) => i.title.trim()), ...nuove.map(daRigaIncollata)])}
         />
       )}
 
@@ -344,7 +366,7 @@ function Step1({ meta, setMeta, platformNames }: { meta: any; setMeta: (m: any) 
 }
 
 function Step2({
-  items, categories, updateItem, removeItem, duplicateItem, addItem,
+  items, categories, updateItem, removeItem, duplicateItem, addItem, aggiungiRighe,
 }: {
   items: DraftItem[];
   categories: Category[];
@@ -352,13 +374,45 @@ function Step2({
   removeItem: (id: string) => void;
   duplicateItem: (id: string) => void;
   addItem: () => void;
+  aggiungiRighe: (righe: ParsedRow[]) => void;
 }) {
+  const [incolla, setIncolla] = useState(false);
+  const [testo, setTesto] = useState("");
+  const righe = parseBulkText(testo, categories);
   return (
     <div className="card p-5">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between mb-3 gap-2">
         <h2 className="display text-lg text-ink">2. Aggiungi item</h2>
-        <button type="button" onClick={addItem} className="btn btn-ghost text-xs">+ Riga</button>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setIncolla((v) => !v)} className="btn btn-ghost text-xs"
+            title="Incolla tante righe in un colpo (da Excel o testo)">
+            📥 Incolla righe
+          </button>
+          <button type="button" onClick={addItem} className="btn btn-ghost text-xs">+ Riga</button>
+        </div>
       </div>
+      {incolla && (
+        <div className="rounded-xl bg-ink/[0.03] p-3 mb-3 space-y-2">
+          <p className="text-xs text-ink-soft">
+            Una riga per pezzo, colonne separate da tab, punto e virgola o virgola:
+            <strong> titolo</strong>; categoria; costo; listino; quantità; collezione; numero; note. Serve solo il
+            titolo; la prima riga può essere l&apos;intestazione.
+          </p>
+          <textarea className="input h-32 font-mono text-xs" value={testo} onChange={(e) => setTesto(e.target.value)}
+            placeholder={"Titolo;Categoria;Costo;Listino;Qty;Collezione;Numero;Note\nShark Tale GameCube;Giochi;;;1;;;"} />
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn btn-primary text-xs" disabled={!righe.length}
+              onClick={() => { aggiungiRighe(righe); setTesto(""); setIncolla(false); }}>
+              Aggiungi {righe.length} righ{righe.length === 1 ? "a" : "e"}
+            </button>
+            {righe.some((r) => r.category_hint) && (
+              <span className="text-xs text-pink-ink">
+                Categorie non riconosciute (restano vuote): {[...new Set(righe.map((r) => r.category_hint).filter(Boolean))].join(", ")}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       <p className="text-xs text-ink-soft mb-3">
         Solo le righe con un titolo verranno create. Lascia <em>costo</em> vuoto se vuoi
         farlo distribuire automaticamente dal costo totale del lotto allo step 3.
