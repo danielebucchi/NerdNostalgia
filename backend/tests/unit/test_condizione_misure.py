@@ -44,6 +44,27 @@ def test_ritaglio_dentro_la_carta_non_si_misura():
     assert cm.stima({"retro": m})["condizione"] is None
 
 
+def test_bordo_sbiancato_tutto_intorno_si_misura_ancora():
+    """Carta consumata: lo spigolo e' sbiancato su tutti i lati. Prima il
+    bordo blu sembrava mancare ("ritaglio dentro la carta") e la stima
+    ripiegava su Near Mint (Blaine's Kangaskhan, dicembre 2026)."""
+    img = _retro()
+    d = ImageDraw.Draw(img)
+    m0, w, h, f = 30, 630, 880, 14
+    for box in ((m0, m0, m0 + w - 1, m0 + f), (m0, m0 + h - f, m0 + w - 1, m0 + h - 1),
+                (m0, m0, m0 + f, m0 + h - 1), (m0 + w - f, m0, m0 + w - 1, m0 + h - 1)):
+        d.rectangle(box, fill=(230, 230, 235))
+    m = cm.misura_retro(img)
+    assert m["affidabile"], m
+    assert cm.stima({"retro": m})["condizione"] == "Played"
+
+
+def test_ritaglio_vero_resta_non_misurabile_anche_col_salto():
+    """Il salto dello spigolo non scambia per bordo l'interno della carta."""
+    retro = _retro(margine=0).crop((70, 30, 560, 850))
+    assert cm.misura_retro(retro)["affidabile"] is False
+
+
 def test_scansione_troppo_piccola():
     assert cm.misura_retro(_retro().resize((200, 280)))["affidabile"] is False
 
@@ -73,3 +94,12 @@ def test_il_riquadro_della_carta_esclude_lo_sfondo():
     q = m["riquadri"]["retro"]
     assert (q["x0"], q["y0"], q["w"], q["h"]) == (30, 30, 690, 940)
     assert q["x1"] == 30 + 630 - 1 and q["y1"] == 30 + 880 - 1
+
+
+def test_retro_non_misurabile_niente_near_mint_di_ripiego():
+    """Senza misura la condizione la sceglie una persona: la stima resta vuota."""
+    from utils import card_features as cf
+    fronte = Image.new("RGB", (690, 940), (200, 120, 90))
+    retro = _retro(margine=0).crop((40, 30, 590, 850))
+    out = cf.condizione_pokemon(fronte, retro)
+    assert out["value"] is None and "a mano" in out["reason"]

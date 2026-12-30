@@ -27,6 +27,9 @@ ANGOLO = 0.08              # lato del riquadro d'angolo, idem
 # Bordo blu del retro, in frazione: ~0.10-0.15 della larghezza ai lati,
 # ~0.035-0.06 dell'altezza sopra e sotto. Molto meno: ritaglio dentro la carta.
 BORDO_MIN_LATO, BORDO_MIN_ALTO = 0.07, 0.02
+# Carta consumata: lo spigolo sbiancato, fino a questa frazione del lato
+# corto, non vuol dire che il bordo blu manchi.
+SPIGOLO_SBIANCATO, PIXEL_DI_FILA = 0.03, 3
 
 
 def _hsv(rgb: np.ndarray):
@@ -74,14 +77,28 @@ def _sbiancamento(chiaro: np.ndarray) -> Dict[str, float]:
             "angolo_peggiore": max(angoli.values())}
 
 
-def _corsa(maschera_riga: np.ndarray) -> int:
+def _corsa(maschera_riga: np.ndarray, salto: int = 0) -> int:
     """Quanti pixel dal bordo verso l'interno resta il colore del bordo
-    (tollera qualche pixel diverso proprio sullo spigolo)."""
-    n = 0
+    (tollera qualche pixel diverso proprio sullo spigolo). Su una carta
+    consumata lo spigolo e' sbiancato e puntinato di blu, e l'ombra dello
+    scanner lascia qualche pixel scuro: il bordo comincia al primo tratto blu
+    vero (PIXEL_DI_FILA di fila) entro `salto` pixel.
+    Senza, il bordo di una carta rovinata sembrava mancare ("ritaglio dentro
+    la carta") e la stima ripiegava su Near Mint (dicembre 2026: 37 carte su
+    150 della collezione, quasi tutte Played e Poor)."""
+    n, di_fila, iniziata = 0, 0, False
     for i, px in enumerate(maschera_riga):
-        if px or i < 4:
+        if iniziata:
+            if not px:
+                break
             n = i + 1
-        else:
+            continue
+        di_fila = di_fila + 1 if px else 0
+        if di_fila >= PIXEL_DI_FILA:
+            iniziata, n = True, i + 1
+        elif i < 4:
+            n = i + 1
+        elif i >= max(salto, 4):
             break
     return n
 
@@ -96,10 +113,11 @@ def misura_retro(img: Image.Image) -> Dict:
     h, s, v = _hsv(carta)
     chiaro = (s < 0.28) & (v > 0.55)
     blu = (h > 195) & (h < 255) & (s > 0.3) & (v < 0.7)
-    L = float(np.median([_corsa(blu[y, :W // 3]) for y in range(H // 3, 2 * H // 3, 5)]))
-    R = float(np.median([_corsa(blu[y, ::-1][:W // 3]) for y in range(H // 3, 2 * H // 3, 5)]))
-    T = float(np.median([_corsa(blu[:H // 3, x]) for x in range(W // 3, 2 * W // 3, 5)]))
-    B = float(np.median([_corsa(blu[::-1, x][:H // 3]) for x in range(W // 3, 2 * W // 3, 5)]))
+    salto = int(min(H, W) * SPIGOLO_SBIANCATO)
+    L = float(np.median([_corsa(blu[y, :W // 3], salto) for y in range(H // 3, 2 * H // 3, 5)]))
+    R = float(np.median([_corsa(blu[y, ::-1][:W // 3], salto) for y in range(H // 3, 2 * H // 3, 5)]))
+    T = float(np.median([_corsa(blu[:H // 3, x], salto) for x in range(W // 3, 2 * W // 3, 5)]))
+    B = float(np.median([_corsa(blu[::-1, x][:H // 3], salto) for x in range(W // 3, 2 * W // 3, 5)]))
     if min(L, R) < BORDO_MIN_LATO * W or min(T, B) < BORDO_MIN_ALTO * H:
         return {"affidabile": False, "motivo": "ritaglio dentro la carta: il bordo blu non c'e' tutto",
                 "bordo_px": (L, R, T, B)}
@@ -159,7 +177,7 @@ def misura(fronte: Optional[Image.Image], retro: Optional[Image.Image], epoca: s
 
 SCALA = ["Near Mint", "Slightly Played", "Moderately Played", "Played"]
 SOGLIE = (0.25, 0.8, 1.6)
-VERSIONE = 2   # 2: anche il riquadro della carta nella scansione
+VERSIONE = 3   # 2: anche il riquadro della carta nella scansione; 3: spigolo sbiancato
 
 
 def punteggio(m: Dict) -> Optional[float]:

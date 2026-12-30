@@ -1057,6 +1057,11 @@ function RigaScan({
   // L'analisi è fatta sulla carta in testa: scegliendone un'altra la si
   // rifà (reverse e timbro si misurano rispetto alla SUA immagine).
   const analisiValida = scan.features?.blueprint_id === scelto?.blueprint_id;
+  // Analisi fatta ma senza stima (retro non misurabile) e nessuno che dica la
+  // condizione: il menu mostra Near Mint, ma e' solo il valore di partenza.
+  const senzaStima = !!scan.features?.condition && !scan.features.condition.value
+    && !scan.ocr.from_filename?.condizione && !imp.condizione && !scan.ocr.condition_forced
+    && !toccati.has("condition");
   useEffect(() => {
     if (!scelto || scan.features?.blueprint_id === scelto.blueprint_id) return;
     let vivo = true;
@@ -1341,12 +1346,16 @@ function RigaScan({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <select className="input py-1 text-sm w-auto" value={condizione}
+          <select className={"input py-1 text-sm w-auto" + (senzaStima ? " ring-2 ring-pink-deep/60" : "")}
+            value={condizione}
             onChange={(e) => { setCondizione(e.target.value); tocca("condition"); }} aria-label="Condizione">
             {CONDIZIONI.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
+          {senzaStima && (
+            <span className="text-xs font-semibold text-pink-ink">⚠ condizione da scegliere: la stima non c&apos;è</span>
+          )}
           <label className="flex items-center gap-1 text-ink-soft">
             Qtà
             <input

@@ -344,13 +344,17 @@ def condizione_pokemon(fronte: Image.Image, retro: Image.Image) -> Dict[str, Any
     retro e bordo giallo del fronte), tarata sul catalogo. Sulle carte gia'
     in collezione coincide con la condizione data a mano il 64% delle volte
     contro il 41% di `condition` (dicembre 2026). Se il retro non si misura
-    (ritaglio dentro la carta) si torna a `condition`."""
+    (ritaglio dentro la carta) la stima non c'e': l'usura generica di
+    `condition` resta come indizio, ma la condizione la sceglie una persona
+    (dava Near Mint proprio alle carte piu' rovinate, il cui bordo sbiancato
+    sembrava mancare)."""
     from utils import condizione_misure as cm
     m = cm.misura(fronte, retro, "medio")
     st = cm.stima(m)
     if st["condizione"] is None:
         out = condition(fronte, retro)
-        out["reason"] = f"{st['motivo']}: stima dall'usura generica"
+        out["value"] = None
+        out["reason"] = f"{st['motivo']}: condizione da scegliere a mano"
         return out
     retro_m = m.get("retro") or {}
     return {"value": st["condizione"], "reason": st["motivo"], "measures": m, "calibrated": True,
