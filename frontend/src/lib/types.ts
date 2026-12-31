@@ -10,6 +10,13 @@ export interface Variante {
   price: number;
   condition: string | null;
   language: string | null;
+  reverse?: boolean;
+  first_edition?: boolean;
+}
+
+/** "1ª edizione", "Reverse" o "" (la versione normale). */
+export function versioneVariante(v: Pick<Variante, "reverse" | "first_edition">): string {
+  return [v.first_edition ? "1ª edizione" : "", v.reverse ? "Reverse" : ""].filter(Boolean).join(" ");
 }
 
 export interface Category {

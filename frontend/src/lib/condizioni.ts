@@ -5,7 +5,11 @@
  * "Excellent", che vende di più ed è la stessa fascia (eBay: "Lightly
  * played (Excellent)").
  */
-const VETRINA: Record<string, string> = { "Slightly Played": "Excellent" };
+const VETRINA: Record<string, string> = {
+  "Slightly Played": "Excellent",
+  // Le sigle delle copie in vendita (backend utils/price_guide.SIGLA)
+  NM: "Near Mint", SP: "Excellent", MP: "Moderately Played", PL: "Played", PO: "Poor",
+};
 
 export function condizioneVetrina(condizione: string): string {
   return VETRINA[condizione] ?? condizione;

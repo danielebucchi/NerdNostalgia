@@ -1,4 +1,5 @@
 import type { Article } from "@/lib/types";
+import { condizioneVetrina } from "@/lib/condizioni";
 
 const LINGUE: Record<string, string> = {
   it: "Italiano", en: "Inglese", fr: "Francese", de: "Tedesco", es: "Spagnolo",
@@ -48,7 +49,7 @@ export function dettagliCarta(
   a: Pick<Article, "card_condition" | "card_language" | "card_reverse" | "card_first_edition">,
 ): string[] {
   return [
-    a.card_condition ?? "",
+    a.card_condition ? condizioneVetrina(a.card_condition) : "",
     a.card_language ? nomeLingua(a.card_language) : "",
     a.card_reverse ? "Reverse" : "",
     a.card_first_edition ? "1ª edizione" : "",

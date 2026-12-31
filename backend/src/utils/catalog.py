@@ -18,8 +18,8 @@ cosa vede chi cerca:
 Per filtrare servono poche colonne, lette per tutti gli articoli pubblicati;
 gli articoli completi si caricano solo per la pagina richiesta.
 
-Le copie della stessa carta (stessa carta CardTrader, lingua, reverse e
-prima edizione: cambia solo la condizione) si vedono come una scheda sola,
+Le copie della stessa carta (stessa carta CardTrader, in qualunque
+condizione, lingua e versione) si vedono come una scheda sola,
 con le varianti fra cui scegliere; dietro restano articoli separati, ognuno
 col suo prezzo, e si compra il singolo articolo. Il totale e i conteggi dei
 filtri contano le schede.
@@ -82,13 +82,12 @@ ORDINE_CONDIZIONI = {c: i for i, c in enumerate(
     ("Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Poor"))}
 
 
-def chiave_gruppo(id_: int, blueprint: Optional[int], lingua: Optional[str], reverse: bool,
-                  prima_edizione: bool) -> str:
-    """Le copie della stessa carta, stessa lingua e stessa versione: un
-    gruppo. Senza blueprint ogni articolo fa gruppo a se'."""
-    if not blueprint:
-        return f"id:{id_}"
-    return f"bp:{blueprint}:{(lingua or '').lower()}:{int(bool(reverse))}:{int(bool(prima_edizione))}"
+def chiave_gruppo(id_: int, blueprint: Optional[int]) -> str:
+    """Le copie della stessa carta: un gruppo, in qualunque condizione,
+    lingua e versione (reverse, prima edizione). Su CardTrader sono
+    proprieta' della copia: la carta e' la stessa. Senza blueprint ogni
+    articolo fa gruppo a se'."""
+    return f"bp:{blueprint}" if blueprint else f"id:{id_}"
 
 
 # Un numero di carta come lo scrive chi cerca: "005/025", "223/197", "223",
@@ -158,7 +157,7 @@ def _righe(db: Session) -> List[_Riga]:
             espansione=(espansione or "").strip() or None, condizione_carta=cond_carta or None,
             lingua=(lingua or "").strip().lower() or None, prima_edizione=bool(prima), reverse=bool(rev),
             numero=numero, blueprint=blueprint,
-            gruppo=chiave_gruppo(id_, blueprint, lingua, rev, prima),
+            gruppo=chiave_gruppo(id_, blueprint),
         ))
     return righe
 
@@ -216,12 +215,16 @@ def _conta(righe: List[_Riga], f: Filtri, dim: str, chiave) -> Tuple[Dict[str, i
 
 
 def _ordinate(gruppo: List["_Riga"]) -> List["_Riga"]:
-    return sorted(gruppo, key=lambda r: (ORDINE_CONDIZIONI.get(r.condizione_carta or "", 99), r.price, r.id))
+    # Dalla condizione migliore; a parita', prima la versione normale e
+    # l'italiano.
+    return sorted(gruppo, key=lambda r: (ORDINE_CONDIZIONI.get(r.condizione_carta or "", 99),
+                                         r.prima_edizione, r.reverse, r.lingua != "it", r.price, r.id))
 
 
 def _variante(a: Article, r: "_Riga") -> dict:
     return {"id": a.id, "title": a.title, "price": float(a.price or 0),
-            "condition": r.condizione_carta, "language": r.lingua}
+            "condition": r.condizione_carta, "language": r.lingua,
+            "reverse": r.reverse, "first_edition": r.prima_edizione}
 
 
 def varianti(db: Session, article: Article) -> List[dict]:

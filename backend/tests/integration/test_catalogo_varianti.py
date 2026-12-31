@@ -30,16 +30,20 @@ def test_copie_della_stessa_carta_una_scheda(client, db_session, admin_user):
     nm = _carta(db_session, admin_user, "Near Mint", 5)
     mp = _carta(db_session, admin_user, "Moderately Played", 2)
     ex = _carta(db_session, admin_user, "Slightly Played", 3)
-    inglese = _carta(db_session, admin_user, "Near Mint", 6, lingua="en")   # altra lingua: altra scheda
+    inglese = _carta(db_session, admin_user, "Near Mint", 6, lingua="en")   # altra lingua: stessa scheda
+    reverse = _carta(db_session, admin_user, "Near Mint", 9, card_reverse=True)    # anche le versioni
+    prima = _carta(db_session, admin_user, "Near Mint", 20, card_first_edition=True)
     altra = _carta(db_session, admin_user, "Near Mint", 4, bp=2002)
     r = client.get("/api/articles/catalog").json()
-    assert r["total"] == 3
+    assert r["total"] == 2
     per_id = {a["id"]: a for a in r["items"]}
-    assert inglese.id in per_id and altra.id in per_id
-    gruppo = next(a for a in r["items"] if a["id"] in (nm.id, mp.id, ex.id))
-    assert [v["id"] for v in gruppo["variants"]] == [nm.id, ex.id, mp.id]   # dalla condizione migliore
-    assert [v["price"] for v in gruppo["variants"]] == [5.0, 3.0, 2.0]
-    assert per_id[altra.id]["variants"] == [] and per_id[inglese.id]["variants"] == []
+    assert altra.id in per_id
+    gruppo = next(a for a in r["items"] if a["id"] != altra.id)
+    # dalla condizione migliore; a parita' la versione normale e l'italiano
+    assert [v["id"] for v in gruppo["variants"]] == [nm.id, inglese.id, reverse.id, prima.id, ex.id, mp.id]
+    assert [v["language"] for v in gruppo["variants"]][:2] == ["it", "en"]
+    assert [(v["reverse"], v["first_edition"]) for v in gruppo["variants"]][2:4] == [(True, False), (False, True)]
+    assert per_id[altra.id]["variants"] == []
 
 
 def test_ordine_per_prezzo_mostra_la_piu_economica(client, db_session, admin_user):

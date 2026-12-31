@@ -1,12 +1,13 @@
 import Link from "next/link";
-import type { Article } from "@/lib/types";
+import { type Article, versioneVariante } from "@/lib/types";
 import { formatPrice } from "@/lib/api";
 import { CardImageCarousel } from "@/components/CardImageCarousel";
 import { CartButton } from "@/components/CartButton";
 import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { WishlistButton } from "@/components/WishlistButton";
 import { thumbUrlsFor } from "@/lib/images";
-import { dettagliCarta, titoloScheda } from "@/lib/titoli";
+import { dettagliCarta, nomeLingua, titoloScheda } from "@/lib/titoli";
+import { condizioneVetrina } from "@/lib/condizioni";
 import { articlePath } from "@/lib/slug";
 
 const CONDITION_LABEL: Record<Article["condition"], string> = {
@@ -18,15 +19,27 @@ const CONDITION_LABEL: Record<Article["condition"], string> = {
 
 const euro = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
 
+/** "3 condizioni · Italiano", "Excellent · 2 lingue", "3 condizioni · 2 lingue · 2 versioni". */
+function riassuntoVarianti(varianti: NonNullable<Article["variants"]>): string[] {
+  const condizioni = new Set(varianti.map((v) => v.condition ?? ""));
+  const lingue = new Set(varianti.map((v) => v.language ?? ""));
+  const versioni = new Set(varianti.map(versioneVariante));
+  const unaSola = (insieme: Set<string>) => [...insieme][0];
+  return [
+    condizioni.size > 1 ? `${condizioni.size} condizioni` : condizioneVetrina(unaSola(condizioni)),
+    lingue.size > 1 ? `${lingue.size} lingue` : nomeLingua(unaSola(lingue)),
+    versioni.size > 1 ? `${versioni.size} versioni` : unaSola(versioni),
+  ].filter(Boolean);
+}
+
 export function ArticleCard({ article }: { article: Article }) {
-  // La stessa carta in piu' condizioni: una scheda sola, "3 condizioni · da
-  // 2,00 €"; la condizione si sceglie nella pagina (ognuna e' un articolo).
+  // La stessa carta in piu' condizioni o lingue: una scheda sola ("3
+  // condizioni · 2 lingue · da 2,00 €"); si sceglie nella pagina (ognuna e'
+  // un articolo).
   const varianti = article.variants ?? [];
   const piuCondizioni = varianti.length > 1;
   const daPrezzo = piuCondizioni ? Math.min(...varianti.map((v) => v.price)) : null;
-  const dettagli = piuCondizioni
-    ? [`${varianti.length} condizioni`, ...dettagliCarta({ ...article, card_condition: null })]
-    : dettagliCarta(article);
+  const dettagli = piuCondizioni ? riassuntoVarianti(varianti) : dettagliCarta(article);
   return (
     <Link
       href={articlePath(article)}

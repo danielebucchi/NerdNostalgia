@@ -8,6 +8,7 @@ import { thumbUrlFor } from "@/lib/images";
 import { nomeLingua } from "@/lib/titoli";
 import type { Article } from "@/lib/types";
 import { articlePath } from "@/lib/slug";
+import { condizioneVetrina } from "@/lib/condizioni";
 
 const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 
@@ -41,7 +42,7 @@ export function VendutoBox({ copie, guida, blueprint, nome }: {
                     <img src={thumbUrlFor(c.image)} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
                   )}
                   <span className="flex-1 min-w-0 text-sm text-ink">
-                    {[c.condition, c.language ? nomeLingua(c.language) : null].filter(Boolean).join(" · ") || c.title}
+                    {[c.condition ? condizioneVetrina(c.condition) : null, c.language ? nomeLingua(c.language) : null].filter(Boolean).join(" · ") || c.title}
                   </span>
                   <span className="display text-lg text-pink-ink">{euro(c.price)}</span>
                   <span aria-hidden="true" className="text-ink-soft">→</span>

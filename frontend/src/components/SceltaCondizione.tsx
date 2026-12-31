@@ -1,6 +1,8 @@
 import Link from "next/link";
-import type { Variante } from "@/lib/types";
+import { type Variante, versioneVariante } from "@/lib/types";
 import { articlePath } from "@/lib/slug";
+import { condizioneVetrina } from "@/lib/condizioni";
+import { nomeLingua } from "@/lib/titoli";
 
 const euro = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
 
@@ -9,15 +11,26 @@ const euro = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
  * Quella della pagina e' evidenziata; le altre portano alla loro pagina. */
 export function SceltaCondizione({ varianti, attuale }: { varianti: Variante[]; attuale: number }) {
   if (varianti.length < 2) return null;
+  // Lingua e versione si scrivono solo se nel gruppo ce n'e' piu' di una.
+  const piuLingue = new Set(varianti.map((v) => v.language ?? "")).size > 1;
+  const piuVersioni = new Set(varianti.map(versioneVariante)).size > 1;
+  const titolo = ["Condizione", piuLingue && "lingua", piuVersioni && "versione"].filter(Boolean).join(", ")
+    .replace(/, ([^,]*)$/, " e $1");
   return (
     <div className="mb-4">
-      <p className="text-sm font-semibold text-ink mb-2">Condizione</p>
+      <p className="text-sm font-semibold text-ink mb-2">{titolo}</p>
       <ul className="flex flex-wrap gap-2" role="list">
         {varianti.map((v) => {
           const scelta = v.id === attuale;
           const contenuto = (
             <>
-              <span className="block text-sm font-semibold">{v.condition ?? "Copia"}</span>
+              <span className="block text-sm font-semibold">{v.condition ? condizioneVetrina(v.condition) : "Copia"}</span>
+              {(piuLingue || piuVersioni) && (
+                <span className={"block text-xs " + (scelta ? "text-white/90" : "text-ink-soft")}>
+                  {[piuLingue && v.language ? nomeLingua(v.language) : "",
+                    piuVersioni ? versioneVariante(v) || "Normale" : ""].filter(Boolean).join(" · ")}
+                </span>
+              )}
               <span className={"block text-xs " + (scelta ? "text-white/90" : "text-pink-ink")}>{euro(v.price)}</span>
             </>
           );
