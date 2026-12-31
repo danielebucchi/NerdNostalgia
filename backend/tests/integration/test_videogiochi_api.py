@@ -93,7 +93,7 @@ def test_scheda_titolo_e_pubblicazione(client, admin_headers, db_session):
     assert "Codice" not in p["description"]
     assert p["status"] == "PUBLISHED" and p["price"] == 12.0
     assert p["completa"] is True
-    assert p["vinted_title"] == "Tom e Jerry Mousehunt game boy color pal"
+    assert p["vinted_title"] == "Tom e Jerry Mousehunt Game Boy Color"
 
 
 def test_pubblicare_senza_prezzo_no(client, admin_headers):
@@ -157,7 +157,7 @@ def test_prezzi_senza_scheda(client, admin_headers, db_session, admin_user):
 def test_dettaglio_articolo_ha_i_testi_vinted(client, admin_headers, db_session, admin_user):
     a = _da_vinted(db_session, admin_user, game_title="Zelda", game_platform="Game Boy", game_region="PAL")
     r = client.get(f"/api/articles/{a.id}", headers=admin_headers).json()
-    assert r["vinted_title"] == "Zelda game boy pal"
+    assert r["vinted_title"] == "Zelda Game Boy"
     assert r["vinted_description"] == "Zelda Game Boy\nPAL\nTestato e funzionante"
     assert r["game_platform"] == "Game Boy"
     assert r["vinted_price_suggested"] is not None
@@ -200,7 +200,7 @@ def test_lotto(client, admin_headers, db_session, admin_user, monkeypatch):
         {"nome": "Skylanders Giants"}, {"nome": "Skylanders Swap Force"}, {"nome": "Skylanders Spyro's Adventure"},
     ]
     assert "- Skylanders Swap Force\n" in p["description"] and "RVL" not in p["description"]
-    assert p["vinted_title"] == "lotto 3 giochi skylanders wii pal completi"
+    assert p["vinted_title"] == "Lotto 3 giochi Skylanders Wii"
     db_session.refresh(a)
     assert a.category_id == _cat(db_session, "giochi")
 

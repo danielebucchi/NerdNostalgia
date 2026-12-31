@@ -282,12 +282,12 @@ export function EbayPublishBox({
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="block text-xs font-bold uppercase tracking-wider text-ink-soft">Prezzo eBay (€)</span>
-              <input type="number" min={1} step={1} inputMode="numeric" className="input mt-1 !w-28 text-lg"
+              <input type="text" inputMode="decimal" className="input mt-1 !w-28 text-lg"
                 value={prezzo} onChange={(e) => setPrezzo(e.target.value)}
                 placeholder={info?.price_suggested != null ? String(info.price_suggested) : "€"} aria-label="Prezzo eBay" />
               <span className="block text-[11px] text-ink-soft mt-1">
                 Suggerito {eur(info?.price_suggested ?? null)} (commissione eBay e regola delle carte)
-                {info?.price_suggested != null && Number(prezzo) !== info.price_suggested && (
+                {info?.price_suggested != null && Number(prezzo.replace(",", ".")) !== info.price_suggested && (
                   <>
                     {" · "}
                     <button type="button" className="underline" onClick={() => setPrezzo(String(info.price_suggested))}>

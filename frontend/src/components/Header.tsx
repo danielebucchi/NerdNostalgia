@@ -175,6 +175,9 @@ export async function Footer() {
           <Link href="/gift-card" className="hover:text-lilac-ink hover:underline">
             Gift card
           </Link>
+          <Link href="/recensioni" className="hover:text-lilac-ink hover:underline">
+            Recensioni
+          </Link>
           <Link href="/condizioni-carte" className="hover:text-lilac-ink hover:underline">
             Condizioni delle carte
           </Link>

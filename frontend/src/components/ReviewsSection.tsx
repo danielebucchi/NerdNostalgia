@@ -64,6 +64,11 @@ export async function ReviewsSection() {
       </div>
 
       <ReviewsCarousel reviews={reviews} />
+      <p className="text-center mt-3">
+        <Link href="/recensioni" className="text-sm font-semibold text-lilac-ink underline underline-offset-2">
+          Leggi tutte le recensioni →
+        </Link>
+      </p>
 
       {/* Art. 22, c. 4-bis, Codice del Consumo: chi mostra recensioni dice se
           e come verifica che vengano da clienti veri. */}

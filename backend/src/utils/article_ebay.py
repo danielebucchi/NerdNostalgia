@@ -105,10 +105,10 @@ def ebay_price_auto(db: Session, article: Article) -> float:
 
 
 def ebay_price(db: Session, article: Article) -> float:
-    """Il prezzo scritto per eBay se c'e' (all'euro sopra, mai sotto 1 euro),
+    """Il prezzo scritto per eBay se c'e' (coi centesimi, mai sotto 1 euro),
     se no quello calcolato."""
     if article.ebay_price is not None and float(article.ebay_price) > 0:
-        return float(max(cl._euro_intero(Decimal(str(article.ebay_price))), cl.EBAY_PREZZO_MINIMO))
+        return float(max(cl._centesimi(Decimal(str(article.ebay_price))), cl.EBAY_PREZZO_MINIMO))
     return ebay_price_auto(db, article)
 
 
@@ -139,19 +139,46 @@ def _immagini(article: Article) -> List[str]:
     return [u for u in (article.images or []) if isinstance(u, str) and u.startswith("https://")][:12]
 
 
+# I segni dei titoli e delle descrizioni del sito ("PlayStation 3 · Need for
+# Speed", "Nome — Piattaforma") su eBay non si vogliono: spazio o trattino.
+_SEGNI_SPECIALI = str.maketrans({"·": " ", "•": " ", "—": "-", "–": "-", "|": " "})
+
+
+def senza_segni(testo: str) -> str:
+    righe = [re.sub(r"[ \t]+", " ", r.translate(_SEGNI_SPECIALI)).strip() for r in (testo or "").splitlines()]
+    return "\n".join(righe).strip()
+
+
+def _con_scheda_gioco(article: Article) -> bool:
+    """Un videogioco con la scheda (Carico videogiochi)."""
+    return bool(article.game_title and article.game_platform)
+
+
+def _titolo_automatico(article: Article) -> str:
+    """Per un videogioco con la scheda quello di Vinted (nome e piattaforma),
+    per il resto quello del sito. Senza segni speciali."""
+    titolo = article.title or ""
+    if _con_scheda_gioco(article):
+        from utils import videogiochi as vg
+        titolo = vg.vinted_title(article.game_title, article.game_platform,
+                                 tipo=vg.tipo_articolo(article), giochi=vg.giochi_lotto(article))
+    return senza_segni(titolo)[:MAX_TITOLO].strip()
+
+
 def _titolo(article: Article) -> str:
-    """Il titolo per eBay scritto nel box (metadati), se no quello del sito."""
-    titolo = (article.article_metadata or {}).get("ebay_title") or article.title or ""
-    return titolo.strip()[:MAX_TITOLO].strip()
+    """Il titolo per eBay scritto nel box (metadati), se no quello automatico."""
+    scritto = (article.article_metadata or {}).get("ebay_title")
+    return senza_segni(scritto)[:MAX_TITOLO].strip() if scritto else _titolo_automatico(article)
 
 
 def imposta_titolo(db: Session, article: Article, titolo: Optional[str]) -> None:
-    """Titolo solo per eBay (max 80); vuoto = quello del sito."""
+    """Titolo solo per eBay (max 80); vuoto, o uguale a quello automatico
+    (che il box propone), = quello automatico, che segue la scheda."""
     meta = dict(article.article_metadata or {})
     titolo = (titolo or "").strip()
     if len(titolo) > MAX_TITOLO:
         raise ValueError(f"Titolo troppo lungo: eBay ne accetta {MAX_TITOLO} caratteri")
-    if titolo and titolo != (article.title or "").strip():
+    if titolo and titolo not in ((article.title or "").strip(), _titolo_automatico(article)):
         meta["ebay_title"] = titolo
     else:
         meta.pop("ebay_title", None)
@@ -192,8 +219,17 @@ def _condizione_carta(article: Article) -> str:
 
 
 def _descrizione(db: Session, article: Article) -> str:
+    """Un videogioco con la scheda: la descrizione di Vinted (gia' comincia
+    con nome e piattaforma). Il resto: titolo e descrizione del sito. Senza
+    segni speciali."""
+    if _con_scheda_gioco(article):
+        from utils import videogiochi as vg
+        testo = vg.vinted_description(article.game_title, article.game_platform, article.game_region,
+                                      article.game_completeness, vg.tipo_articolo(article),
+                                      vg.giochi_lotto(article), note=vg.note_articolo(article))
+        return "<p>" + "<br>".join(html.escape(r) for r in senza_segni(testo).splitlines()) + "</p>"
     righe = [f"<p><b>{html.escape(_titolo(article))}</b></p>"]
-    testo = cl.senza_contatti_esterni(article.description or "")
+    testo = senza_segni(cl.senza_contatti_esterni(article.description or ""))
     if testo:
         righe.append("<p>" + "<br>".join(html.escape(r) for r in testo.splitlines()) + "</p>")
     # Niente footer eBay: e' scritto per le carte dello scanner ("condizioni

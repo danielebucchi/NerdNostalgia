@@ -15,7 +15,7 @@ import io
 import logging
 import re
 from datetime import datetime, timezone
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -210,17 +210,18 @@ def ebay_price_auto(db: Session, card: PersonalCard) -> float:
     return max(regola_carte(float(lordo), EBAY_SCALINI), float(EBAY_PREZZO_MINIMO))
 
 
-def _euro_intero(prezzo: Decimal) -> Decimal:
-    """Su eBay i prezzi sono senza centesimi: si arrotonda all'euro sopra."""
-    return prezzo.quantize(Decimal("1"), rounding=ROUND_CEILING)
+def _centesimi(prezzo: Decimal) -> Decimal:
+    """Il prezzo scritto a mano per eBay resta com'e', centesimi compresi
+    (prima si arrotondava all'euro sopra: 12,50 diventava 13)."""
+    return prezzo.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def ebay_price(db: Session, card: PersonalCard) -> float:
-    """Il prezzo scritto per eBay se c'e' (all'euro sopra, mai sotto il
+    """Il prezzo scritto per eBay se c'e' (coi centesimi, mai sotto il
     minimo di eBay), se no quello calcolato. Solo eBay: sito e CardTrader
     hanno il loro."""
     if card.list_price_ebay is not None and float(card.list_price_ebay) > 0:
-        return float(max(_euro_intero(Decimal(str(card.list_price_ebay))), EBAY_PREZZO_MINIMO))
+        return float(max(_centesimi(Decimal(str(card.list_price_ebay))), EBAY_PREZZO_MINIMO))
     return ebay_price_auto(db, card)
 
 

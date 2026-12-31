@@ -79,7 +79,7 @@ def test_titoli():
     assert vg.site_title("Nintendo 2DS", "Nintendo 3DS", None, "completo", tipo="console") == \
         "Nintendo 3DS · Nintendo 2DS (in scatola)"
     assert vg.vinted_title("Gran Turismo 4", "PlayStation 2", "PAL", "completo") == \
-        "Gran Turismo 4 playstation 2 pal completo"
+        "Gran Turismo 4 PlayStation 2"  # niente regione ne' confezione
 
 
 def test_descrizione():
@@ -158,7 +158,7 @@ def test_testi_lotto():
     assert vg.site_title("Pokemon", "Nintendo DS", None, "sciolto", "lotto", ["A", "B"]) == \
         "Nintendo DS · Lotto 2 giochi Pokemon (solo cartucce)"
     assert vg.vinted_title("Skylanders", "Wii", "PAL", None, "lotto", GIOCHI_LOTTO) == \
-        "lotto 3 giochi skylanders wii pal"
+        "Lotto 3 giochi Skylanders Wii"
     d = vg.vinted_description("Skylanders", "Wii", "PAL", "completo", "lotto", GIOCHI_LOTTO)
     assert d.startswith("Lotto 3 giochi Skylanders Wii\n- Skylanders Giants\n- Skylanders Swap Force")
     assert "PAL, completi" in d

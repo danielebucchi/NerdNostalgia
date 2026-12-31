@@ -1003,8 +1003,8 @@ def test_each_platform_can_have_its_own_price(client, admin_headers, db_session,
     assert r.status_code == 200, r.text
     client.post(f"/api/card-scanner/cards/{carta['id']}/cardtrader", headers=admin_headers)
     assert mondo_finto[-1]["price_eur"] == 2.50
-    # Scritto a mano 4,20: anche quello all'euro sopra
-    assert client.post(f"/api/card-scanner/cards/{carta['id']}/ebay", headers=admin_headers).json()["price_eur"] == 5.0
+    # Scritto a mano 4,20: resta 4,20 (i centesimi non si arrotondano)
+    assert client.post(f"/api/card-scanner/cards/{carta['id']}/ebay", headers=admin_headers).json()["price_eur"] == 4.2
     # Il sito resta al prezzo della carta (4,40 €), qualunque cosa si scriva per gli altri
     sito = _carta_confermata(client, admin_headers)
     client.patch(f"/api/personal-cards/{sito['id']}", headers=admin_headers,

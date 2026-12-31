@@ -380,17 +380,12 @@ def vinted_description(nome: str, piattaforma: Optional[str], regione: Optional[
     return "\n".join(righe)
 
 
-def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str],
-                 completezza: Optional[str], tipo: str = "gioco", giochi: Optional[list] = None) -> str:
-    """Le parole che si scrivono nella ricerca di Vinted: "Tom e Jerry
-    Mousehunt game boy color pal completo", "lotto 3 giochi skylanders wii pal"."""
-    nome = nome_vetrina(nome, tipo, giochi)
-    if tipo == "lotto":
-        nome = nome.lower()
-    parti = [nome, (piattaforma or "").lower(), (regione or "").lower()]
-    if completezza in ("completo", "sigillato"):
-        parti.append(etichetta_completezza(completezza, piattaforma, tipo))
-    return " ".join(p for p in parti if p)
+def vinted_title(nome: str, piattaforma: Optional[str], regione: Optional[str] = None,
+                 completezza: Optional[str] = None, tipo: str = "gioco", giochi: Optional[list] = None) -> str:
+    """Solo nome e piattaforma, come si cercano su Vinted: "Tom e Jerry
+    Mousehunt Game Boy Color", "Lotto 3 giochi Skylanders Wii". Regione e
+    confezione stanno nella descrizione. E' anche il titolo eBay."""
+    return " ".join(p for p in (nome_vetrina(nome, tipo, giochi), piattaforma) if p)
 
 
 # ── Prezzo: venduti eBay ──────────────────────────────────────────

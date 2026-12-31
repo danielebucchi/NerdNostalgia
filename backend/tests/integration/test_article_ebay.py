@@ -91,11 +91,12 @@ def test_article_goes_on_ebay_with_the_cards_rules(client, admin_headers, db_ses
     assert art.article_metadata["ebay_category_id"] == "139973"
 
 
-def test_price_written_for_ebay_goes_to_the_euro_above(client, admin_headers, db_session, admin_user, ebay_finto):
+def test_price_written_for_ebay_keeps_the_cents(client, admin_headers, db_session, admin_user, ebay_finto):
     art = _articolo(db_session, admin_user, ebay_price=19.20)
     r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
     assert r.status_code == 200, r.text
-    assert r.json()["price_eur"] == 20.0
+    assert r.json()["price_eur"] == 19.2
+    assert ebay_finto["offers"][-1]["pricingSummary"]["price"]["value"] == "19.20"
 
 
 def test_republishing_updates_the_same_listing(client, admin_headers, db_session, admin_user, ebay_finto):
@@ -158,9 +159,9 @@ def test_price_chosen_before_publishing_wins_and_stays(client, admin_headers, db
     assert client.get(f"/api/articles/{art.id}/ebay/preview", headers=admin_headers).json()["price_suggested"] == 26.0
     r = client.post(f"/api/articles/{art.id}/ebay/publish", json={"price": "21.50"}, headers=admin_headers)
     assert r.status_code == 200, r.text
-    assert r.json()["price_eur"] == 22.0  # all'euro sopra
+    assert r.json()["price_eur"] == 21.5  # coi centesimi
     # Aggiornando senza dire niente resta quello scelto; con null torna il suggerito
-    assert client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers).json()["price_eur"] == 22.0
+    assert client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers).json()["price_eur"] == 21.5
     r = client.post(f"/api/articles/{art.id}/ebay/publish", json={"price": None}, headers=admin_headers)
     assert r.json()["price_eur"] == 26.0
 
@@ -338,3 +339,32 @@ def test_article_in_a_variations_listing_carries_its_changes_to_its_entry(
     # Salvare senza cambiare niente per la carta non tocca eBay
     client.patch(f"/api/articles/{art.id}", json={"cost": "2.00"}, headers=admin_headers)
     assert riscritte == [carta.id]
+
+
+def test_videogioco_titolo_e_descrizione_come_vinted(client, admin_headers, db_session, admin_user, ebay_finto):
+    """Un videogioco con la scheda: su eBay titolo e descrizione di Vinted
+    (nome e piattaforma, niente PAL ne' "completo" nel titolo) e nessun
+    segno speciale del sito ("·", "—")."""
+    art = _articolo(db_session, admin_user, title="PlayStation 3 · Need for Speed The Run (PAL, completo)",
+                    description="Need for Speed The Run — PlayStation 3\n\nRegione: PAL (europea)",
+                    game_title="Need for Speed The Run", game_platform="PlayStation 3", game_region="PAL",
+                    game_completeness="completo")
+    r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    prodotto = ebay_finto["items"][f"NN-ART-{art.id}"]["product"]
+    assert prodotto["title"] == "Need for Speed The Run PlayStation 3"
+    descrizione = ebay_finto["offers"][-1]["listingDescription"]
+    assert "PAL, completo con manuale" in descrizione and "Testato e funzionante" in descrizione
+    assert "·" not in descrizione and "—" not in descrizione
+    # Il box propone quel titolo: confermarlo non lo blocca come titolo a mano
+    r = client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers,
+                    json={"price": None, "title": "Need for Speed The Run PlayStation 3"})
+    assert r.status_code == 200, r.text
+    db_session.refresh(art)
+    assert "ebay_title" not in (art.article_metadata or {})
+
+
+def test_altri_articoli_senza_segni_speciali(client, admin_headers, db_session, admin_user, ebay_finto):
+    art = _articolo(db_session, admin_user, title="Funko Pop · Pikachu 353 — box perfetto")
+    client.post(f"/api/articles/{art.id}/ebay/publish", headers=admin_headers)
+    assert ebay_finto["items"][f"NN-ART-{art.id}"]["product"]["title"] == "Funko Pop Pikachu 353 - box perfetto"
