@@ -30,7 +30,18 @@ import { AZIENDA } from "@/lib/azienda";
 import { articlePath } from "@/lib/slug";
 
 export default function CartPage() {
-  const { paymentsEnabled } = useSettings();
+  const { paymentsEnabled, loaded } = useSettings();
+  // Finche' le impostazioni non sono arrivate non si sa se i pagamenti sono
+  // attivi: prima si mostrava subito "Carrello non disponibile" (ed era
+  // quello che leggeva Google, e chi aveva la connessione lenta).
+  if (!loaded) {
+    return (
+      <article>
+        <h1 className="display text-2xl sm:text-3xl text-ink mb-4">🛒 Carrello</h1>
+        <p className="text-ink-soft">Caricamento…</p>
+      </article>
+    );
+  }
   // Feature flag: se i pagamenti sono off, /carrello mostra solo un avviso.
   if (!paymentsEnabled) {
     return (
@@ -40,11 +51,12 @@ export default function CartPage() {
         </Link>
         <div className="card p-8 text-center max-w-xl mx-auto">
           <h1 className="display text-2xl text-ink mb-3">
-            🛒 Carrello non disponibile
+            🛒 Acquisti online in pausa
           </h1>
           <p className="text-ink-soft mb-6">
-            Gli acquisti dal sito sono temporaneamente disabilitati. Per il
-            momento può contattarci direttamente per qualsiasi articolo.
+            Per qualche giorno non si può pagare dal sito, ma i pezzi del catalogo
+            si possono comprare lo stesso: ci scriva quali le interessano e le
+            mandiamo come pagare e spedire.
           </p>
           <Link href="/contatti" className="btn btn-primary text-sm inline-flex">
             Contattaci
@@ -321,7 +333,7 @@ function CartContent() {
 function NovitaPerCarrelloVuoto() {
   const [recenti, setRecenti] = useState<Article[]>([]);
   useEffect(() => {
-    fetch(`${PUBLIC_API_BASE}/api/articles/?status=PUBLISHED&sort=newest&limit=8`)
+    fetch(`${PUBLIC_API_BASE}/api/articles/?status=PUBLISHED&sort=newest&limit=24`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { items: Article[] } | null) => d && setRecenti(d.items))
       .catch(() => {});

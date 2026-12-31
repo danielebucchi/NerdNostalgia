@@ -5,6 +5,7 @@ import { formatPrice, getArticle, getPublicSettings, getRelatedArticles, listArt
 import type { Article } from "@/lib/types";
 import { AdminArticleEditor } from "@/components/AdminArticleEditor";
 import { ArticleActions } from "@/components/ArticleActions";
+import { AltreCopie } from "@/components/AltreCopie";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ArticleGallery } from "@/components/ArticleGallery";
 import { SchedaCarta } from "@/components/SchedaCarta";
@@ -275,6 +276,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
           )}
           <BuyControls article={article} />
+          {article.status !== "SOLD" && <AltreCopie copie={article.other_copies ?? []} />}
           {article.status === "SOLD" && (
             <VendutoBox copie={article.other_copies ?? []} guida={article.price_guide_path}
               blueprint={article.blueprint_carta} nome={titoloScheda(article)} />

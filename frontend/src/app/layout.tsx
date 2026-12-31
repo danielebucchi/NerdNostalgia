@@ -43,20 +43,12 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: `${SITE_NAME} — ${SITE_TAGLINE}`,
     description: SITE_DESCRIPTION,
-    images: [
-      {
-        url: "/logo.png",
-        width: 1024,
-        height: 1024,
-        alt: SITE_NAME,
-      },
-    ],
+    // L'immagine e' app/opengraph-image.tsx (1200x630), non piu' il logo.
   },
   twitter: {
     card: "summary_large_image",
     title: `${SITE_NAME} — ${SITE_TAGLINE}`,
     description: SITE_DESCRIPTION,
-    images: ["/logo.png"],
   },
   robots: {
     index: true,

@@ -9,7 +9,17 @@ import { articlePath } from "@/lib/slug";
  * da telefono il catalogo parte più in basso, e chi torna vuole vedere
  * le novità prima di tutto il resto. */
 export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
-  if (articoli.length === 0) return null;
+  // La stessa carta in piu' condizioni e' una scheda sola (la piu' recente),
+  // con quante altre ce ne sono: prima "Moo-Moo Milk" compariva tre volte.
+  const gruppi = new Map<string, { a: Article; altre: number }>();
+  for (const a of articoli) {
+    const chiave = a.card_language ? `carta:${titoloScheda(a).toLowerCase()}` : `id:${a.id}`;
+    const g = gruppi.get(chiave);
+    if (g) g.altre += 1;
+    else gruppi.set(chiave, { a, altre: 0 });
+  }
+  const schede = [...gruppi.values()].slice(0, 8);
+  if (schede.length === 0) return null;
   return (
     <section aria-label="Ultimi arrivi" className="mb-8 sm:mb-10">
       <div className="flex items-baseline justify-between mb-3">
@@ -24,7 +34,7 @@ export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
         className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-4 lg:grid-cols-8 sm:overflow-visible"
         style={{ scrollbarWidth: "none" }}
       >
-        {articoli.slice(0, 8).map((a, i) => {
+        {schede.map(({ a, altre }, i) => {
           const img = a.images?.[0];
           return (
             <li key={a.id} className="snap-start flex-shrink-0 w-32 sm:w-auto">
@@ -55,6 +65,11 @@ export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
                   <span className="block display text-base text-pink-ink leading-none mt-1">
                     {formatPrice(a)}
                   </span>
+                  {altre > 0 && (
+                    <span className="block text-[11px] text-ink-soft mt-1">
+                      +{altre} {altre === 1 ? "altra condizione" : "altre condizioni"}
+                    </span>
+                  )}
                 </span>
               </Link>
             </li>

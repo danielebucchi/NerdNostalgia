@@ -38,7 +38,8 @@ export default async function HomePage() {
   let ultimoArrivo: string | null = null;
   let recenti: Article[] = [];
   try {
-    recenti = (await listArticles({ sort: "newest", limit: 8 })).items ?? [];
+    // Piu' di 8: le copie della stessa carta diventano una scheda sola.
+    recenti = (await listArticles({ sort: "newest", limit: 24 })).items ?? [];
     const recente = recenti[0];
     if (recente?.published_at) {
       ultimoArrivo = new Date(recente.published_at).toLocaleDateString("it-IT", { day: "numeric", month: "long" });

@@ -163,9 +163,11 @@ def _blueprint(article: Article, carta) -> Optional[int]:
 
 
 def _altre_copie(db, article: Article, carta) -> list:
-    """Le altre copie in vendita della stessa carta (stesso blueprint), per la
+    """Le altre copie in vendita della stessa carta (stesso blueprint). Nella
     pagina di un pezzo venduto: chi arriva da un link vecchio trova dove
-    comprarla invece di un vicolo cieco."""
+    comprarla invece di un vicolo cieco. In quella di un pezzo in vendita:
+    le altre condizioni (prima ogni copia era una scheda a se', e negli
+    ultimi arrivi la stessa carta compariva tre volte)."""
     from utils import price_guide as pg
     bp = _blueprint(article, carta)
     if not bp:
@@ -697,8 +699,8 @@ def get_article(
     risposta.price_guide_path = _pagina_guida(article_helper.db, article, carta)
     risposta.blueprint_carta = _blueprint(article, carta)
     risposta.card_details = _scheda_carta(article_helper.db, article, carta)
-    if article.status != ArticleStatus.PUBLISHED:
-        risposta.other_copies = _altre_copie(article_helper.db, article, carta)
+    # Venduto: dove comprarla ancora. In vendita: le altre condizioni.
+    risposta.other_copies = _altre_copie(article_helper.db, article, carta)
     if carta is not None:
         from utils.card_listing import vinted_description, vinted_price, vinted_title
         risposta.vinted_title = vinted_title(carta)
