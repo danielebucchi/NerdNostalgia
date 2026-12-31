@@ -7,6 +7,7 @@ import { AvvisamiCarta } from "@/components/AvvisamiCarta";
 import { thumbUrlFor } from "@/lib/images";
 import { nomeLingua } from "@/lib/titoli";
 import type { Article } from "@/lib/types";
+import { articlePath } from "@/lib/slug";
 
 const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 
@@ -32,7 +33,7 @@ export function VendutoBox({ copie, guida, blueprint, nome }: {
             {copie.map((c) => (
               <li key={c.id}>
                 <Link
-                  href={`/articles/${c.id}`}
+                  href={articlePath(c)}
                   className="flex items-center gap-3 rounded-xl p-2 ring-1 ring-ink/10 bg-white/70 hover:bg-white hover:ring-pink-deep/40 transition-all"
                 >
                   {c.image && (

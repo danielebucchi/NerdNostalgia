@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { listAllArticles, listWantedItems } from "@/lib/api";
 import { getGuideSitemap } from "@/lib/price-guide";
 import { SITE_URL } from "@/lib/seo";
+import { TESTI_CATEGORIA } from "@/lib/categorie-seo";
+import { articlePath } from "@/lib/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly",
       priority: 0.5,
     },
+    // Le categorie con il loro testo (lib/categorie-seo): le altre hanno la
+    // pagina ma pochi pezzi, meglio non proporle a Google.
+    ...Object.keys(TESTI_CATEGORIA).map((slug) => ({
+      url: `${SITE_URL}/categoria/${slug}`,
+      lastModified: now,
+      changeFrequency: "daily" as const,
+      priority: 0.8,
+    })),
     {
       url: `${SITE_URL}/recensioni`,
       lastModified: now,
@@ -87,7 +97,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     for (const a of await listAllArticles({ status: "PUBLISHED" })) {
       articleEntries.push({
-        url: `${SITE_URL}/articles/${a.id}`,
+        url: `${SITE_URL}${articlePath(a)}`,
         lastModified: a.updated_at ? new Date(a.updated_at) : now,
         changeFrequency: "weekly",
         priority: 0.9,

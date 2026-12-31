@@ -5,6 +5,7 @@ import { baseShippingFor, BUSTA_PREZZO, eUnaCarta, FREE_SHIPPING_FROM, metodiDis
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { SITE_URL } from "@/lib/seo";
+import { articlePath } from "@/lib/slug";
 
 interface Props {
   article: Article;
@@ -39,7 +40,7 @@ export function BuyControls({ article }: Props) {
 
   // Indirizzo costruito, non window.location: uguale su server e browser
   // (altrimenti l'idratazione non combacia).
-  const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}/articles/${article.id}`;
+  const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}${articlePath(article)}`;
   const waUrl = contactWhatsapp ? whatsappUrl(contactWhatsapp, waText) : null;
 
   return (

@@ -37,7 +37,7 @@ export default function AdminLoginPage() {
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6">
       <div className="card w-full max-w-md p-6 sm:p-8">
         <Link href="/" className="display text-xl text-ink block mb-1">
-          Nerd<span className="text-lilac-ink">.</span>Nostalgia
+          Nerd<span className="text-lilac-ink">Nostalgia</span>
         </Link>
         <p className="text-[10px] text-ink-soft uppercase tracking-[0.16em] mb-6">
           Area admin

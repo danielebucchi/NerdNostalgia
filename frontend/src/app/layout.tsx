@@ -33,9 +33,9 @@ export const metadata: Metadata = {
     "compro vendo",
     "nerdnostalgia",
   ],
-  alternates: {
-    canonical: "/",
-  },
+  // Niente canonical qui: lo erediterebbero tutte le pagine che non ne
+  // dichiarano uno, e per Google sarebbero copie della home (lo erano
+  // preferiti, carrello, accedi...). Ogni pagina indicizzabile mette il suo.
   openGraph: {
     type: "website",
     locale: "it_IT",
@@ -98,6 +98,23 @@ const organizationJsonLd = {
   },
 };
 
+// Il nome del sito per Google, con le grafie che la gente scrive: senza,
+// Google prendeva "nerdnostalgia" per un errore e cercava "nerd nostalgia",
+// e mostrava "Nerd.Nostalgia" (il logo dell'header) come nome del sito.
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  alternateName: ["Nerd Nostalgia", "nerdnostalgia.store"],
+  url: SITE_URL,
+  inLanguage: "it-IT",
+  potentialAction: {
+    "@type": "SearchAction",
+    target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/?search={search_term_string}` },
+    "query-input": "required name=search_term_string",
+  },
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="it">
@@ -107,6 +124,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(organizationJsonLd),
           }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
         <SettingsProvider>{children}</SettingsProvider>
       </body>

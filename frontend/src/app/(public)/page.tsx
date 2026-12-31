@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getCatalog, getPublicSettings, listArticles, type CatalogPage } from "@/lib/api";
 import { CatalogSection } from "@/components/CatalogSection";
 import { ReviewsSection } from "@/components/ReviewsSection";
@@ -10,6 +11,15 @@ import type { Article } from "@/lib/types";
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
+
+const SCORCIATOIE: [string, string, string][] = [
+  ["giochi", "🎮", "Videogiochi"],
+  ["console", "🕹️", "Console"],
+  ["pokemon", "⚡", "Carte Pokémon"],
+  ["yu-gi-oh", "🃏", "Yu-Gi-Oh!"],
+  ["funko-pop", "🧸", "Funko Pop"],
+  ["giocattoli", "🌀", "Giocattoli"],
+];
 
 export default async function HomePage() {
   let catalogo: CatalogPage | null = null;
@@ -61,13 +71,25 @@ export default async function HomePage() {
                 ★ ultimo arrivo: {ultimoArrivo}
               </span>
             )}
-            <h1 className="display text-2xl sm:text-4xl text-ink leading-[1.1] mb-2 sm:mb-3">
-              Nerd <span className="text-pink-ink">Nostalgia</span>
+            {/* Il nome (una sola grafia, come nel title e nei dati
+                strutturati) e cosa vendiamo: un H1 col solo nome non diceva
+                niente a Google ne' a chi arriva da una ricerca. */}
+            <h1 className="display text-ink leading-[1.1] mb-2 sm:mb-3">
+              <span className="block text-2xl sm:text-4xl">
+                Nerd<span className="text-pink-ink">Nostalgia</span>
+              </span>
+              <span className="block text-base sm:text-xl text-ink-soft mt-1">
+                Videogiochi retro, carte Pokémon e nerderie
+              </span>
             </h1>
             <p className="text-ink-soft text-sm sm:text-base max-w-md mx-auto md:mx-0 leading-relaxed">
-              Videogiochi vintage, carte Pokémon, Funko e gadget retro selezionati
-              con cura.
+              Compriamo, vendiamo e valutiamo pezzi originali: foto del pezzo vero,
+              condizioni verificate e spedizione in tutta Italia.
             </p>
+            <div className="mt-3 flex flex-wrap justify-center md:justify-start gap-2">
+              <Link href="/valuta-carte" className="btn btn-primary text-sm">🃏 Valuta le tue carte</Link>
+              <Link href="/cerco-compro" className="btn btn-ghost ring-1 ring-ink/10 text-sm">🔎 Cosa stiamo cercando</Link>
+            </div>
             <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-mint-deep/15 ring-1 ring-mint-deep/40 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-ink">
               <span aria-hidden="true" className="text-base">🚚</span>
               <span>
@@ -85,6 +107,22 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Scorciatoie alle pagine categoria (come le piattaforme di 26-BITS):
+          prima ci si arrivava solo dai filtri, in fondo alla home. */}
+      <nav aria-label="Categorie" className="mb-6 sm:mb-8 -mx-1 overflow-x-auto">
+        <ul className="flex sm:grid sm:grid-cols-6 gap-2 px-1 min-w-max sm:min-w-0">
+          {SCORCIATOIE.map(([slug, emoji, nome]) => (
+            <li key={slug}>
+              <Link href={`/categoria/${slug}`}
+                className="card flex sm:flex-col items-center gap-2 sm:gap-1 px-3 py-2 sm:py-3 text-sm font-semibold text-ink hover:ring-2 hover:ring-lilac-deep/40 transition whitespace-nowrap">
+                <span aria-hidden="true" className="text-xl sm:text-2xl">{emoji}</span>
+                {nome}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <UltimiArrivi articoli={recenti} />
 

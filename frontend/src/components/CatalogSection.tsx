@@ -111,10 +111,13 @@ const RAPIDI: Rapido[] = [
 interface Props {
   /** Prima pagina e conteggi, gia' pronti dal server (SSR). */
   initial: CatalogPage;
+  /** Le pagine categoria (/categoria/...) partono gia' filtrate: `initial`
+   *  dev'essere la prima pagina con gli stessi filtri. */
+  preset?: { category: string | null; subcategory: string | null };
 }
 
-export function CatalogSection({ initial }: Props) {
-  const [filters, setFilters] = useState<FilterState>(EMPTY);
+export function CatalogSection({ initial, preset }: Props) {
+  const [filters, setFilters] = useState<FilterState>({ ...EMPTY, ...preset });
   const [sort, setSort] = useState<SortKey>("recent");
   // Pannello filtri: CHIUSO di default (si vede subito il catalogo),
   // preferenza persistita in localStorage. Vale per tutti i breakpoint.

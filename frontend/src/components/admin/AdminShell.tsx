@@ -146,7 +146,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="md:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-ink/10">
         <div className="flex items-center justify-between px-4 py-3 gap-2">
           <Link href="/admin" className="display text-lg text-ink">
-            Nerd<span className="text-lilac-ink">.</span>Nostalgia
+            Nerd<span className="text-lilac-ink">Nostalgia</span>
           </Link>
           <div className="flex items-center gap-1.5">
             {/* La PWA standalone non ha la barra del browser: refresh manuale */}
@@ -215,7 +215,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           logo e fondo (utente, Esci) restano fermi e lo sfondo copre tutto. */}
       <aside className="hidden md:flex md:flex-col bg-white/60 backdrop-blur-xl border-r border-ink/8 px-6 py-5 sticky top-0 h-screen overflow-hidden">
         <Link href="/" className="display text-xl text-ink block leading-tight mb-1">
-          Nerd<span className="text-lilac-ink">.</span>Nostalgia
+          Nerd<span className="text-lilac-ink">Nostalgia</span>
         </Link>
         <p className="text-[10px] text-ink-soft uppercase tracking-[0.16em] mb-4">
           Admin panel

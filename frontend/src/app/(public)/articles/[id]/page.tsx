@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { formatPrice, getArticle, getPublicSettings, getRelatedArticles, listArticles } from "@/lib/api";
 import type { Article } from "@/lib/types";
 import { AdminArticleEditor } from "@/components/AdminArticleEditor";
@@ -13,7 +13,8 @@ import { ShareButtons } from "@/components/ShareButtons";
 import { StickyCtaBar } from "@/components/StickyCtaBar";
 import { VendutoBox } from "@/components/VendutoBox";
 import { WishlistButton } from "@/components/WishlistButton";
-import { absUrl, BRAND_BY_CATEGORY, clip, SITE_NAME } from "@/lib/seo";
+import { absUrl, BRAND_BY_CATEGORY, clip, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { articleId, articlePath } from "@/lib/slug";
 import { shippingFor } from "@/lib/shipping";
 import { AZIENDA } from "@/lib/azienda";
 import { dettagliCarta, titoloScheda } from "@/lib/titoli";
@@ -31,21 +32,23 @@ const CONDITION_SCHEMA: Record<string, string> = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const article = await getArticle(id).catch(() => null);
+  const numero = articleId(id);
+  const article = numero == null ? null : await getArticle(numero).catch(() => null);
   if (!article) {
     return { title: "Articolo non trovato" };
   }
+  const percorso = articlePath(article);
   const cover = article.images?.[0];
   const desc = clip(article.description) || `${article.title} su ${SITE_NAME}.`;
   return {
     title: article.title,
     description: desc,
-    alternates: { canonical: `/articles/${article.id}` },
+    alternates: { canonical: percorso },
     openGraph: {
       type: "website",
       title: article.title,
       description: desc,
-      url: absUrl(`/articles/${article.id}`),
+      url: absUrl(percorso),
       images: cover ? [{ url: cover, alt: article.title }] : undefined,
     },
     twitter: {
@@ -80,10 +83,17 @@ const STATUS_CHIP: Record<string, string> = {
 
 export default async function ArticleDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const article = await getArticle(id);
+  const numero = articleId(id);
+  const article = numero == null ? null : await getArticle(numero);
 
   if (!article) {
     notFound();
+  }
+  // Un solo indirizzo per articolo: i vecchi /articles/1599 (e quelli con un
+  // nome vecchio, se il titolo e' cambiato) vanno a quello col nome giusto.
+  const percorso = articlePath(article);
+  if (`/articles/${decodeURIComponent(id)}` !== percorso) {
+    permanentRedirect(percorso);
   }
 
   // Prenotato da un ordine in attesa: non e' venduto, ma per chi arriva dal
@@ -138,7 +148,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
     itemCondition: CONDITION_SCHEMA[article.condition] ?? CONDITION_SCHEMA.USED,
     offers: {
       "@type": "Offer",
-      url: absUrl(`/articles/${article.id}`),
+      url: absUrl(percorso),
       priceCurrency: article.currency || "EUR",
       price: article.price,
       availability:
@@ -176,15 +186,38 @@ export default async function ArticleDetailPage({ params }: PageProps) {
     },
   };
 
+  // Home › Videogiochi › Giochi › titolo: visibili e per Google, verso le
+  // pagine categoria.
+  const briciole = [
+    { nome: "Home", url: "/" },
+    ...(article.parent_category
+      ? [{ nome: article.parent_category.name, url: `/categoria/${article.parent_category.slug}` }] : []),
+    ...(article.category ? [{ nome: article.category.name, url: `/categoria/${article.category.slug}` }] : []),
+    { nome: article.title, url: percorso },
+  ];
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: briciole.map((b, i) => ({
+      "@type": "ListItem", position: i + 1, name: b.nome, item: `${SITE_URL}${b.url}`,
+    })),
+  };
+
   return (
     <article>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
       />
-      <Link href="/" className="btn btn-ghost text-sm mb-4 sm:mb-8">
-        ← Catalogo
-      </Link>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <nav aria-label="Percorso" className="text-xs text-ink-soft mb-4 sm:mb-8 truncate">
+        {briciole.slice(0, -1).map((b, i) => (
+          <span key={b.url}>
+            {i > 0 && <span aria-hidden="true" className="mx-1.5">›</span>}
+            <Link href={b.url} className="hover:underline">{b.nome}</Link>
+          </span>
+        ))}
+      </nav>
 
       {/* Layout responsive:
           - Mobile (1col): titolo → immagine → descrizione → price → details → actions
@@ -289,7 +322,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <WishlistButton articleId={article.id} variant="full" />
             <ShareButtons
-              url={absUrl(`/articles/${article.id}`)}
+              url={absUrl(percorso)}
               title={article.title}
               text={`${article.title} su ${SITE_NAME}`}
             />

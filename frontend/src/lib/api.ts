@@ -1,5 +1,6 @@
 import type {
   Article,
+  CategoryNode,
   ArticleListResponse,
   Inquiry,
   InquiryCreate,
@@ -136,6 +137,17 @@ export async function getCatalog(q: CatalogQuery = {}, signal?: AbortSignal): Pr
   const res = await fetch(`${API_BASE}/api/articles/catalog?${qs.toString()}`, { cache: "no-store", signal });
   if (!res.ok) throw new Error(`Errore caricamento catalogo: ${res.status}`);
   return res.json();
+}
+
+/** L'albero delle categorie (per le pagine categoria, lato server). */
+export async function getCategoryTree(): Promise<CategoryNode[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/categories/tree`, { next: { revalidate: 300 } });
+    if (!res.ok) return [];
+    return ((await res.json()) as { items: CategoryNode[] }).items ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** Settings pubbliche runtime (usabile anche server-side nei RSC). */

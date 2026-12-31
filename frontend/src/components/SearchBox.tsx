@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PUBLIC_API_BASE, formatPrice } from "@/lib/api";
 import type { Article } from "@/lib/types";
+import { articlePath } from "@/lib/slug";
 
 /**
  * Ricerca istantanea nell'header: digiti e (debounce 250ms) appare un
@@ -126,7 +127,7 @@ export function SearchBox({
                   return (
                     <li key={a.id}>
                       <Link
-                        href={`/articles/${a.id}`}
+                        href={articlePath(a)}
                         onClick={() => setOpen(false)}
                         className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-pink-soft/40 transition-colors"
                       >

@@ -17,6 +17,11 @@ export const SITE_DESCRIPTION =
   "Catalogo curato di videogiochi vintage, carte Pokémon, Funko Pop e gadget retro. " +
   "Compro, vendo e scambio nerderie in tutta Italia.";
 
+/** Le pagine personali (preferiti, carrello, accesso, profilo, ordini...):
+ *  fuori da Google. Erano indicizzate col titolo della home, e "I miei
+ *  preferiti" usciva come sitelink sotto il sito. I link si seguono. */
+export const PAGINA_PRIVATA = { robots: { index: false, follow: true } } as const;
+
 export function absUrl(path: string): string {
   if (!path) return SITE_URL;
   if (path.startsWith("http")) return path;

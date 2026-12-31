@@ -13,6 +13,16 @@ import { FREE_SHIPPING_FROM } from "@/lib/shipping";
 const SPEDIZIONE_A_SOGLIA = `🚚 Spedizione GRATUITA per ordini da ${FREE_SHIPPING_FROM} €`;
 const SPEDIZIONE_SEMPRE_GRATIS = "🚚 Spedizione GRATUITA su tutto il catalogo";
 
+const CATEGORIE_FOOTER: [string, string][] = [
+  ["giochi", "Videogiochi"],
+  ["console", "Console e accessori"],
+  ["pokemon", "Carte Pokémon"],
+  ["yu-gi-oh", "Carte Yu-Gi-Oh!"],
+  ["funko-pop", "Funko Pop"],
+  ["giocattoli", "Giocattoli vintage"],
+  ["fumetti", "Fumetti"],
+];
+
 function topbarMessages(freeShippingAll: boolean): string[] {
   return [
     "Compro · Vendo · Scambio",
@@ -66,7 +76,7 @@ export function Header() {
           />
           {/* Con la riga sola da telefono c'e' posto anche per il nome. */}
           <span className="display text-base sm:text-lg md:text-xl text-ink leading-none truncate">
-            Nerd<span className="text-lilac-ink">.</span>Nostalgia
+            Nerd<span className="text-lilac-ink">Nostalgia</span>
           </span>
         </Link>
 
@@ -95,7 +105,7 @@ export async function Footer() {
     <footer className="mt-16 sm:mt-20 border-t border-ink/15 bg-white/40 backdrop-blur">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10 grid gap-6 sm:gap-8 sm:grid-cols-3">
         <div>
-          <h3 className="display text-lg sm:text-xl text-ink">Nerd.Nostalgia</h3>
+          <h3 className="display text-lg sm:text-xl text-ink">NerdNostalgia</h3>
           <p className="text-ink-soft mt-2 text-sm leading-relaxed">
             Un piccolo angolo nerd dove ridare casa a videogiochi, carte e gadget
             che hanno fatto la storia (almeno la nostra).
@@ -103,11 +113,14 @@ export async function Footer() {
         </div>
         <div>
           <h4 className="display text-base text-ink mb-2">Categorie</h4>
+          {/* Link veri alle pagine categoria: erano testo, e Google non aveva
+              pagine da proporre come sitelink sotto il sito. */}
           <ul className="text-sm text-ink-soft space-y-1">
-            <li>Videogiochi</li>
-            <li>Carte Pokémon</li>
-            <li>Funko Pop</li>
-            <li>Console e accessori</li>
+            {CATEGORIE_FOOTER.map(([slug, nome]) => (
+              <li key={slug}>
+                <Link href={`/categoria/${slug}`} className="hover:text-lilac-ink hover:underline">{nome}</Link>
+              </li>
+            ))}
           </ul>
         </div>
         <div>

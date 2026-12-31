@@ -3,7 +3,7 @@ import { OrderPaidCartCleanup } from "@/components/OrderPaidCartCleanup";
 import { RegistrationInvite } from "@/components/RegistrationInvite";
 
 export const metadata = {
-  title: "Conferma dell'ordine — Nerd.Nostalgia",
+  title: "Conferma dell'ordine — NerdNostalgia",
 };
 
 export default async function OrderThankYouPage({

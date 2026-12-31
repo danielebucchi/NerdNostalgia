@@ -7,6 +7,7 @@ import { MarketplaceLogo } from "@/components/MarketplaceLogo";
 import { WishlistButton } from "@/components/WishlistButton";
 import { thumbUrlsFor } from "@/lib/images";
 import { dettagliCarta, titoloScheda } from "@/lib/titoli";
+import { articlePath } from "@/lib/slug";
 
 const CONDITION_LABEL: Record<Article["condition"], string> = {
   NEW: "Nuovo",
@@ -18,7 +19,7 @@ const CONDITION_LABEL: Record<Article["condition"], string> = {
 export function ArticleCard({ article }: { article: Article }) {
   return (
     <Link
-      href={`/articles/${article.id}`}
+      href={articlePath(article)}
       className="card card-clickable flex flex-col overflow-hidden h-full"
     >
       <div className="aspect-square w-full bg-cream/40 relative overflow-hidden">

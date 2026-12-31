@@ -27,6 +27,7 @@ import {
 import { useSettings } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { AZIENDA } from "@/lib/azienda";
+import { articlePath } from "@/lib/slug";
 
 export default function CartPage() {
   const { paymentsEnabled } = useSettings();
@@ -169,7 +170,7 @@ function CartContent() {
                   className="card p-4 flex items-center gap-4"
                 >
                   <Link
-                    href={`/articles/${a.id}`}
+                    href={articlePath(a)}
                     className="flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-ink/5"
                   >
                     {cover ? (
@@ -187,7 +188,7 @@ function CartContent() {
                   </Link>
                   <div className="flex-1 min-w-0">
                     <Link
-                      href={`/articles/${a.id}`}
+                      href={articlePath(a)}
                       className="text-ink font-semibold hover:text-pink-ink transition-colors line-clamp-2"
                     >
                       {a.title}

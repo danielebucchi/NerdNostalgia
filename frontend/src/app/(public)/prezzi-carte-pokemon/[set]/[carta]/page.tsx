@@ -7,6 +7,7 @@ import { absUrl } from "@/lib/seo";
 import { TabellaPrezzi } from "@/components/guida/TabellaPrezzi";
 import { ValutaCarta } from "@/components/guida/ValutaCarta";
 import { CONDIZIONI, anno, dataItaliana, euro, formatDataBreve, getGuideCard } from "@/lib/price-guide";
+import { articlePath } from "@/lib/slug";
 
 const LINGUA: Record<string, string> = { it: "italiana", en: "inglese", fr: "francese", de: "tedesca", es: "spagnola", jp: "giapponese", ja: "giapponese" };
 const nomeLingua = (l: string) => LINGUA[l] ?? l.toUpperCase();
@@ -100,7 +101,7 @@ export default async function CartaPage({ params }: Params) {
                         <p className="text-sm text-ink-soft truncate">{k.title}</p>
                       )}
                     </div>
-                    <Link href={`/articles/${k.id}`} className="btn btn-primary text-sm">{euro(k.price)} →</Link>
+                    <Link href={articlePath(k)} className="btn btn-primary text-sm">{euro(k.price)} →</Link>
                   </li>
                 ))}
               </ul>

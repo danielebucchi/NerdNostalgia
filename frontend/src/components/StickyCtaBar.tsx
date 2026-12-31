@@ -16,6 +16,7 @@ import { formatPrice } from "@/lib/api";
 import { useSettings, whatsappUrl } from "@/lib/settings-context";
 import type { Article } from "@/lib/types";
 import { SITE_URL } from "@/lib/seo";
+import { articlePath } from "@/lib/slug";
 
 export function StickyCtaBar({ article }: { article: Article }) {
   const { contactWhatsapp, paymentsEnabled, freeShippingAll } = useSettings();
@@ -36,7 +37,7 @@ export function StickyCtaBar({ article }: { article: Article }) {
   const inBusta = metodiDisponibili(eUnaCarta(article), 1, Number(article.price || 0)).length > 1;
   // Indirizzo costruito, non window.location: uguale su server e browser
   // (altrimenti l'idratazione non combacia).
-  const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}/articles/${article.id}`;
+  const waText = `Ciao! Sono interessato a "${article.title}" — ${SITE_URL}${articlePath(article)}`;
   const waUrl = contactWhatsapp ? whatsappUrl(contactWhatsapp, waText) : null;
 
   return (

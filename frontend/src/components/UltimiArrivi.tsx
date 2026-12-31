@@ -3,6 +3,7 @@ import { formatPrice } from "@/lib/api";
 import { thumbUrlFor } from "@/lib/images";
 import { titoloScheda } from "@/lib/titoli";
 import type { Article } from "@/lib/types";
+import { articlePath } from "@/lib/slug";
 
 /* Fila scorrevole degli ultimi pezzi arrivati, subito sotto la testata:
  * da telefono il catalogo parte più in basso, e chi torna vuole vedere
@@ -27,7 +28,7 @@ export function UltimiArrivi({ articoli }: { articoli: Article[] }) {
           const img = a.images?.[0];
           return (
             <li key={a.id} className="snap-start flex-shrink-0 w-32 sm:w-auto">
-              <Link href={`/articles/${a.id}`} className="card card-clickable block overflow-hidden">
+              <Link href={articlePath(a)} className="card card-clickable block overflow-hidden">
                 <span className="block aspect-square bg-cream/40">
                   {img ? (
                     // eslint-disable-next-line @next/next/no-img-element

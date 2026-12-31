@@ -42,7 +42,7 @@ def test_fields_google_needs(client, db_session, admin_user):
     assert v.find(f"{G}condition").text == "new"
     assert v.find(f"{G}availability").text == "in_stock"
     assert v.find(f"{G}brand").text == "Nintendo"
-    assert v.find(f"{G}link").text.endswith(f"/articles/{a.id}")
+    assert v.find(f"{G}link").text.endswith(f"/articles/{a.id}-super-mario-64-co")  # come lib/slug.ts
     assert v.find(f"{G}image_link").text.startswith("http") and v.find(f"{G}image_link").text.endswith("/static/articles/1/a.webp")
     assert v.find(f"{G}additional_image_link").text == "https://cdn.example.test/b.webp"
 

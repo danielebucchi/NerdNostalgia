@@ -35,6 +35,17 @@ MAX_DESCRIZIONE = 5000
 MAX_FOTO_EXTRA = 10
 
 
+
+def percorso_articolo(article) -> str:
+    """/articles/1599-super-amo-neo-genesis: lo stesso indirizzo del sito
+    (frontend lib/slug.ts). Quello col solo numero reindirizza, e Google
+    Shopping preferisce il link finale."""
+    import unicodedata
+    testo = unicodedata.normalize("NFKD", article.title or "")
+    testo = "".join(c for c in testo if not unicodedata.combining(c)).lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", testo).strip("-")[:80].rstrip("-")
+    return f"/articles/{article.id}-{slug}" if slug else f"/articles/{article.id}"
+
 def _site_url() -> str:
     return (os.getenv("SITE_PUBLIC_URL") or os.getenv("NEXT_PUBLIC_SITE_URL")
             or "https://nerdnostalgia.store").rstrip("/")
@@ -100,7 +111,7 @@ def _voce(article: Article) -> Optional[str]:
         ("g:id", f"nn-{article.id}"),
         ("g:title", _testo(article.title, MAX_TITOLO)),
         ("g:description", _testo(article.description, MAX_DESCRIZIONE) or _testo(article.title, MAX_TITOLO)),
-        ("g:link", f"{_site_url()}/articles/{article.id}"),
+        ("g:link", f"{_site_url()}{percorso_articolo(article)}"),
         ("g:image_link", foto[0]),
         *[("g:additional_image_link", u) for u in foto[1:1 + MAX_FOTO_EXTRA]],
         ("g:availability", "in_stock"),
