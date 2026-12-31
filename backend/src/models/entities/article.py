@@ -196,6 +196,10 @@ class ArticleResponse(BaseModel):
     # Per un pezzo venduto: le altre copie in vendita della stessa carta
     # ({id, title, price, image, condition, language}). Solo nel singolo articolo.
     other_copies: List[Dict[str, Any]] = []
+    # Le copie della stessa carta in altre condizioni, lui compreso (catalogo
+    # e pagina del pezzo in vendita): {id, title, price, condition, language}.
+    # Vuota se la carta ha una copia sola.
+    variants: List[Dict[str, Any]] = []
     # Carte dello scanner: l'ultimo rifiuto di CardTrader / eBay sulla carta.
     collection_cardtrader_error: Optional[str] = None
     collection_ebay_error: Optional[str] = None

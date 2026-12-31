@@ -10,7 +10,7 @@ export function AltreCopie({ copie }: { copie: NonNullable<Article["other_copies
   if (copie.length === 0) return null;
   return (
     <div className="mt-4 rounded-xl bg-lilac-deep/10 ring-1 ring-lilac-deep/25 p-3">
-      <p className="text-sm font-semibold text-ink mb-2">Disponibile anche in</p>
+      <p className="text-sm font-semibold text-ink mb-2">Anche in altre lingue o versioni</p>
       <ul className="flex flex-wrap gap-2">
         {copie.map((c) => (
           <li key={c.id}>

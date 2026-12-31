@@ -17,6 +17,12 @@ cosa vede chi cerca:
 
 Per filtrare servono poche colonne, lette per tutti gli articoli pubblicati;
 gli articoli completi si caricano solo per la pagina richiesta.
+
+Le copie della stessa carta (stessa carta CardTrader, lingua, reverse e
+prima edizione: cambia solo la condizione) si vedono come una scheda sola,
+con le varianti fra cui scegliere; dietro restano articoli separati, ognuno
+col suo prezzo, e si compra il singolo articolo. Il totale e i conteggi dei
+filtri contano le schede.
 """
 import re
 from dataclasses import dataclass, field
@@ -26,7 +32,7 @@ from typing import Dict, List, Optional, Tuple
 from sqlalchemy import asc, desc
 from sqlalchemy.orm import Session
 
-from models.db import Article, ArticleStatus, Category
+from models.db import Article, ArticleStatus, Category, PersonalCard
 
 SORT = ("recent", "price_asc", "price_desc", "title")
 
@@ -67,6 +73,22 @@ class _Riga:
     prima_edizione: bool = False
     reverse: bool = False
     numero: Optional[str] = None        # card_number, per la ricerca per numero
+    blueprint: Optional[int] = None
+    gruppo: str = ""                    # le copie della stessa carta hanno lo stesso
+
+
+# Ordine delle condizioni nel selettore: dalla migliore.
+ORDINE_CONDIZIONI = {c: i for i, c in enumerate(
+    ("Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Poor"))}
+
+
+def chiave_gruppo(id_: int, blueprint: Optional[int], lingua: Optional[str], reverse: bool,
+                  prima_edizione: bool) -> str:
+    """Le copie della stessa carta, stessa lingua e stessa versione: un
+    gruppo. Senza blueprint ogni articolo fa gruppo a se'."""
+    if not blueprint:
+        return f"id:{id_}"
+    return f"bp:{blueprint}:{(lingua or '').lower()}:{int(bool(reverse))}:{int(bool(prima_edizione))}"
 
 
 # Un numero di carta come lo scrive chi cerca: "005/025", "223/197", "223",
@@ -101,15 +123,28 @@ def numero_corrisponde(card_number: Optional[str], cercato: Tuple[str, Optional[
 
 def _righe(db: Session) -> List[_Riga]:
     cat = {c.id: c for c in db.query(Category).all()}
+    # La carta della collezione (scanner) ha blueprint, condizione e lingua
+    # anche quando l'articolo non li riporta.
     q = (db.query(Article.id, Article.title, Article.description, Article.brand, Article.model,
                   Article.condition, Article.price, Article.category_id, Article.card_collection,
                   Article.card_condition, Article.card_language, Article.card_first_edition,
-                  Article.card_reverse, Article.card_number)
+                  Article.card_reverse, Article.card_number, Article.cardtrader_blueprint_id,
+                  PersonalCard.cardtrader_blueprint_id, PersonalCard.condition, PersonalCard.language,
+                  PersonalCard.reverse, PersonalCard.first_edition)
+         .outerjoin(PersonalCard, PersonalCard.article_id == Article.id)
          .filter(Article.status == ArticleStatus.PUBLISHED, Article.reserved_order_id.is_(None))
          .order_by(asc(Article.display_order), desc(Article.created_at)))
     righe = []
+    visti = set()
     for (id_, title, descr, brand, model, cond, price, cat_id, espansione, cond_carta, lingua,
-         prima, rev, numero) in q.all():
+         prima, rev, numero, bp_art, bp_carta, cond_pc, lingua_pc, rev_pc, prima_pc) in q.all():
+        if id_ in visti:
+            continue
+        visti.add(id_)
+        cond_carta = cond_carta or cond_pc
+        lingua = lingua or lingua_pc
+        rev, prima = bool(rev or rev_pc), bool(prima or prima_pc)
+        blueprint = bp_carta or bp_art
         c = cat.get(cat_id)
         padre = cat.get(c.parent_id) if c is not None and c.parent_id else None
         top, sub = (padre, c) if padre is not None else (c, None)
@@ -122,7 +157,8 @@ def _righe(db: Session) -> List[_Riga]:
             testo=testo, title=title or "",
             espansione=(espansione or "").strip() or None, condizione_carta=cond_carta or None,
             lingua=(lingua or "").strip().lower() or None, prima_edizione=bool(prima), reverse=bool(rev),
-            numero=numero,
+            numero=numero, blueprint=blueprint,
+            gruppo=chiave_gruppo(id_, blueprint, lingua, rev, prima),
         ))
     return righe
 
@@ -165,17 +201,41 @@ def _passa(r: _Riga, f: Filtri, escludi: Optional[str] = None) -> bool:
 
 
 def _conta(righe: List[_Riga], f: Filtri, dim: str, chiave) -> Tuple[Dict[str, int], int]:
-    """Conteggi per opzione della dimensione `dim` e totale ("Tutte")."""
-    conti: Dict[str, int] = {}
-    totale = 0
+    """Conteggi per opzione della dimensione `dim` e totale ("Tutte"): schede,
+    non articoli (le copie della stessa carta contano una volta)."""
+    conti: Dict[str, set] = {}
+    totale = set()
     for r in righe:
         if not _passa(r, f, escludi=dim):
             continue
-        totale += 1
+        totale.add(r.gruppo)
         k = chiave(r)
         if k:
-            conti[k] = conti.get(k, 0) + 1
-    return conti, totale
+            conti.setdefault(k, set()).add(r.gruppo)
+    return {k: len(v) for k, v in conti.items()}, len(totale)
+
+
+def _ordinate(gruppo: List["_Riga"]) -> List["_Riga"]:
+    return sorted(gruppo, key=lambda r: (ORDINE_CONDIZIONI.get(r.condizione_carta or "", 99), r.price, r.id))
+
+
+def _variante(a: Article, r: "_Riga") -> dict:
+    return {"id": a.id, "title": a.title, "price": float(a.price or 0),
+            "condition": r.condizione_carta, "language": r.lingua}
+
+
+def varianti(db: Session, article: Article) -> List[dict]:
+    """Le copie in vendita dello stesso gruppo dell'articolo (lui compreso),
+    dalla condizione migliore: il selettore della pagina. Vuota se e' solo."""
+    righe = [r for r in _righe(db)]
+    mia = next((r for r in righe if r.id == article.id), None)
+    if mia is None or mia.gruppo.startswith("id:"):
+        return []
+    gruppo = [r for r in righe if r.gruppo == mia.gruppo]
+    if len(gruppo) < 2:
+        return []
+    per_id = {a.id: a for a in db.query(Article).filter(Article.id.in_([r.id for r in gruppo])).all()}
+    return [_variante(per_id[r.id], r) for r in _ordinate(gruppo) if r.id in per_id]
 
 
 def cerca(db: Session, f: Filtri, sort: str = "recent", skip: int = 0, limit: int = 24) -> dict:
@@ -217,11 +277,20 @@ def cerca(db: Session, f: Filtri, sort: str = "recent", skip: int = 0, limit: in
             "reverse": rev.get("si", 0),
         }
 
-    pagina = trovate[skip:skip + limit]
-    per_id = {a.id: a for a in db.query(Article).filter(Article.id.in_([r.id for r in pagina])).all()}
+    # Una scheda per gruppo: la prima nell'ordine scelto (la piu' recente, o
+    # la piu' economica...), con tutte le copie che passano i filtri.
+    gruppi: Dict[str, List[_Riga]] = {}
+    for r in trovate:
+        gruppi.setdefault(r.gruppo, []).append(r)
+    schede = list(gruppi.values())
+    pagina = schede[skip:skip + limit]
+    ids = [r.id for g in pagina for r in g]
+    per_id = {a.id: a for a in db.query(Article).filter(Article.id.in_(ids)).all()} if ids else {}
     return {
-        "items": [per_id[r.id] for r in pagina if r.id in per_id],
-        "total": len(trovate),
+        "items": [per_id[g[0].id] for g in pagina if g[0].id in per_id],
+        "variants": {g[0].id: [_variante(per_id[r.id], r) for r in _ordinate(g) if r.id in per_id]
+                     for g in pagina if len(g) > 1},
+        "total": len(schede),
         "facets": {
             "categories": {s: {"name": nomi_cat[s], "count": cat_conti.get(s, 0)} for s in sorted(nomi_cat)},
             "total_all_categories": cat_tot,

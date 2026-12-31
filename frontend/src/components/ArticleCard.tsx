@@ -16,7 +16,17 @@ const CONDITION_LABEL: Record<Article["condition"], string> = {
   FOR_PARTS: "Per pezzi",
 };
 
+const euro = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
+
 export function ArticleCard({ article }: { article: Article }) {
+  // La stessa carta in piu' condizioni: una scheda sola, "3 condizioni · da
+  // 2,00 €"; la condizione si sceglie nella pagina (ognuna e' un articolo).
+  const varianti = article.variants ?? [];
+  const piuCondizioni = varianti.length > 1;
+  const daPrezzo = piuCondizioni ? Math.min(...varianti.map((v) => v.price)) : null;
+  const dettagli = piuCondizioni
+    ? [`${varianti.length} condizioni`, ...dettagliCarta({ ...article, card_condition: null })]
+    : dettagliCarta(article);
   return (
     <Link
       href={articlePath(article)}
@@ -40,10 +50,13 @@ export function ArticleCard({ article }: { article: Article }) {
             nasconde da solo se i pagamenti sono spenti o l'articolo e' venduto. */}
         <div className="absolute top-2 right-2 flex flex-col gap-1.5">
           <WishlistButton articleId={article.id} variant="icon" />
-          <CartButton
-            articleId={article.id}
-            purchasable={article.status === "PUBLISHED"}
-          />
+          {/* Con piu' condizioni prima si sceglie quale, nella pagina. */}
+          {!piuCondizioni && (
+            <CartButton
+              articleId={article.id}
+              purchasable={article.status === "PUBLISHED"}
+            />
+          )}
         </div>
 
         {/* Marketplace: pillole compatte uniformi in basso a sinistra. */}
@@ -85,7 +98,7 @@ export function ArticleCard({ article }: { article: Article }) {
         </h3>
 
         <p className="text-[11px] sm:text-xs text-ink-soft truncate">
-          {dettagliCarta(article).join(" · ") ||
+          {dettagli.join(" · ") ||
             (article.parent_category
               ? `${article.parent_category.name} › ${article.category?.name}`
               : article.category?.name ?? article.brand ?? "")}
@@ -97,7 +110,9 @@ export function ArticleCard({ article }: { article: Article }) {
         {/* Linea + prezzo principale: stessa Y in tutte le card */}
         <div className="pt-2 sm:pt-3 border-t-2 border-dashed border-ink/15 flex items-end justify-between">
           <span className="display text-lg sm:text-2xl text-pink-ink leading-none">
-            {formatPrice(article)}
+            {daPrezzo != null ? (
+              <><span className="text-xs sm:text-sm font-normal text-ink-soft">da </span>{euro(daPrezzo)}</>
+            ) : formatPrice(article)}
           </span>
           <span className="text-lg sm:text-2xl text-ink-soft leading-none" aria-hidden="true">
             →

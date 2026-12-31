@@ -6,6 +6,7 @@ import type { Article } from "@/lib/types";
 import { AdminArticleEditor } from "@/components/AdminArticleEditor";
 import { ArticleActions } from "@/components/ArticleActions";
 import { AltreCopie } from "@/components/AltreCopie";
+import { SceltaCondizione } from "@/components/SceltaCondizione";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ArticleGallery } from "@/components/ArticleGallery";
 import { SchedaCarta } from "@/components/SchedaCarta";
@@ -275,8 +276,13 @@ export default async function ArticleDetailPage({ params }: PageProps) {
           {article.status !== "SOLD" && (
             <p className="text-xs text-ink-soft mb-4">Prezzo finale, {AZIENDA.notaIva}. Spedizione qui sotto.</p>
           )}
+          {article.status !== "SOLD" && <SceltaCondizione varianti={article.variants ?? []} attuale={article.id} />}
           <BuyControls article={article} />
-          {article.status !== "SOLD" && <AltreCopie copie={article.other_copies ?? []} />}
+          {/* Le copie non nel selettore: altre lingue o versioni (reverse...). */}
+          {article.status !== "SOLD" && (
+            <AltreCopie copie={(article.other_copies ?? []).filter(
+              (c) => !(article.variants ?? []).some((v) => v.id === c.id))} />
+          )}
           {article.status === "SOLD" && (
             <VendutoBox copie={article.other_copies ?? []} guida={article.price_guide_path}
               blueprint={article.blueprint_carta} nome={titoloScheda(article)} />

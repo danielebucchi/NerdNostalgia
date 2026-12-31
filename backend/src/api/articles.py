@@ -600,8 +600,12 @@ def catalog(
                    lingua=(lingua or "").lower() or None, prima_edizione=prima_edizione, reverse=reverse),
         sort=sort, skip=skip, limit=limit,
     )
-    return CatalogResponse(items=[_to_response(a) for a in esito["items"]],
-                           total=esito["total"], facets=esito["facets"])
+    items = []
+    for a in esito["items"]:
+        r = _to_response(a)
+        r.variants = esito["variants"].get(a.id, [])
+        items.append(r)
+    return CatalogResponse(items=items, total=esito["total"], facets=esito["facets"])
 
 
 @router.get("/status-counts")
@@ -701,6 +705,9 @@ def get_article(
     risposta.card_details = _scheda_carta(article_helper.db, article, carta)
     # Venduto: dove comprarla ancora. In vendita: le altre condizioni.
     risposta.other_copies = _altre_copie(article_helper.db, article, carta)
+    if article.status == ArticleStatus.PUBLISHED:
+        from utils import catalog as cat
+        risposta.variants = cat.varianti(article_helper.db, article)
     if carta is not None:
         from utils.card_listing import vinted_description, vinted_price, vinted_title
         risposta.vinted_title = vinted_title(carta)

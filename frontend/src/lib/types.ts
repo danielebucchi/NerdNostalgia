@@ -4,6 +4,14 @@ export type MarketplaceStatus = "NOT_LISTED" | "LISTED" | "SOLD";
 export type VintedStatus = MarketplaceStatus;
 export type EbayStatus = MarketplaceStatus;
 
+export interface Variante {
+  id: number;
+  title: string;
+  price: number;
+  condition: string | null;
+  language: string | null;
+}
+
 export interface Category {
   id: number;
   name: string;
@@ -110,6 +118,10 @@ export interface Article {
   /** La "Scheda carta" (solo nel singolo articolo, null se non è una carta):
    *  solo i campi che si conoscono. */
   card_details?: CardDetails | null;
+  /** Le copie della stessa carta in altre condizioni, lei compresa (dalla
+   *  condizione migliore): una scheda sola nel catalogo, il selettore nella
+   *  pagina. Vuota se la carta ha una copia sola. Ognuna e' un articolo. */
+  variants?: Variante[];
   /** Pezzo venduto: le altre copie in vendita della stessa carta. */
   other_copies?: { id: number; title: string; price: number; image: string | null; condition: string | null; language: string | null }[];
   /** Carte dello scanner: titolo e descrizione nel formato di Vinted
